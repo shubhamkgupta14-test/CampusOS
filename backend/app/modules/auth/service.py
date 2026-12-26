@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, decode_access_token, verify_password
+from app.core.config import get_settings
 from app.core.rate_limit import attempt_key, clear_failures, ensure_allowed, record_failure
 from app.modules.auth.models import User
 from app.modules.auth.schemas import MfaLoginRequest, TokenResponse
@@ -12,6 +13,9 @@ from app.modules.root.models import School, SchoolStatus
 
 
 def issue_token(user: User, role: str) -> TokenResponse:
+    settings = get_settings()
+    if settings.app_env != "development" and not user.mfa_enabled:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "MFA setup is required before signing in")
     if user.mfa_enabled:
         challenge = create_access_token(
             user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None, mfa_pending=True
