@@ -1,0 +1,53 @@
+import uuid
+
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import delete, select
+
+from app.core.deps import DbSession, SchoolAdmin
+from app.modules.admissions.models import Student
+from app.modules.attendance.models import StudentAttendance
+from app.modules.attendance.schemas import AttendanceRead, AttendanceSave
+
+router = APIRouter(prefix="/school/attendance", tags=["Attendance"])
+
+
+@router.get("", response_model=list[AttendanceRead])
+async def list_attendance(
+    db: DbSession,
+    user: SchoolAdmin,
+    academic_session_id: uuid.UUID,
+    class_id: uuid.UUID,
+    section_id: uuid.UUID,
+    attendance_date: str,
+):
+    return (await db.scalars(select(StudentAttendance).where(
+        StudentAttendance.school_id == user.school_id,
+        StudentAttendance.academic_session_id == academic_session_id,
+        StudentAttendance.class_id == class_id,
+        StudentAttendance.section_id == section_id,
+        StudentAttendance.attendance_date == attendance_date,
+    ))).all()
+
+
+@router.post("", response_model=list[AttendanceRead])
+async def save_attendance(payload: AttendanceSave, db: DbSession, user: SchoolAdmin):
+    student_ids = [entry.student_id for entry in payload.entries]
+    valid_ids = set((await db.scalars(select(Student.id).where(
+        Student.school_id == user.school_id, Student.id.in_(student_ids), Student.academic_session_id == payload.academic_session_id,
+        Student.class_id == payload.class_id, Student.section_id == payload.section_id,
+    ))).all())
+    if valid_ids != set(student_ids):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "One or more students are not in the selected class and section")
+    await db.execute(delete(StudentAttendance).where(
+        StudentAttendance.school_id == user.school_id,
+        StudentAttendance.academic_session_id == payload.academic_session_id,
+        StudentAttendance.class_id == payload.class_id,
+        StudentAttendance.section_id == payload.section_id,
+        StudentAttendance.attendance_date == payload.attendance_date,
+    ))
+    db.add_all(StudentAttendance(school_id=user.school_id, academic_session_id=payload.academic_session_id, class_id=payload.class_id, section_id=payload.section_id, attendance_date=payload.attendance_date, **entry.model_dump()) for entry in payload.entries)
+    await db.commit()
+    return (await db.scalars(select(StudentAttendance).where(
+        StudentAttendance.school_id == user.school_id, StudentAttendance.attendance_date == payload.attendance_date,
+        StudentAttendance.academic_session_id == payload.academic_session_id, StudentAttendance.class_id == payload.class_id, StudentAttendance.section_id == payload.section_id,
+    ))).all()

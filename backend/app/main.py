@@ -13,6 +13,7 @@ from app.modules.root.router import router as root_router
 from app.modules.profile.router import router as profile_router
 from app.modules.school_settings.router import router as settings_router
 from app.modules.users.router import router as teachers_router
+from app.modules.attendance.router import router as attendance_router
 
 settings = get_settings()
 
@@ -32,7 +33,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for api_router in (auth_router, root_router, settings_router, setup_router, teachers_router, admissions_router, profile_router):
+for api_router in (auth_router, root_router, settings_router, setup_router, teachers_router, admissions_router, profile_router, attendance_router):
     app.include_router(api_router, prefix="/api/v1")
 
 
