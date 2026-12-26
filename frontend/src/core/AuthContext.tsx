@@ -9,9 +9,9 @@ const AuthContext = createContext<AuthValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  async function load() { try { setUser(await api<User>('/auth/me')) } catch { setUser(null) } finally { setLoading(false) } }
+  async function load() { try { setUser(await api<User>('/auth/me', { suppressToast: true })) } catch { setUser(null) } finally { setLoading(false) } }
   useEffect(() => { void load() }, [])
-  async function login() { const value = await api<User>('/auth/me'); setUser(value); return value }
+  async function login() { const value = await api<User>('/auth/me', { suppressToast: true }); setUser(value); return value }
   function logout() { void api('/auth/logout', { method: 'POST' }).finally(() => setUser(null)) }
   return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>
 }
