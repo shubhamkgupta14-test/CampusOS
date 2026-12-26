@@ -37,9 +37,10 @@ class CurrentUser(BaseModel):
 
 
 class AuthenticatedUser:
-    def __init__(self, user_id: uuid.UUID, school_id: uuid.UUID | None, role: str, email: str, full_name: str):
+    def __init__(self, user_id: uuid.UUID, school_id: uuid.UUID | None, role: str, email: str, full_name: str, mfa_setup_required: bool = False):
         self.id = user_id
         self.school_id = school_id
         self.role = role
         self.email = email
         self.full_name = full_name
+        self.mfa_setup_required = mfa_setup_required

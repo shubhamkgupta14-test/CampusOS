@@ -42,7 +42,7 @@ async def get_current_user(
     role = payload.get("role")
     if role not in {item.code for item in user.roles}:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Role is no longer assigned")
-    return AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name)
+    return AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name, bool(payload.get("mfa_setup_required")))
 
 
 CurrentUserDep = Annotated[AuthenticatedUser, Depends(get_current_user)]

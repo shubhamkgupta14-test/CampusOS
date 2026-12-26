@@ -92,7 +92,7 @@ async def mfa_status(db: DbSession, current: CurrentUserDep) -> MfaStatus:
 @router.post("/mfa/setup", response_model=MfaSetupResponse)
 async def setup_mfa(payload: MfaPasswordRequest, db: DbSession, current: CurrentUserDep) -> MfaSetupResponse:
     user = await get_user(db, current)
-    if not verify_password(payload.password, user.password_hash):
+    if not current.mfa_setup_required and (not payload.password or not verify_password(payload.password, user.password_hash)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is incorrect")
     user.mfa_secret = pyotp.random_base32()
     user.mfa_enabled = False

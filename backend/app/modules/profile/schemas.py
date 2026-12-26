@@ -30,7 +30,7 @@ class MfaStatus(BaseModel):
 
 
 class MfaPasswordRequest(BaseModel):
-    password: str = Field(min_length=8)
+    password: str | None = Field(default=None, min_length=8)
 
 
 class MfaSetupResponse(MfaStatus):
