@@ -83,3 +83,12 @@ async def delete_school(db: AsyncSession, school: School) -> None:
         await clear_school_cache(school_id)
     except Exception:
         pass
+
+
+async def delete_all_schools(db: AsyncSession) -> None:
+    await db.execute(delete(School))
+    await db.commit()
+    try:
+        await clear_school_cache("*")
+    except Exception:
+        pass

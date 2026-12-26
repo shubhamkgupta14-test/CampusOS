@@ -44,3 +44,7 @@ class SchoolStatusUpdate(BaseModel):
 
 class SchoolDeleteRequest(BaseModel):
     confirmation_code: str
+
+
+class SchoolDeleteAllRequest(BaseModel):
+    confirmation_code: Literal["DELETE ALL SCHOOLS"]

@@ -3,8 +3,8 @@ from sqlalchemy import func, select
 
 from app.core.deps import DbSession, RootUser
 from app.modules.root.models import School, SchoolStatus
-from app.modules.root.schemas import SchoolCreate, SchoolCreated, SchoolDeleteRequest, SchoolRead, SchoolStatusUpdate
-from app.modules.root.service import create_school, delete_school, set_school_status
+from app.modules.root.schemas import SchoolCreate, SchoolCreated, SchoolDeleteAllRequest, SchoolDeleteRequest, SchoolRead, SchoolStatusUpdate
+from app.modules.root.service import create_school, delete_all_schools, delete_school, set_school_status
 from app.shared.pagination import Page
 
 router = APIRouter(prefix="/root/schools", tags=["Root schools"])
@@ -34,6 +34,14 @@ async def list_schools(db: DbSession, _: RootUser, offset: int = 0, limit: int =
 @router.get("/{school_code}", response_model=SchoolRead)
 async def get_school(school_code: str, db: DbSession, _: RootUser) -> School:
     return await get_school_or_404(db, school_code)
+
+
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_all(payload: SchoolDeleteAllRequest, db: DbSession, _: RootUser) -> Response:
+    if payload.confirmation_code != "DELETE ALL SCHOOLS":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Confirmation phrase does not match")
+    await delete_all_schools(db)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.patch("/{school_code}/status", response_model=SchoolRead)
