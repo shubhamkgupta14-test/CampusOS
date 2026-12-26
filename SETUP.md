@@ -42,6 +42,8 @@ Both services should show `healthy` or `running`.
 
 ## 3. Install and prepare the backend
 
+PowerShell:
+
 ```powershell
 Set-Location backend
 python -m venv .venv
@@ -49,6 +51,24 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 python -m alembic upgrade head
 python -m app.seed
+```
+
+Command Prompt (`cmd.exe`):
+
+```bat
+cd /d D:\Shubham\Personal\CampusOS\backend
+python -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m app.seed
+```
+
+You can also run the migration without activating the virtual environment:
+
+```bat
+cd /d D:\Shubham\Personal\CampusOS\backend
+.venv\Scripts\python.exe -m alembic upgrade head
 ```
 
 ## 4. Start the backend
@@ -131,4 +151,11 @@ To remove local database and Redis data as well:
 ```powershell
 docker compose down -v
 ```
+
+## Troubleshooting migration errors
+
+- `No module named alembic`: run the command from `backend`, or use `.venv\Scripts\python.exe` as shown above.
+- `No config file 'alembic.ini'`: run the command from the `backend` directory.
+- `Connection refused`: start Docker with `docker compose up -d` and check `docker compose ps`.
+- `password authentication failed` or `database does not exist`: make sure `.env` and `backend/.env` use the same PostgreSQL database name, username, and password.
 
