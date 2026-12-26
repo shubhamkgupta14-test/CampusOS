@@ -27,8 +27,16 @@ class PasswordUpdate(BaseModel):
 class MfaStatus(BaseModel):
     enabled: bool
     skipped: bool
-    qr_code_data_uri: str | None = None
-    otpauth_uri: str | None = None
+
+
+class MfaPasswordRequest(BaseModel):
+    password: str = Field(min_length=8)
+
+
+class MfaSetupResponse(MfaStatus):
+    qr_code_data_uri: str
+    secret: str
+    otpauth_uri: str
 
 
 class MfaEnableRequest(BaseModel):
@@ -37,4 +45,8 @@ class MfaEnableRequest(BaseModel):
 
 class MfaEnableResponse(MfaStatus):
     recovery_codes: list[str] = []
+
+
+class RecoveryCodesResponse(BaseModel):
+    recovery_codes: list[str]
 

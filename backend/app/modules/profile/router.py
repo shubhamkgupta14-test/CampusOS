@@ -13,10 +13,13 @@ from app.modules.auth.models import User
 from app.modules.profile.schemas import (
     MfaEnableRequest,
     MfaEnableResponse,
+    MfaPasswordRequest,
+    MfaSetupResponse,
     MfaStatus,
     PasswordUpdate,
     ProfileRead,
     ProfileUpdate,
+    RecoveryCodesResponse,
 )
 
 router = APIRouter(prefix="/profile", tags=["Profile"])
@@ -83,18 +86,21 @@ async def update_password(payload: PasswordUpdate, db: DbSession, current: Curre
 @router.get("/mfa", response_model=MfaStatus)
 async def mfa_status(db: DbSession, current: CurrentUserDep) -> MfaStatus:
     user = await get_user(db, current)
-    if user.mfa_enabled:
-        return MfaStatus(enabled=True, skipped=False)
-    if not user.mfa_secret:
-        user.mfa_secret = pyotp.random_base32()
-        await db.commit()
+    return MfaStatus(enabled=user.mfa_enabled, skipped=user.mfa_skipped)
+
+
+@router.post("/mfa/setup", response_model=MfaSetupResponse)
+async def setup_mfa(payload: MfaPasswordRequest, db: DbSession, current: CurrentUserDep) -> MfaSetupResponse:
+    user = await get_user(db, current)
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is incorrect")
+    user.mfa_secret = pyotp.random_base32()
+    user.mfa_enabled = False
+    user.mfa_skipped = False
+    user.mfa_recovery_codes = None
+    await db.commit()
     uri = pyotp.TOTP(user.mfa_secret).provisioning_uri(name=user.email, issuer_name="CampusOS")
-    return MfaStatus(
-        enabled=False,
-        skipped=user.mfa_skipped,
-        qr_code_data_uri=qr_data_uri(uri),
-        otpauth_uri=uri,
-    )
+    return MfaSetupResponse(enabled=False, skipped=False, qr_code_data_uri=qr_data_uri(uri), secret=user.mfa_secret, otpauth_uri=uri)
 
 
 @router.post("/mfa/enable", response_model=MfaEnableResponse)
@@ -119,5 +125,18 @@ async def skip_mfa(db: DbSession, current: CurrentUserDep) -> MfaStatus:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Disable MFA before skipping setup")
     user.mfa_skipped = True
     await db.commit()
-    return await mfa_status(db, current)
+    return MfaStatus(enabled=False, skipped=True)
+
+
+@router.post("/mfa/recovery-codes", response_model=RecoveryCodesResponse)
+async def generate_recovery_codes(payload: MfaPasswordRequest, db: DbSession, current: CurrentUserDep) -> RecoveryCodesResponse:
+    user = await get_user(db, current)
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is incorrect")
+    if not user.mfa_enabled:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enable MFA before generating recovery codes")
+    plain_codes = [recovery_code() for _ in range(8)]
+    user.mfa_recovery_codes = [hash_password(code) for code in plain_codes]
+    await db.commit()
+    return RecoveryCodesResponse(recovery_codes=plain_codes)
 
