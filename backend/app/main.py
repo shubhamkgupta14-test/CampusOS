@@ -1,0 +1,52 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
+from app.core.config import get_settings
+from app.core.db import engine
+from app.modules.admissions.router import router as admissions_router
+from app.modules.auth.router import router as auth_router
+from app.modules.core_setup.router import router as setup_router
+from app.modules.root.router import router as root_router
+from app.modules.school_settings.router import router as settings_router
+from app.modules.users.router import router as teachers_router
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(title="CampusOS API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+for api_router in (auth_router, root_router, settings_router, setup_router, teachers_router, admissions_router):
+    app.include_router(api_router, prefix="/api/v1")
+
+
+@app.get("/api/v1/config/public", tags=["Public"])
+async def public_config() -> dict[str, str | bool]:
+    return {
+        "app_env": settings.app_env,
+        "dev_auto_prefill_password": settings.dev_auto_prefill_password,
+        "show_root_login_link": settings.show_root_login_link_on_school_login,
+        "dev_fixed_password": settings.dev_fixed_password if settings.dev_auto_prefill_password else "",
+    }
+
+
+@app.get("/health", tags=["Operations"])
+async def health() -> dict[str, str]:
+    async with engine.connect() as connection:
+        await connection.execute(text("SELECT 1"))
+    return {"status": "ok"}

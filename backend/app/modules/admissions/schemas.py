@@ -1,0 +1,25 @@
+import uuid
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.modules.admissions.models import Gender, StudentStatus
+
+
+class StudentCreate(BaseModel):
+    admission_no: str = Field(min_length=1, max_length=40)
+    full_name: str = Field(min_length=2, max_length=160)
+    gender: Gender
+    dob: date
+    guardian_name: str = Field(min_length=2, max_length=160)
+    guardian_phone: str = Field(min_length=5, max_length=30)
+    academic_session_id: uuid.UUID
+    class_id: uuid.UUID
+    section_id: uuid.UUID
+    roll_no: int = Field(ge=1)
+    status: StudentStatus = StudentStatus.ACTIVE
+
+
+class StudentRead(StudentCreate):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID

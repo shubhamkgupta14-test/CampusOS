@@ -1,0 +1,31 @@
+import uuid
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+
+
+class TeacherCreate(BaseModel):
+    employee_code: str = Field(min_length=1, max_length=40)
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30)
+    subject_ids: list[uuid.UUID] = []
+    assigned_class_id: uuid.UUID | None = None
+    assigned_section_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def assignment_is_complete(self):
+        if bool(self.assigned_class_id) != bool(self.assigned_section_id):
+            raise ValueError("Class and section must be assigned together")
+        return self
+
+
+class TeacherRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    employee_code: str
+    full_name: str
+    email: EmailStr | None
+    phone: str | None
+    assigned_class_id: uuid.UUID | None
+    assigned_section_id: uuid.UUID | None
+    subject_ids: list[uuid.UUID] = []

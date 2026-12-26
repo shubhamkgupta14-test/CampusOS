@@ -1,0 +1,85 @@
+import secrets
+
+from fastapi import HTTPException, status
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.config import get_settings
+from app.core.redis import clear_school_cache
+from app.core.security import hash_password
+from app.modules.auth.models import Role, User
+from app.modules.root.models import Bundle, School, SchoolModule, SchoolStatus
+from app.modules.root.schemas import SchoolCreate
+
+THEMES = {
+    "ocean_blue": {"preset": "ocean_blue", "primary": "#2563EB", "accent": "#0EA5E9", "sidebar": "#0F172A"},
+    "emerald": {"preset": "emerald", "primary": "#059669", "accent": "#10B981", "sidebar": "#064E3B"},
+    "royal_indigo": {"preset": "royal_indigo", "primary": "#4F46E5", "accent": "#818CF8", "sidebar": "#1E1B4B"},
+    "sunset_amber": {"preset": "sunset_amber", "primary": "#D97706", "accent": "#F59E0B", "sidebar": "#292524"},
+    "crimson_classic": {"preset": "crimson_classic", "primary": "#DC2626", "accent": "#F87171", "sidebar": "#1F2937"},
+    "slate_dark": {"preset": "slate_dark", "primary": "#3B82F6", "accent": "#38BDF8", "sidebar": "#09090B"},
+}
+
+
+async def create_school(db: AsyncSession, payload: SchoolCreate) -> tuple[School, str | None]:
+    if await db.scalar(select(School.id).where(School.school_code == payload.school_code)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "School code already exists")
+    bundle = await db.scalar(
+        select(Bundle).options(selectinload(Bundle.modules)).where(Bundle.code == payload.bundle_code)
+    )
+    if not bundle:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Bundle catalog is not seeded")
+    admin_role = await db.get(Role, "GLOBAL_ADMIN")
+    if not admin_role:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Role catalog is not seeded")
+    settings = get_settings()
+    temporary_password = (
+        settings.dev_fixed_password
+        if settings.app_env == "development" and settings.dev_fixed_password_enabled
+        else secrets.token_urlsafe(14)
+    )
+    school = School(
+        school_code=payload.school_code,
+        name=payload.name,
+        bundle_code=payload.bundle_code,
+        theme_config=THEMES[payload.theme_preset],
+    )
+    db.add(school)
+    await db.flush()
+    module_codes = {module.code for module in bundle.modules} | set(payload.add_on_modules)
+    db.add_all(SchoolModule(school_id=school.id, module_code=code) for code in module_codes)
+    db.add(
+        User(
+            school_id=school.id,
+            email=str(payload.admin_email).lower(),
+            full_name=payload.admin_name,
+            password_hash=hash_password(temporary_password),
+            must_set_password=settings.force_first_login_password_set,
+            roles=[admin_role],
+        )
+    )
+    await db.commit()
+    await db.refresh(school)
+    return school, temporary_password if settings.app_env == "development" else None
+
+
+async def set_school_status(db: AsyncSession, school: School, new_status: SchoolStatus) -> School:
+    school.status = new_status
+    await db.commit()
+    await db.refresh(school)
+    try:
+        await clear_school_cache(str(school.id))
+    except Exception:
+        pass
+    return school
+
+
+async def delete_school(db: AsyncSession, school: School) -> None:
+    school_id = str(school.id)
+    await db.execute(delete(School).where(School.id == school.id))
+    await db.commit()
+    try:
+        await clear_school_cache(school_id)
+    except Exception:
+        pass

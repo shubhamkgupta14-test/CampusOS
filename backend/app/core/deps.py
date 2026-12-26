@@ -1,0 +1,51 @@
+import uuid
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import get_db
+from app.core.security import decode_access_token
+from app.modules.auth.models import User
+from app.modules.auth.schemas import AuthenticatedUser
+
+bearer = HTTPBearer(auto_error=False)
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+
+async def get_current_user(
+    db: DbSession, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+) -> AuthenticatedUser:
+    if not credentials:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required")
+    try:
+        payload = decode_access_token(credentials.credentials)
+        user_id = uuid.UUID(payload["sub"])
+    except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from exc
+    user = await db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
+    if not user:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account is unavailable")
+    role = payload.get("role")
+    if role not in {item.code for item in user.roles}:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Role is no longer assigned")
+    return AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name)
+
+
+CurrentUserDep = Annotated[AuthenticatedUser, Depends(get_current_user)]
+
+
+def require_role(*allowed: str):
+    async def dependency(user: CurrentUserDep) -> AuthenticatedUser:
+        if user.role not in allowed:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient permissions")
+        return user
+
+    return dependency
+
+
+RootUser = Annotated[AuthenticatedUser, Depends(require_role("ROOT"))]
+SchoolAdmin = Annotated[AuthenticatedUser, Depends(require_role("GLOBAL_ADMIN"))]

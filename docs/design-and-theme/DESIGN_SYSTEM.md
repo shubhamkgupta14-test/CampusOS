@@ -1,0 +1,77 @@
+# Design System & Theme Specification — Modern Slate SaaS
+
+## 1. Visual Direction
+We use a **Modern Slate SaaS** design language (Tailwind CSS + `shadcn/ui` + `Lucide` icons + `Inter` font).
+- **Clean, crisp, and alive—not flat or boring:** Subtle cool-gray canvas (`#F8FAFC`), pure white elevated cards (`#FFFFFF`), hairline borders (`#E2E8F0`), soft hover elevation (`shadow-sm` → `shadow-md`), and crisp semantic badges.
+- **Neutral Canvas stays fixed; only School Brand Theme swaps:**
+  - Fixed Slate Neutrals: canvas `#F8FAFC`, surface `#FFFFFF`, border `#E2E8F0`, text `#0F172A`, muted `#64748B`.
+  - Dynamic Theme Variables (injected on `:root` by `ThemeProvider`):
+    - `--color-primary` (buttons, links, active tabs)
+    - `--color-accent` (highlights, progress bars, subtle pills)
+    - `--color-sidebar-bg` (left navigation background)
+
+## 2. Built-in School Theme Presets
+Selected by **Root** during school creation (with live miniature snapshot preview) and overridable anytime by **Global Admin** in School Settings → Appearance.
+
+| Preset Key | Name | Primary | Accent | Sidebar BG |
+| :--- | :--- | :--- | :--- | :--- |
+| `ocean_blue` | Ocean Blue | `#2563EB` | `#0EA5E9` | `#0F172A` |
+| `emerald` | Emerald Campus | `#059669` | `#10B981` | `#064E3B` |
+| `royal_indigo` | Royal Indigo | `#4F46E5` | `#818CF8` | `#1E1B4B` |
+| `sunset_amber` | Sunset Amber | `#D97706` | `#F59E0B` | `#292524` |
+| `crimson_classic` | Crimson Classic | `#DC2626` | `#F87171` | `#1F2937` |
+| `slate_dark` | Slate Dark | `#3B82F6` | `#38BDF8` | `#09090B` |
+
+## 3. Strict Sizing & Anti-Bloat Rules
+**DO NOT make buttons, modals, inputs, or typography too large.** Keep every screen balanced and compact like a modern SaaS dashboard.
+
+- **Typography (`Inter`):**
+  - Page Title (`H1`): `20px–22px` (`text-xl font-semibold tracking-tight`)
+  - Section / Drawer Title (`H2`): `16px` (`text-base font-semibold`)
+  - Card Title (`H3`): `14px` (`text-sm font-medium`)
+  - Body & Table Cell: `13px–14px` (`text-sm font-normal`)
+  - Labels / Table Headers: `12px` (`text-xs font-medium text-slate-500`)
+- **Spacing & Radius:**
+  - Page padding: `p-5` (desktop) / `p-4` (mobile).
+  - Card padding: `p-4` (compact KPI) / `p-5` (standard).
+  - Inputs & Buttons radius: `rounded-lg` (`8px`). Cards & Modals: `rounded-xl` (`12px`). Badges: `rounded-full`.
+- **Buttons (`<Button />`):**
+  - Default width is **`w-fit`** (`inline-flex items-center justify-center whitespace-nowrap`). Never stretch buttons randomly across wide screens.
+  - `fullWidth` is allowed **only** on centered Auth cards (`/login`, `/root/login`, `/set-password`, `/verify-mfa`).
+  - Fixed Heights:
+    - `sm`: `h-8 px-3 text-xs` (table toolbar / row inline actions)
+    - `md` *(default)*: `h-9 px-3.5 text-sm` (headers, forms, drawers)
+    - `lg`: `h-10 px-4 text-sm` (auth submit only)
+  - Variants: `primary`, `secondary`, `ghost`, `danger`. Footer order: `Cancel` (left), Primary (right).
+- **Inputs & Password Field (`<Input />`, `<PasswordInput />`, `<Select />`):**
+  - Height: `h-9` (standard forms), `h-10` (auth cards). Always `w-full` inside a bounded grid column (`max-w-[400px]` for auth, `grid-cols-1 md:grid-cols-2 gap-4` for forms).
+  - **`<PasswordInput />`:** Every password field MUST include a right-side **eye / eye-off toggle button** (`Eye` / `EyeOff` from `lucide-react`) to show/hide the password.
+- **Modals (`<Modal />` / `<ConfirmDialog />`):**
+  - Compact max widths only:
+    - `sm`: `max-w-[380px]` (confirmations, disable/delete school)
+    - `md`: `max-w-[500px]` (small forms)
+    - `lg`: `max-w-[680px]` (bulk preview / receipts)
+  - Never render full-screen oversized modals for simple forms.
+- **Detail Drawer (`<RecordDetailDrawer />`):**
+  - Fixed `max-w-[460px] w-full` slide-over panel on row click. Sticky header, scrollable body, sticky footer with role-gated `Edit` button.
+- **App Shell (`<AppShell />`):**
+  - Left sidebar: `240px` fixed width using `var(--color-sidebar-bg)`.
+  - Top header: `56px` (`h-14`) height with breadcrumb/page title on left, active session badge + user menu on right.
+
+## 4. Page-to-Component Mapping Matrix
+
+| Page / Screen | Layout Template | Shared Components |
+| :--- | :--- | :--- |
+| **School Login (`/login`)** | Centered Card (`max-w-[380px]`) | `<Input size="lg"/>`, `<PasswordInput size="lg"/>`, `<Button fullWidth size="lg"/>`, dev-only subtle link to `/root/login` |
+| **Root Login (`/root/login`)** | Centered Card (`max-w-[380px]`) | `<Input size="lg"/>`, `<PasswordInput size="lg"/>`, `<Button fullWidth size="lg"/>` |
+| **First Password / MFA** | Centered Card (`max-w-[380px]`) | `<PasswordInput size="lg"/>` / OTP input, `<Button fullWidth size="lg"/>` |
+| **Root Dashboard** | `<AppShell/>` + `<PageHeader/>` | 4 compact `<KpiCard/>`s, `<DataTable/>` (recent schools) |
+| **Root Schools & Create Wizard** | `<AppShell/>` + `<PageHeader/>` | `<DataTable/>`, `<RecordDetailDrawer/>`, `<ThemePickerWithPreview/>`, Bundle Selector Cards |
+| **Root School Lifecycle (Disable / Delete)** | `<AppShell/>` + Stacked Cards (`max-w-2xl`) | `<Select/>`, `<Badge/>`, `<ConfirmDialog size="sm"/>` with typed confirmation, `<Button variant="danger" size="md"/>` |
+| **Global Admin Dashboard** | `<AppShell/>` + `<PageHeader/>` | `<OnboardingChecklist/>` (Step 1: Session → Classes → Sections → Subjects), compact `<KpiCard/>`s |
+| **School Settings & Appearance** | `<AppShell/>` + Tabbed Card (`max-w-3xl`) | `<Input/>`, `<ThemePickerWithPreview/>`, sticky Save bar |
+| **Sessions / Classes / Sections / Subjects** | `<AppShell/>` + `<PageHeader/>` | `<DataTable/>` (row-click), `<RecordDetailDrawer/>`, compact `<Modal size="md"/>` |
+| **Teachers / Admissions / Students** | `<AppShell/>` + `<PageHeader/>` | Filter toolbar, `<DataTable/>` (row-click), `<RecordDetailDrawer/>`, `<Modal size="md"/>` |
+| **Attendance *(Step 2)*** | `<AppShell/>` + `<PageHeader/>` | Filter bar (Session, Class, Section, Date), `<DataTable/>` with status toggle pills (`Present`/`Absent`/`Leave`) |
+| **Fees & Receipts *(Step 2)*** | `<AppShell/>` + `<PageHeader/>` | `<KpiCard/>`s (Collected, Due), `<DataTable/>`, `<RecordDetailDrawer/>`, printable Receipt `<Modal size="lg"/>` |
+| **Certificates *(Step 2)*** | `<AppShell/>` + `<PageHeader/>` | Template picker cards, Student selector, printable PDF Preview `<Modal size="lg"/>` |

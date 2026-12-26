@@ -1,0 +1,1 @@
+export type SchoolRecord = { id: string; school_code: string; name: string; status: 'ACTIVE' | 'DISABLED'; bundle_code: string; theme_config: Record<string, string>; created_at: string; temporary_password?: string }

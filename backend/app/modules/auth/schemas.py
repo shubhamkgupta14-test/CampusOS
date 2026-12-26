@@ -1,0 +1,36 @@
+import uuid
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class RootLoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+
+class SchoolLoginRequest(RootLoginRequest):
+    school_code: str = Field(min_length=2, max_length=32)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    must_set_password: bool
+
+
+class CurrentUser(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    school_id: uuid.UUID | None
+    email: EmailStr
+    full_name: str
+    role: str
+
+
+class AuthenticatedUser:
+    def __init__(self, user_id: uuid.UUID, school_id: uuid.UUID | None, role: str, email: str, full_name: str):
+        self.id = user_id
+        self.school_id = school_id
+        self.role = role
+        self.email = email
+        self.full_name = full_name

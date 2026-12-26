@@ -1,0 +1,4 @@
+import { themes, type ThemeKey } from '../../core/ThemeProvider'
+export function ThemePicker({ value, onChange }: { value: ThemeKey; onChange: (value: ThemeKey) => void }) {
+  return <div className="grid grid-cols-2 gap-3">{Object.entries(themes).map(([key, theme]) => <button type="button" key={key} onClick={() => onChange(key as ThemeKey)} className={`overflow-hidden rounded-xl border-2 text-left transition ${value === key ? 'border-[var(--color-primary)]' : 'border-slate-200 hover:border-slate-300'}`}><div className="flex h-14"><span className="w-1/3" style={{ background: theme.sidebar }} /><span className="flex flex-1 items-center justify-center bg-slate-50"><i className="h-5 w-12 rounded" style={{ background: theme.primary }} /></span></div><span className="block px-3 py-2 text-xs font-medium">{theme.name}</span></button>)}</div>
+}

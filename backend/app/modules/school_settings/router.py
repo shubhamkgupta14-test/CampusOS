@@ -1,0 +1,39 @@
+from fastapi import APIRouter, HTTPException, status
+
+from app.core.deps import DbSession, SchoolAdmin
+from app.modules.root.models import School
+from app.modules.root.schemas import SchoolRead
+from app.modules.root.service import THEMES
+from app.modules.school_settings.schemas import SchoolProfileUpdate, ThemeUpdate
+
+router = APIRouter(prefix="/school", tags=["School settings"])
+
+
+async def own_school(db: DbSession, school_id) -> School:
+    school = await db.get(School, school_id)
+    if not school:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "School not found")
+    return school
+
+
+@router.get("/settings", response_model=SchoolRead)
+async def get_settings(db: DbSession, user: SchoolAdmin) -> School:
+    return await own_school(db, user.school_id)
+
+
+@router.patch("/settings", response_model=SchoolRead)
+async def update_settings(payload: SchoolProfileUpdate, db: DbSession, user: SchoolAdmin) -> School:
+    school = await own_school(db, user.school_id)
+    school.name = payload.name
+    await db.commit()
+    await db.refresh(school)
+    return school
+
+
+@router.patch("/theme", response_model=SchoolRead)
+async def update_theme(payload: ThemeUpdate, db: DbSession, user: SchoolAdmin) -> School:
+    school = await own_school(db, user.school_id)
+    school.theme_config = THEMES[payload.theme_preset]
+    await db.commit()
+    await db.refresh(school)
+    return school

@@ -1,0 +1,28 @@
+# Modules Catalog & Commercial Bundles
+
+When Root creates a school, they select a **Bundle** (`BASIC`, `GROWTH`, or `FULL`) which automatically enables that bundle's modules, and can optionally toggle **Add-On** modules.
+
+## 1. Commercial Bundles
+
+| Bundle | Code | Target School | Indicative Pricing (India, 2026) | Included Modules |
+| :--- | :--- | :--- | :--- | :--- |
+| **Basic** *(Office Operations)* | `BASIC` | Small schools (up to ~300–500 students) replacing paper registers & Excel | ~₹15,000–₹25,000/yr flat | `CORE_SETUP`, `ADMISSIONS`, `SIS`, `ATTENDANCE` (office entry), `FEES_BASIC` (manual + PDF receipts), `CERTIFICATES` (TC, Bonafide, ID Card) |
+| **Growth** *(Connected School)* | `GROWTH` | Growing schools (200–1,000 students) wanting portals & automation | ~₹10–₹15/student/month | Everything in **Basic** + `PORTALS` (Teacher, Student, Parent logins), `FEES_ONLINE` (payment gateway), `TIMETABLE`, `HOMEWORK`, `EXAMS`, `NOTIFICATIONS` |
+| **Full / Enterprise** | `FULL` | Large schools & multi-branch groups (500–2,000+ students) | ~₹15–₹25+/student/month | Everything in **Growth** + `LMS`, `HR_PAYROLL`, `ACCOUNTING`, `ANALYTICS`, `AUDIT_LOGS`, `MULTI_BRANCH` |
+
+## 2. Optional Plug-In Add-Ons (Toggled Separately by Root)
+| Add-On Module | Code | Indicative Pricing |
+| :--- | :--- | :--- |
+| Library Management | `LIBRARY` | +₹2,000–₹4,000/yr |
+| Transport Management | `TRANSPORT` | +₹3,000–₹6,000/yr |
+| Hostel & Mess Management | `HOSTEL` | +₹4,000–₹8,000/yr |
+| Clinic / Infirmary | `CLINIC` | +₹2,000–₹3,000/yr |
+| Inventory & Asset Management | `INVENTORY` | +₹3,000–₹5,000/yr |
+
+## 3. Mapping Bundles to Development Phases
+- **Phase 1 (Current Target — Commercial `BASIC` Bundle):**
+  - **Build Step 1:** Root (complete lifecycle: create, bundle, theme, invite, disable, delete) + Global Admin + Sessions + Classes/Sections + Subjects + Teachers + Student Admission (no teacher/student/parent portals yet).
+  - **Build Step 2:** Office Attendance + Basic Fee Collection/Receipts + Certificates & Notice Board.
+- **Phase 2 (`GROWTH` Bundle):** Teacher, Student & Parent Portals + Timetable + Homework + Exams + Online Fees + Notifications.
+- **Phase 3 (`FULL` Bundle):** Classroom/LMS + HR & Payroll + General Accounting + Analytics + Audit Logs + Multi-Branch.
+- **Phase 4 (`ADD_ONS`):** Library, Transport, Hostel & Mess, Clinic, Inventory & Assets.

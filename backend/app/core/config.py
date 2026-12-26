@@ -1,0 +1,51 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: Literal["development", "test", "production"] = "development"
+    backend_host: str = "0.0.0.0"
+    backend_port: int = 8000
+    cors_origins: str = ""
+    database_url: str
+    redis_url: str
+    jwt_secret: str = Field(min_length=24)
+    jwt_expire_minutes: int = Field(default=60, ge=5, le=1440)
+    root_email: str
+    root_password: str = Field(min_length=8)
+    dev_fixed_password_enabled: bool = False
+    dev_fixed_password: str = Field(default="", min_length=8)
+    dev_auto_prefill_password: bool = False
+    mfa_enabled: bool = True
+    mfa_required_for_root: bool = True
+    force_first_login_password_set: bool = True
+    show_root_login_link_on_school_login: bool = False
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @model_validator(mode="after")
+    def enforce_environment_safety(self) -> "Settings":
+        if self.app_env != "development":
+            self.dev_fixed_password_enabled = False
+            self.dev_auto_prefill_password = False
+            self.mfa_enabled = True
+            self.mfa_required_for_root = True
+            self.force_first_login_password_set = True
+            self.show_root_login_link_on_school_login = False
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

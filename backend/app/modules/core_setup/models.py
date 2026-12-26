@@ -1,0 +1,41 @@
+import uuid
+from datetime import date
+
+from sqlalchemy import Boolean, Date, ForeignKey, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.shared.base_model import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+
+class AcademicSession(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "academic_sessions"
+    __table_args__ = (UniqueConstraint("school_id", "name", name="uq_session_school_name"),)
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class SchoolClass(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "classes"
+    __table_args__ = (UniqueConstraint("school_id", "name", name="uq_class_school_name"),)
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    display_order: Mapped[int] = mapped_column(default=0)
+
+
+class Section(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "sections"
+    __table_args__ = (UniqueConstraint("school_id", "class_id", "name", name="uq_section_class_name"),)
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
+    class_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+
+
+class Subject(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "subjects"
+    __table_args__ = (UniqueConstraint("school_id", "code", name="uq_subject_school_code"),)
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    code: Mapped[str] = mapped_column(String(30))
