@@ -8,7 +8,7 @@ import { PasswordInput } from '../../components/ui/PasswordInput'
 
 type Token = { access_token: string; must_set_password: boolean }
 const isDevelopment = import.meta.env.VITE_APP_ENV === 'development'
-const prefill = isDevelopment && import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD === 'true' ? 'CampusOS123!' : ''
+const prefill = isDevelopment && import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD === 'true' ? (import.meta.env.VITE_DEV_FIXED_PASSWORD ?? '') : ''
 
 function AuthCard({ root }: { root: boolean }) {
   const [email, setEmail] = useState(root ? 'root@campusos.dev' : '')
