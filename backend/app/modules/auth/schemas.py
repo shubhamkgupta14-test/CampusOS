@@ -16,6 +16,14 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     must_set_password: bool
+    mfa_required: bool = False
+    mfa_challenge_token: str | None = None
+
+
+class MfaLoginRequest(BaseModel):
+    challenge_token: str
+    otp: str | None = Field(default=None, pattern=r"^\d{6}$")
+    recovery_code: str | None = Field(default=None, min_length=5, max_length=32)
 
 
 class CurrentUser(BaseModel):

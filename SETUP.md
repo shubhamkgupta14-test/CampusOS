@@ -151,7 +151,18 @@ npm run lint
 npm run build
 ```
 
-## 10. Stop services
+## 10. Profile and MFA
+
+After signing in, open the top-right profile menu and choose `Profile`.
+
+- `General`: update name and email.
+- `Notifications`: reserved for a future release.
+- `Security`: update password.
+- `MFA`: scan the QR code, enter the authenticator code, and save the recovery codes shown after enabling.
+- `Skip for now`: leaves MFA disabled and can be reversed from the same page later.
+- Profile picture upload is visible but intentionally disabled for now.
+
+## 11. Stop services
 
 ```powershell
 docker compose down

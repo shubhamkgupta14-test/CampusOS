@@ -1,14 +1,21 @@
 from fastapi import HTTPException, status
+import pyotp
+import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import create_access_token, verify_password
+from app.core.security import create_access_token, decode_access_token, verify_password
 from app.modules.auth.models import User
-from app.modules.auth.schemas import TokenResponse
+from app.modules.auth.schemas import MfaLoginRequest, TokenResponse
 from app.modules.root.models import School, SchoolStatus
 
 
 def issue_token(user: User, role: str) -> TokenResponse:
+    if user.mfa_enabled:
+        challenge = create_access_token(
+            user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None, mfa_pending=True
+        )
+        return TokenResponse(access_token=challenge, must_set_password=user.must_set_password, mfa_required=True, mfa_challenge_token=challenge)
     return TokenResponse(
         access_token=create_access_token(
             user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None
@@ -43,3 +50,29 @@ async def authenticate_school(
     if "GLOBAL_ADMIN" not in roles:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "School administrator access required")
     return issue_token(user, "GLOBAL_ADMIN")
+
+
+async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest) -> TokenResponse:
+    try:
+        claims = decode_access_token(payload.challenge_token)
+        if not claims.get("mfa_pending"):
+            raise ValueError("not a challenge")
+    except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired MFA challenge") from exc
+    user = await db.get(User, claims["sub"])
+    if not user or not user.is_active or not user.mfa_enabled:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA verification is unavailable")
+    valid = bool(user.mfa_secret and payload.otp and pyotp.TOTP(user.mfa_secret).verify(payload.otp, valid_window=1))
+    if not valid and payload.recovery_code and user.mfa_recovery_codes:
+        for index, encoded in enumerate(user.mfa_recovery_codes):
+            if verify_password(payload.recovery_code.upper(), encoded):
+                user.mfa_recovery_codes = user.mfa_recovery_codes[:index] + user.mfa_recovery_codes[index + 1:]
+                valid = True
+                break
+    if not valid:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid authenticator or recovery code")
+    await db.commit()
+    return TokenResponse(
+        access_token=create_access_token(user_id=str(user.id), role=claims["role"], school_id=claims.get("school_id")),
+        must_set_password=user.must_set_password,
+    )
