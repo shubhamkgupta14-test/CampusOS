@@ -14,7 +14,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new ApiError(response.status, body.detail ?? 'Request failed')
+    const message = body.detail ?? 'Request failed'
+    window.dispatchEvent(new CustomEvent('campusos:toast', { detail: { message, tone: 'error' } }))
+    throw new ApiError(response.status, message)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

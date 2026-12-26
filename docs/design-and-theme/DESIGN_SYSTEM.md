@@ -58,6 +58,11 @@ Selected by **Root** during school creation (with live miniature snapshot previe
   - Left sidebar: `240px` fixed width using `var(--color-sidebar-bg)`.
   - Top header: `56px` (`h-14`) height with breadcrumb/page title on left, active session badge + user menu on right.
 
+- **Feedback & Profile Settings:**
+  - API and validation errors use a non-blocking toast in the top-right; do not render page-level red error banners for routine request failures.
+  - Success confirmations also use toasts and disappear automatically.
+  - Profile settings navigation uses a `240px` left rail with grouped labels, Lucide icons, and clear active/disabled states.
+
 ## 4. Page-to-Component Mapping Matrix
 
 | Page / Screen | Layout Template | Shared Components |
