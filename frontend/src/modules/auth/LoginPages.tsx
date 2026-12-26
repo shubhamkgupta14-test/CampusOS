@@ -8,10 +8,11 @@ import { PasswordInput } from '../../components/ui/PasswordInput'
 
 type Token = { access_token: string; must_set_password: boolean; mfa_required?: boolean; mfa_challenge_token?: string | null }
 const isDevelopment = import.meta.env.VITE_APP_ENV === 'development'
+const devPrefillAllowed = isDevelopment && import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD === 'true'
 type PublicConfig = { app_env: string; dev_auto_prefill_password: boolean; dev_fixed_password: string }
 
 function AuthCard({ root }: { root: boolean }) {
-  const [email, setEmail] = useState(root ? 'root@campusos.dev' : '')
+  const [email, setEmail] = useState(root && devPrefillAllowed ? 'root@campusos.dev' : '')
   const [schoolCode, setSchoolCode] = useState('')
   const [password, setPassword] = useState('')
   const [challengeToken, setChallengeToken] = useState('')
@@ -20,7 +21,7 @@ function AuthCard({ root }: { root: boolean }) {
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
   const { login } = useAuth(); const navigate = useNavigate()
   useEffect(() => {
-    if (!isDevelopment || import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD !== 'true') return
+    if (!devPrefillAllowed) return
     void api<PublicConfig>('/config/public').then((config) => {
       if (config.app_env === 'development' && config.dev_auto_prefill_password) setPassword((current) => current || config.dev_fixed_password)
     })
