@@ -34,7 +34,7 @@ function AuthCard({ root }: { root: boolean }) {
     try {
       const token = await api<Token>(root ? '/auth/root/login' : '/auth/login', { method: 'POST', body: JSON.stringify(root ? { email, password } : { school_code: schoolCode, email, password }) })
       if (token.mfa_required && token.mfa_challenge_token) { setChallengeToken(token.mfa_challenge_token); return }
-      const user = await login(); navigate(token.mfa_setup_required ? user.role === 'ROOT' ? '/root/profile?section=mfa' : '/profile?section=mfa' : user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
+      const user = await login(); navigate(token.mfa_setup_required ? '/setup/mfa' : user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to sign in') } finally { setBusy(false) }
   }
 

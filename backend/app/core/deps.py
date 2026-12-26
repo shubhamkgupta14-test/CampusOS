@@ -29,16 +29,16 @@ async def get_current_user(
         payload = decode_access_token(token)
         if payload.get("mfa_pending"):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA verification required")
-        if payload.get("mfa_setup_required") and not (
-            request.url.path.startswith("/api/v1/profile") or request.url.path in {"/api/v1/auth/me", "/api/v1/auth/logout"}
-        ):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Complete MFA setup to continue")
         user_id = uuid.UUID(payload["sub"])
     except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from exc
     user = await db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account is unavailable")
+    if payload.get("mfa_setup_required") and not user.mfa_enabled and not (
+        request.url.path.startswith("/api/v1/profile") or request.url.path in {"/api/v1/auth/me", "/api/v1/auth/logout"}
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Complete MFA setup to continue")
     role = payload.get("role")
     if role not in {item.code for item in user.roles}:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Role is no longer assigned")
