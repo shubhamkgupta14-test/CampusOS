@@ -95,7 +95,18 @@ npm run dev
 
 Frontend URL: `http://localhost:5173`
 
-## 6. Development login
+## 6. Start backend and frontend together
+
+From the repository root, install the root runner once:
+
+```powershell
+npm install
+npm run dev
+```
+
+This starts both services in one terminal. The backend virtual environment must already exist at `backend/.venv`.
+
+## 7. Development login
 
 Root login:
 
@@ -105,7 +116,7 @@ Root login:
 
 Create a school from the Root Console. The development Global Admin password is the value of `DEV_FIXED_PASSWORD` in `backend/.env`.
 
-## 7. Verify Build Step 1
+## 8. Verify Build Step 1
 
 With PostgreSQL and Redis running:
 
@@ -121,7 +132,7 @@ Expected output:
 Build Step 1 exit gate passed
 ```
 
-## 8. Run checks
+## 9. Run checks
 
 Backend:
 
@@ -140,7 +151,7 @@ npm run lint
 npm run build
 ```
 
-## 9. Stop services
+## 10. Stop services
 
 ```powershell
 docker compose down
