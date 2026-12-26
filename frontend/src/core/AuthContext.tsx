@@ -3,16 +3,16 @@ import { Navigate } from 'react-router-dom'
 import { api } from './apiClient'
 
 export type User = { id: string; school_id: string | null; email: string; full_name: string; role: 'ROOT' | 'GLOBAL_ADMIN' }
-type AuthValue = { user: User | null; loading: boolean; login: (token: string) => Promise<User>; logout: () => void }
+type AuthValue = { user: User | null; loading: boolean; login: () => Promise<User>; logout: () => void }
 const AuthContext = createContext<AuthValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  async function load() { try { setUser(await api<User>('/auth/me')) } catch { localStorage.removeItem('campusos_token'); setUser(null) } finally { setLoading(false) } }
-  useEffect(() => { if (localStorage.getItem('campusos_token')) void load(); else setLoading(false) }, [])
-  async function login(token: string) { localStorage.setItem('campusos_token', token); const value = await api<User>('/auth/me'); setUser(value); return value }
-  function logout() { localStorage.removeItem('campusos_token'); setUser(null) }
+  async function load() { try { setUser(await api<User>('/auth/me')) } catch { setUser(null) } finally { setLoading(false) } }
+  useEffect(() => { void load() }, [])
+  async function login() { const value = await api<User>('/auth/me'); setUser(value); return value }
+  function logout() { void api('/auth/logout', { method: 'POST' }).finally(() => setUser(null)) }
   return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>
 }
 

@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
 
+from app.core.config import get_settings
 from app.core.deps import CurrentUserDep, DbSession
 from app.modules.auth.schemas import CurrentUser, MfaLoginRequest, RootLoginRequest, SchoolLoginRequest, TokenResponse
 from app.modules.auth.service import authenticate_root, authenticate_school, verify_mfa_login
@@ -7,19 +8,46 @@ from app.modules.auth.service import authenticate_root, authenticate_school, ver
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+def set_session_cookie(response: Response, token: str) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        key=settings.session_cookie_name,
+        value=token,
+        max_age=settings.jwt_expire_minutes * 60,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite=settings.cookie_samesite,
+        path="/",
+    )
+
+
 @router.post("/root/login", response_model=TokenResponse)
-async def root_login(payload: RootLoginRequest, db: DbSession) -> TokenResponse:
-    return await authenticate_root(db, payload.email, payload.password)
+async def root_login(payload: RootLoginRequest, db: DbSession, request: Request, response: Response) -> TokenResponse:
+    token = await authenticate_root(db, payload.email, payload.password, request)
+    if not token.mfa_required:
+        set_session_cookie(response, token.access_token)
+    return token
 
 
 @router.post("/login", response_model=TokenResponse)
-async def school_login(payload: SchoolLoginRequest, db: DbSession) -> TokenResponse:
-    return await authenticate_school(db, payload.school_code, payload.email, payload.password)
+async def school_login(payload: SchoolLoginRequest, db: DbSession, request: Request, response: Response) -> TokenResponse:
+    token = await authenticate_school(db, payload.school_code, payload.email, payload.password, request)
+    if not token.mfa_required:
+        set_session_cookie(response, token.access_token)
+    return token
 
 
 @router.post("/mfa/verify", response_model=TokenResponse)
-async def verify_login_mfa(payload: MfaLoginRequest, db: DbSession) -> TokenResponse:
-    return await verify_mfa_login(db, payload)
+async def verify_login_mfa(payload: MfaLoginRequest, db: DbSession, request: Request, response: Response) -> TokenResponse:
+    token = await verify_mfa_login(db, payload, request)
+    set_session_cookie(response, token.access_token)
+    return token
+
+
+@router.post("/logout", status_code=204)
+async def logout(response: Response) -> Response:
+    response.delete_cookie(key=get_settings().session_cookie_name, path="/")
+    return response
 
 
 @router.get("/me", response_model=CurrentUser)

@@ -1,10 +1,11 @@
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 import pyotp
 import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, decode_access_token, verify_password
+from app.core.rate_limit import attempt_key, clear_failures, ensure_allowed, record_failure
 from app.modules.auth.models import User
 from app.modules.auth.schemas import MfaLoginRequest, TokenResponse
 from app.modules.root.models import School, SchoolStatus
@@ -24,20 +25,32 @@ def issue_token(user: User, role: str) -> TokenResponse:
     )
 
 
-async def authenticate_root(db: AsyncSession, email: str, password: str) -> TokenResponse:
+def request_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+async def authenticate_root(db: AsyncSession, email: str, password: str, request: Request) -> TokenResponse:
+    key = attempt_key("password", f"root:{email}", request_ip(request))
+    await ensure_allowed(key)
     user = await db.scalar(select(User).where(User.school_id.is_(None), User.email == email.lower()))
     if not user or not user.is_active or not verify_password(password, user.password_hash):
+        await record_failure(key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
     if "ROOT" not in {role.code for role in user.roles}:
+        await record_failure(key)
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Root access required")
+    await clear_failures(key)
     return issue_token(user, "ROOT")
 
 
 async def authenticate_school(
-    db: AsyncSession, school_code: str, email: str, password: str
+    db: AsyncSession, school_code: str, email: str, password: str, request: Request
 ) -> TokenResponse:
+    key = attempt_key("password", f"school:{school_code}:{email}", request_ip(request))
+    await ensure_allowed(key)
     school = await db.scalar(select(School).where(School.school_code == school_code.upper()))
     if not school:
+        await record_failure(key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
     if school.status == SchoolStatus.DISABLED:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "School access is disabled")
@@ -45,14 +58,17 @@ async def authenticate_school(
         select(User).where(User.school_id == school.id, User.email == email.lower(), User.is_active.is_(True))
     )
     if not user or not verify_password(password, user.password_hash):
+        await record_failure(key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
     roles = {role.code for role in user.roles}
     if "GLOBAL_ADMIN" not in roles:
+        await record_failure(key)
         raise HTTPException(status.HTTP_403_FORBIDDEN, "School administrator access required")
+    await clear_failures(key)
     return issue_token(user, "GLOBAL_ADMIN")
 
 
-async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest) -> TokenResponse:
+async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest, request: Request) -> TokenResponse:
     try:
         claims = decode_access_token(payload.challenge_token)
         if not claims.get("mfa_pending"):
@@ -62,6 +78,8 @@ async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest) -> TokenR
     user = await db.get(User, claims["sub"])
     if not user or not user.is_active or not user.mfa_enabled:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA verification is unavailable")
+    key = attempt_key("mfa", str(user.id), request_ip(request))
+    await ensure_allowed(key)
     valid = bool(user.mfa_secret and payload.otp and pyotp.TOTP(user.mfa_secret).verify(payload.otp, valid_window=1))
     if not valid and payload.recovery_code and user.mfa_recovery_codes:
         for index, encoded in enumerate(user.mfa_recovery_codes):
@@ -70,7 +88,9 @@ async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest) -> TokenR
                 valid = True
                 break
     if not valid:
+        await record_failure(key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid authenticator or recovery code")
+    await clear_failures(key)
     await db.commit()
     return TokenResponse(
         access_token=create_access_token(user_id=str(user.id), role=claims["role"], school_id=claims.get("school_id")),

@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     mfa_required_for_root: bool = True
     force_first_login_password_set: bool = True
     show_root_login_link_on_school_login: bool = False
+    session_cookie_name: str = "campusos_session"
+    cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    auth_rate_limit_attempts: int = Field(default=5, ge=1, le=20)
+    auth_rate_limit_window_seconds: int = Field(default=300, ge=30, le=3600)
 
     @property
     def allowed_origins(self) -> list[str]:
@@ -43,6 +48,7 @@ class Settings(BaseSettings):
             self.mfa_required_for_root = True
             self.force_first_login_password_set = True
             self.show_root_login_link_on_school_login = False
+            self.cookie_secure = self.app_env == "production"
         return self
 
 

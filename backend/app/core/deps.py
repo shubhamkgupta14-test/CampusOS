@@ -2,12 +2,13 @@ import uuid
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
+from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.modules.auth.models import User
 from app.modules.auth.schemas import AuthenticatedUser
@@ -17,12 +18,15 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
 async def get_current_user(
-    db: DbSession, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+    request: Request,
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> AuthenticatedUser:
-    if not credentials:
+    token = credentials.credentials if credentials else request.cookies.get(get_settings().session_cookie_name)
+    if not token:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required")
     try:
-        payload = decode_access_token(credentials.credentials)
+        payload = decode_access_token(token)
         if payload.get("mfa_pending"):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA verification required")
         user_id = uuid.UUID(payload["sub"])

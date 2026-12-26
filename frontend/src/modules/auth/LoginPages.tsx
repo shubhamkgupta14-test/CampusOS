@@ -34,15 +34,15 @@ function AuthCard({ root }: { root: boolean }) {
     try {
       const token = await api<Token>(root ? '/auth/root/login' : '/auth/login', { method: 'POST', body: JSON.stringify(root ? { email, password } : { school_code: schoolCode, email, password }) })
       if (token.mfa_required && token.mfa_challenge_token) { setChallengeToken(token.mfa_challenge_token); return }
-      const user = await login(token.access_token); navigate(user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
+      const user = await login(); navigate(user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to sign in') } finally { setBusy(false) }
   }
 
   async function verifyMfa(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('')
     try {
-      const token = await api<Token>('/auth/mfa/verify', { method: 'POST', body: JSON.stringify(useRecovery ? { challenge_token: challengeToken, recovery_code: mfaCode } : { challenge_token: challengeToken, otp: mfaCode }) })
-      const user = await login(token.access_token); navigate(user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
+      await api<Token>('/auth/mfa/verify', { method: 'POST', body: JSON.stringify(useRecovery ? { challenge_token: challengeToken, recovery_code: mfaCode } : { challenge_token: challengeToken, otp: mfaCode }) })
+      const user = await login(); navigate(user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to verify MFA') } finally { setBusy(false) }
   }
 
