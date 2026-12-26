@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../core/apiClient'
 import { useAuth } from '../../core/AuthContext'
@@ -8,17 +8,23 @@ import { PasswordInput } from '../../components/ui/PasswordInput'
 
 type Token = { access_token: string; must_set_password: boolean; mfa_required?: boolean; mfa_challenge_token?: string | null }
 const isDevelopment = import.meta.env.VITE_APP_ENV === 'development'
-const prefill = isDevelopment && import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD === 'true' ? (import.meta.env.VITE_DEV_FIXED_PASSWORD ?? '') : ''
+type PublicConfig = { app_env: string; dev_auto_prefill_password: boolean; dev_fixed_password: string }
 
 function AuthCard({ root }: { root: boolean }) {
   const [email, setEmail] = useState(root ? 'root@campusos.dev' : '')
   const [schoolCode, setSchoolCode] = useState('')
-  const [password, setPassword] = useState(prefill)
+  const [password, setPassword] = useState('')
   const [challengeToken, setChallengeToken] = useState('')
   const [mfaCode, setMfaCode] = useState('')
   const [useRecovery, setUseRecovery] = useState(false)
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
   const { login } = useAuth(); const navigate = useNavigate()
+  useEffect(() => {
+    if (!isDevelopment || import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD !== 'true') return
+    void api<PublicConfig>('/config/public').then((config) => {
+      if (config.app_env === 'development' && config.dev_auto_prefill_password) setPassword((current) => current || config.dev_fixed_password)
+    })
+  }, [])
 
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('')
