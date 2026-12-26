@@ -18,6 +18,7 @@ class TokenResponse(BaseModel):
     must_set_password: bool
     mfa_required: bool = False
     mfa_challenge_token: str | None = None
+    mfa_setup_required: bool = False
 
 
 class MfaLoginRequest(BaseModel):

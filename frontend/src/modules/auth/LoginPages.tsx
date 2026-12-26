@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { PasswordInput } from '../../components/ui/PasswordInput'
 
-type Token = { access_token: string; must_set_password: boolean; mfa_required?: boolean; mfa_challenge_token?: string | null }
+type Token = { access_token: string; must_set_password: boolean; mfa_required?: boolean; mfa_challenge_token?: string | null; mfa_setup_required?: boolean }
 const isDevelopment = import.meta.env.VITE_APP_ENV === 'development'
 const devPrefillAllowed = isDevelopment && import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD === 'true'
 type PublicConfig = { app_env: string; dev_auto_prefill_password: boolean; dev_fixed_password: string; show_root_login_link: boolean }
@@ -34,7 +34,7 @@ function AuthCard({ root }: { root: boolean }) {
     try {
       const token = await api<Token>(root ? '/auth/root/login' : '/auth/login', { method: 'POST', body: JSON.stringify(root ? { email, password } : { school_code: schoolCode, email, password }) })
       if (token.mfa_required && token.mfa_challenge_token) { setChallengeToken(token.mfa_challenge_token); return }
-      const user = await login(); navigate(user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
+      const user = await login(); navigate(token.mfa_setup_required ? '/profile?section=mfa' : user.role === 'ROOT' ? '/root/dashboard' : '/dashboard')
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to sign in') } finally { setBusy(false) }
   }
 

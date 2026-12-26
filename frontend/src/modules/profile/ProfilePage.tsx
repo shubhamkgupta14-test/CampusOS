@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../../core/apiClient'
 import { useAuth } from '../../core/AuthContext'
 import { Badge } from '../../components/ui/Badge'
@@ -25,7 +26,8 @@ const tabs: { key: Section; label: string; group: string; icon: typeof UserRound
 
 export function ProfilePage() {
   const { user } = useAuth()
-  const [section, setSection] = useState<Section>('general')
+  const [searchParams] = useSearchParams()
+  const [section, setSection] = useState<Section>(searchParams.get('section') === 'mfa' ? 'mfa' : 'general')
   const [profile, setProfile] = useState<Profile | null>(null)
   const [mfa, setMfa] = useState<MfaStatus | null>(null)
   const [mfaSetup, setMfaSetup] = useState<MfaSetup | null>(null)

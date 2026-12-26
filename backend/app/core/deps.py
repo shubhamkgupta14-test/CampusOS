@@ -29,6 +29,10 @@ async def get_current_user(
         payload = decode_access_token(token)
         if payload.get("mfa_pending"):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA verification required")
+        if payload.get("mfa_setup_required") and not (
+            request.url.path.startswith("/api/v1/profile") or request.url.path in {"/api/v1/auth/me", "/api/v1/auth/logout"}
+        ):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Complete MFA setup to continue")
         user_id = uuid.UUID(payload["sub"])
     except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from exc
