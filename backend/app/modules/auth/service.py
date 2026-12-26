@@ -19,7 +19,7 @@ def issue_token(user: User, role: str) -> TokenResponse:
             user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None, mfa_setup_required=True
         )
         return TokenResponse(access_token=setup_token, must_set_password=user.must_set_password, mfa_setup_required=True)
-    if user.mfa_enabled:
+    if user.mfa_enabled and settings.mfa_enabled:
         challenge = create_access_token(
             user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None, mfa_pending=True
         )

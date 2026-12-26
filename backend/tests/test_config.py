@@ -33,3 +33,13 @@ def test_production_forces_strict_security_flags() -> None:
     assert settings.mfa_required_for_root is True
     assert settings.force_first_login_password_set is True
     assert settings.show_root_login_link_on_school_login is False
+
+
+def test_test_environment_forces_strict_security_flags() -> None:
+    settings = settings_for("test")
+    assert settings.dev_fixed_password_enabled is False
+    assert settings.dev_auto_prefill_password is False
+    assert settings.mfa_enabled is True
+    assert settings.mfa_required_for_root is True
+    assert settings.force_first_login_password_set is True
+    assert settings.show_root_login_link_on_school_login is False
