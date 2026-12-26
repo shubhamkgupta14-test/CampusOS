@@ -1,0 +1,134 @@
+# CampusOS Setup
+
+## Prerequisites
+
+- Docker Desktop
+- Python 3.11+
+- Node.js 20+
+- npm
+
+## 1. Configure environment files
+
+From the repository root:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+```
+
+For local development, keep the database password consistent in these files:
+
+- `.env` → `POSTGRES_PASSWORD`
+- `backend/.env` → the password inside `DATABASE_URL`
+
+Set these backend values for the default local login:
+
+```env
+ROOT_EMAIL=root@campusos.dev
+ROOT_PASSWORD=ChangeMe123!
+DEV_FIXED_PASSWORD_ENABLED=true
+DEV_FIXED_PASSWORD=CampusOS123!
+```
+
+## 2. Start PostgreSQL and Redis
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+Both services should show `healthy` or `running`.
+
+## 3. Install and prepare the backend
+
+```powershell
+Set-Location backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m app.seed
+```
+
+## 4. Start the backend
+
+Keep this terminal open:
+
+```powershell
+python -m app.run
+```
+
+Backend URL: `http://localhost:8000`
+
+Health check: `http://localhost:8000/health`
+
+## 5. Install and start the frontend
+
+Open a new terminal:
+
+```powershell
+Set-Location frontend
+npm install
+npm run dev
+```
+
+Frontend URL: `http://localhost:5173`
+
+## 6. Development login
+
+Root login:
+
+- URL: `http://localhost:5173/root/login`
+- Email: `root@campusos.dev`
+- Password: `ChangeMe123!`
+
+Create a school from the Root Console. The development Global Admin password is the value of `DEV_FIXED_PASSWORD` in `backend/.env`.
+
+## 7. Verify Build Step 1
+
+With PostgreSQL and Redis running:
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\Activate.ps1
+python -m scripts.verify_step1
+```
+
+Expected output:
+
+```text
+Build Step 1 exit gate passed
+```
+
+## 8. Run checks
+
+Backend:
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\Activate.ps1
+python -m ruff check app tests scripts
+python -m pytest -q
+```
+
+Frontend:
+
+```powershell
+Set-Location frontend
+npm run lint
+npm run build
+```
+
+## 9. Stop services
+
+```powershell
+docker compose down
+```
+
+To remove local database and Redis data as well:
+
+```powershell
+docker compose down -v
+```
+
