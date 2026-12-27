@@ -1,12 +1,14 @@
 import uuid
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.deps import DbSession, SchoolAdmin
 from app.modules.admissions.models import Student
 from app.modules.admissions.schemas import StudentCreate, StudentRead
 from app.modules.core_setup.models import AcademicSession, Section
+from app.core.human_id import make_human_id
+from app.modules.root.models import School
 
 router = APIRouter(prefix="/school/students", tags=["Admissions and students"])
 
@@ -33,7 +35,12 @@ async def list_students(db: DbSession, user: SchoolAdmin):
 @router.post("", response_model=StudentRead, status_code=201)
 async def admit_student(payload: StudentCreate, db: DbSession, user: SchoolAdmin):
     await validate_placement(payload, db, user.school_id)
-    student = Student(school_id=user.school_id, **payload.model_dump())
+    values = payload.model_dump()
+    if not values.get("admission_no"):
+        school = await db.get(School, user.school_id)
+        count = await db.scalar(select(func.count()).select_from(Student).where(Student.school_id == user.school_id)) or 0
+        values["admission_no"] = make_human_id(school.school_code, "S", payload.dob.year, count + 1)
+    student = Student(school_id=user.school_id, **values)
     db.add(student)
     await db.commit()
     await db.refresh(student)

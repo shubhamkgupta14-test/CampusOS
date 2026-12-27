@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class TeacherCreate(BaseModel):
-    employee_code: str = Field(min_length=1, max_length=40)
+    employee_code: str | None = Field(default=None, max_length=40)
     full_name: str = Field(min_length=2, max_length=160)
     email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=30)

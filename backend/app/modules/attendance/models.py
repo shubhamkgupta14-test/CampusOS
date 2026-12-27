@@ -13,6 +13,7 @@ class AttendanceStatus(str, enum.Enum):
     ABSENT = "ABSENT"
     LATE = "LATE"
     LEAVE = "LEAVE"
+    HALFDAY = "HALFDAY"
 
 
 class StudentAttendance(Base, UUIDPrimaryKeyMixin, TimestampMixin):

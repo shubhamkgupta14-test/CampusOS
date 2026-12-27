@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { api } from './apiClient'
 
 export const themes = {
   ocean_blue: { name: 'Ocean Blue', primary: '#2563EB', accent: '#0EA5E9', sidebar: '#0F172A' },
@@ -14,6 +15,7 @@ const Context = createContext<ThemeValue>({ theme: 'ocean_blue', setTheme: () =>
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeKey>('ocean_blue')
   useEffect(() => { const value = themes[theme]; const root = document.documentElement; root.style.setProperty('--color-primary', value.primary); root.style.setProperty('--color-accent', value.accent); root.style.setProperty('--color-sidebar-bg', value.sidebar) }, [theme])
+  useEffect(() => { void api<{ theme_config?: { preset?: ThemeKey } }>('/school/settings', { suppressToast: true }).then((data) => { if (data.theme_config?.preset && data.theme_config.preset in themes) setTheme(data.theme_config.preset) }).catch(() => undefined) }, [])
   return <Context.Provider value={{ theme, setTheme }}>{children}</Context.Provider>
 }
 export const useTheme = () => useContext(Context)

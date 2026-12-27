@@ -1,12 +1,15 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, func, insert, select
 
 from app.core.deps import DbSession, SchoolAdmin
 from app.modules.core_setup.models import Section, Subject
 from app.modules.users.models import Teacher, teacher_subjects
 from app.modules.users.schemas import TeacherCreate, TeacherRead
+from app.core.human_id import make_human_id
+from app.modules.root.models import School
 
 router = APIRouter(prefix="/school/teachers", tags=["Teachers"])
 
@@ -45,6 +48,10 @@ async def list_teachers(db: DbSession, user: SchoolAdmin):
 async def add_teacher(payload: TeacherCreate, db: DbSession, user: SchoolAdmin):
     await validate_links(payload, db, user.school_id)
     data = payload.model_dump(exclude={"subject_ids"})
+    if not data.get("employee_code"):
+        school = await db.get(School, user.school_id)
+        count = await db.scalar(select(func.count()).select_from(Teacher).where(Teacher.school_id == user.school_id)) or 0
+        data["employee_code"] = make_human_id(school.school_code, "T", datetime.now().year, count + 1)
     teacher = Teacher(school_id=user.school_id, **data)
     db.add(teacher)
     await db.flush()

@@ -7,7 +7,7 @@ from app.modules.admissions.models import Gender, StudentStatus
 
 
 class StudentCreate(BaseModel):
-    admission_no: str = Field(min_length=1, max_length=40)
+    admission_no: str | None = Field(default=None, max_length=40)
     full_name: str = Field(min_length=2, max_length=160)
     gender: Gender
     dob: date
