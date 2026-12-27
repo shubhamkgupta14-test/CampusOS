@@ -40,11 +40,12 @@ async def create_school(db: AsyncSession, payload: SchoolCreate) -> tuple[School
     if not admin_role:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Role catalog is not seeded")
     settings = get_settings()
-    temporary_password = (
-        settings.dev_fixed_password
-        if settings.app_env == "development" and settings.dev_fixed_password_enabled
-        else secrets.token_urlsafe(14)
+    dev_invitation_prefill = (
+        settings.app_env == "development"
+        and settings.dev_fixed_password_enabled
+        and settings.dev_auto_prefill_password
     )
+    temporary_password = settings.dev_fixed_password if dev_invitation_prefill else secrets.token_urlsafe(14)
     invitation_token = secrets.token_urlsafe(32)
     invitation_expires_at = datetime.now(UTC) + timedelta(hours=settings.invitation_expiry_hours)
     school = School(

@@ -39,11 +39,16 @@ for api_router in (auth_router, root_router, settings_router, setup_router, teac
 
 @app.get("/api/v1/config/public", tags=["Public"])
 async def public_config() -> dict[str, str | bool]:
+    dev_prefill_enabled = (
+        settings.app_env == "development"
+        and settings.dev_fixed_password_enabled
+        and settings.dev_auto_prefill_password
+    )
     return {
         "app_env": settings.app_env,
-        "dev_auto_prefill_password": settings.dev_auto_prefill_password,
+        "dev_auto_prefill_password": dev_prefill_enabled,
         "show_root_login_link": settings.show_root_login_link_on_school_login,
-        "dev_fixed_password": settings.dev_fixed_password if settings.dev_auto_prefill_password else "",
+        "dev_fixed_password": settings.dev_fixed_password if dev_prefill_enabled else "",
     }
 
 

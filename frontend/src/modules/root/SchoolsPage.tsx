@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Check, Copy, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../core/apiClient'
 import { type ThemeKey } from '../../core/ThemeProvider'
@@ -19,6 +19,7 @@ export function SchoolsPage() {
   const [form, setForm] = useState({ school_code: '', name: '', bundle_code: 'BASIC', theme_preset: 'ocean_blue' as ThemeKey, admin_name: '', admin_email: '', add_on_modules: [] as string[] })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
 
   async function load() { const data = await api<{ items: SchoolRecord[] }>('/root/schools'); setSchools(data.items) }
   useEffect(() => { void load() }, [])
@@ -27,6 +28,7 @@ export function SchoolsPage() {
     if (!selected) return
     const result = await api<{ invitation_link: string; expires_at: string; admin_email: string }>(`/root/schools/${selected.school_code}/resend-invitation`, { method: 'POST' })
     setSelected(null)
+    setCopied(false)
     setInvite({ ...selected, invitation_link: result.invitation_link.startsWith('http') ? result.invitation_link : `${window.location.origin}${result.invitation_link}`, invitation_expires_at: result.expires_at, admin_email: result.admin_email, invitation_status: 'PENDING' })
     void load().catch(() => undefined)
   }
@@ -36,6 +38,7 @@ export function SchoolsPage() {
     try {
       const created = await api<SchoolRecord>('/root/schools', { method: 'POST', body: JSON.stringify(form) })
       setOpen(false)
+      setCopied(false)
       setInvite({ ...created, invitation_link: created.invitation_link?.startsWith('http') ? created.invitation_link : `${window.location.origin}${created.invitation_link ?? ''}` })
       setForm({ school_code: '', name: '', bundle_code: 'BASIC', theme_preset: 'ocean_blue', admin_name: '', admin_email: '', add_on_modules: [] })
       void load().catch(() => undefined)
@@ -54,7 +57,7 @@ export function SchoolsPage() {
         <section className="rounded-lg border border-slate-200 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">School information</p><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><Info label="Teachers" value={selected.teacher_count} /><Info label="Students" value={selected.student_count} /><Info label="Classes" value={selected.class_count} /><Info label="Current session" value={selected.current_academic_session} /></dl></section>
       </div>}
     </Modal>
-    <Modal open={!!invite} title="Global Admin invitation" onClose={() => setInvite(null)} size="md">{invite && <div className="space-y-4"><p className="text-sm text-slate-600">Share this secure invitation with the Global Admin. It expires at {invite.invitation_expires_at ? new Date(invite.invitation_expires_at).toLocaleString() : 'the configured expiry time'}.</p><div className="rounded-lg border bg-slate-50 p-3 text-sm break-all">{invite.invitation_link}</div>{invite.temporary_password && <p className="text-xs text-slate-500">Development temporary password: <strong>{invite.temporary_password}</strong></p>}<div className="flex justify-end"><Button onClick={() => setInvite(null)}>Close</Button></div></div>}</Modal>
+    <Modal open={!!invite} title="Global Admin invitation" onClose={() => setInvite(null)} size="md">{invite && <div className="space-y-4"><p className="text-sm text-slate-600">Share this secure invitation with the Global Admin. It expires at {invite.invitation_expires_at ? new Date(invite.invitation_expires_at).toLocaleString() : 'the configured expiry time'}.</p><div className="flex items-center gap-2 rounded-lg border bg-slate-50 p-2"><span className="min-w-0 flex-1 break-all px-1 text-sm">{invite.invitation_link}</span><button type="button" aria-label="Copy invitation link" title="Copy invitation link" className="shrink-0 rounded-md p-2 text-slate-500 hover:bg-white hover:text-slate-900" onClick={() => { if (invite.invitation_link) void navigator.clipboard.writeText(invite.invitation_link).then(() => setCopied(true)) }}>{copied ? <Check size={16} className="text-emerald-600" /> : <Copy size={16} />}</button></div>{copied && <p className="text-xs text-emerald-600">Invitation link copied.</p>}{invite.temporary_password && <p className="text-xs text-slate-500">Development temporary password: <strong>{invite.temporary_password}</strong></p>}<div className="flex justify-end"><Button onClick={() => setInvite(null)}>Close</Button></div></div>}</Modal>
     <Modal open={open} title="Create school" onClose={() => setOpen(false)} size="lg"><form onSubmit={submit} className="space-y-5"><div className="grid gap-4 md:grid-cols-2"><Field label="School ID"><Input value={form.school_code} onChange={(e) => setForm({ ...form, school_code: e.target.value.toUpperCase() })} required /></Field><Field label="School name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Field><Field label="Bundle"><select className="h-9 w-full rounded-lg border px-3 text-sm" value={form.bundle_code} onChange={(e) => setForm({ ...form, bundle_code: e.target.value })}><option>BASIC</option><option>GROWTH</option><option>FULL</option></select></Field><span /><Field label="Admin name"><Input value={form.admin_name} onChange={(e) => setForm({ ...form, admin_name: e.target.value })} required /></Field><Field label="Admin email"><Input type="email" value={form.admin_email} onChange={(e) => setForm({ ...form, admin_email: e.target.value })} required /></Field></div><div><p className="mb-2 text-xs font-medium text-slate-600">School theme</p><ThemePicker value={form.theme_preset} onChange={(theme_preset) => setForm({ ...form, theme_preset })} /></div><div><p className="mb-2 text-xs font-medium text-slate-600">Optional add-ons</p><div className="flex flex-wrap gap-3">{['LIBRARY', 'TRANSPORT', 'HOSTEL', 'CLINIC', 'INVENTORY'].map((code) => <label key={code} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.add_on_modules.includes(code)} onChange={(e) => setForm({ ...form, add_on_modules: e.target.checked ? [...form.add_on_modules, code] : form.add_on_modules.filter((item) => item !== code) })} />{code}</label>)}</div></div>{error && <p className="text-xs text-red-600">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button>Create school</Button></div></form></Modal>
   </>
 }
