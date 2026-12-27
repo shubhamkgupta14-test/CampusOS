@@ -12,7 +12,7 @@ from app.modules.core_setup.models import SchoolClass, AcademicSession
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.applications import ApplicationCreate, Transition, create_application, transition, enroll
 from app.modules.admissions.schemas import StudentCreate, StudentRead
-from app.modules.admissions.router import remove_student
+from app.modules.admissions.router import remove_student, edit_student
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
 
 async def main():
@@ -38,6 +38,16 @@ async def main():
             assert result.status == 'ENROLLED' and student.admission_id == application.id
             assert student.section_id is None
             StudentRead.model_validate(student)
+            peer_values = payload.model_dump()
+            peer_values.update(admission_no='VERIFICATION-PEER', roll_no=2)
+            db.add(Student(school_id=school_id, **peer_values))
+            await db.commit()
+            await edit_student(student.id, payload.model_copy(update={'admission_no': student.admission_no}), db, user)
+            try:
+                await edit_student(student.id, payload.model_copy(update={'admission_no': student.admission_no, 'roll_no': 2}), db, user)
+                raise AssertionError('Duplicate roll number update succeeded')
+            except HTTPException as exc:
+                assert exc.status_code == 409
             try:
                 await enroll(application.id, payload, db, user)
                 raise AssertionError('Duplicate enrollment succeeded')
@@ -52,7 +62,7 @@ async def main():
             assert application.details['student_deleted'] is True
             assert await db.scalar(select(Student.id).where(Student.id == student.id)) is None
             assert await db.scalar(select(StudentAttendance.id).where(StudentAttendance.id == attendance.id)) is None
-            print('PASS: enquiry/enrollment, duplicate protection, student deletion, attendance cascade, admission history retained')
+            print('PASS: enquiry/enrollment, duplicate enrollment/roll protection, unchanged roll allowed, student deletion, attendance cascade, admission history retained')
         finally:
             await db.rollback()
             await db.execute(update(Student).where(Student.school_id == school_id).values(admission_id=None))

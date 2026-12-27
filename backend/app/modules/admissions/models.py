@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date
 
-from sqlalchemy import Date, Enum, ForeignKey, Integer, String, UniqueConstraint, JSON
+from sqlalchemy import Date, Enum, ForeignKey, Integer, String, UniqueConstraint, JSON, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.base_model import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -21,7 +21,11 @@ class StudentStatus(str, enum.Enum):
 
 class Student(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "students"
-    __table_args__ = (UniqueConstraint("school_id", "admission_no", name="uq_student_school_admission"),)
+    __table_args__ = (
+        UniqueConstraint('school_id', 'admission_no', name='uq_student_school_admission'),
+        Index('uq_student_roll_with_section', 'school_id', 'academic_session_id', 'class_id', 'section_id', 'roll_no', unique=True, postgresql_where=text('section_id IS NOT NULL')),
+        Index('uq_student_roll_without_section', 'school_id', 'academic_session_id', 'class_id', 'roll_no', unique=True, postgresql_where=text('section_id IS NULL')),
+    )
     school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
     admission_no: Mapped[str] = mapped_column(String(40))
     full_name: Mapped[str] = mapped_column(String(160))

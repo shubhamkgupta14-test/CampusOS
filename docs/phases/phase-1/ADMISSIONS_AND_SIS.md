@@ -14,6 +14,7 @@
 - Migration 20261227_0007 maps legacy INQUIRY/APPLICATION/DOCUMENT_CHECK statuses, backfills known admission/student links and retains old inquiries without inventing a target class.
 - Verify with `python -m scripts.verify_enquiry_flow` (isolated tenant is removed afterwards).
 - Deleting an enrolled student clears admission.student_id in the same transaction and preserves the admission's ENROLLED status, original admission number and deletion marker. The admission cannot be enrolled again. Existing attendance is cascade-deleted with the student. The admission detail modal replaces the profile link with Student record deleted. The database verification script covers deletion and admission history retention.
+- Editing session/class/section refreshes the roll suggestion to the maximum other student's roll + 1 in that group. Rolls are unique per school/session/class/section, including the no-section group. Edit excludes the current student from conflict checks. School-row locking serializes API edits and enrollment, and partial unique database indexes enforce the same rule. Migration 0008 retains the earliest student at each conflicting roll, renumbers only later conflicts above the group's previous maximum, and preserves all other numbers.
 
 Admissions owns pre-enrollment applications, not student records.
 Stages: INQUIRY -> APPLICATION -> DOCUMENT_CHECK -> APPROVED -> ENROLLED.

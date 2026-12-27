@@ -2,6 +2,9 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from app.modules.root.models import School
+from app.modules.admissions.roll_numbers import ensure_unique_roll
 
 from app.core.deps import DbSession, SchoolAdmin
 from app.modules.admissions.models import Student, AdmissionApplication
@@ -38,11 +41,17 @@ async def admit_student(payload: StudentCreate, db: DbSession, user: SchoolAdmin
 
 @router.put("/{student_id}", response_model=StudentRead)
 async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSession, user: SchoolAdmin):
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     student = await student_or_404(db, student_id, user.school_id)
     await validate_placement(payload, db, user.school_id)
+    await ensure_unique_roll(db, user.school_id, payload, exclude_id=student.id)
     for key, value in payload.model_dump().items():
         setattr(student, key, value)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, 'Student ID or roll number is already assigned. Refresh and choose an available number.') from exc
     await db.refresh(student)
     return student
 
