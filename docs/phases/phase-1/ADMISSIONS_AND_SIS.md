@@ -17,3 +17,5 @@ Run `python -m alembic upgrade head` before using applications.
 UI: all row details use centered modals. Table edit/delete icons open confirmation modals. Class and subject creation use Add row inside the main form; there is no separate Add multiple action. Class teacher is displayed in the class table and assigned from Teachers.
 
 Class rows with the same trimmed, case-insensitive class name reuse one class (for example 5/A and 5/B). Existing class/section pairs are skipped so retrying a partially saved class form does not create duplicate records.
+
+Class tables show one row per section (5/A and 5/B separately); missing sections and teachers display `-`. Editing prefills and updates the selected section. Deleting a section row targets that section, not the entire class. Sessions do not open details on row click and expose a Mark active action. Edit icons open forms immediately; confirmation happens on Save. Delete confirmation remains before deletion.

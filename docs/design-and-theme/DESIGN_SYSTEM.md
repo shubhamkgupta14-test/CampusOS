@@ -1,6 +1,6 @@
 # Design System & Theme Specification — Modern Slate SaaS
 
-Current interaction rule: all table row details open a centered Modal, replacing the older drawer specifications below. Table rows expose edit/delete icons; both actions require a confirmation modal. Class/subject creation supports repeated form rows using Add row in the same modal. Do not add a separate bulk-create toolbar button.
+Current interaction rule: table row details open a centered Modal, replacing the older drawer specifications below. Sessions have no row-click details and expose Mark active. Table rows expose edit/delete icons; edit opens the form immediately with confirmation on Save, while delete confirms before deletion. Class/subject creation supports repeated form rows using Add row in the same modal. Do not add a separate bulk-create toolbar button.
 
 ## 1. Visual Direction
 We use a **Modern Slate SaaS** design language (Tailwind CSS + `shadcn/ui` + `Lucide` icons + `Inter` font).
