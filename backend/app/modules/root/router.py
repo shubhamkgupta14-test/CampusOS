@@ -42,7 +42,14 @@ async def get_school_or_404(db: DbSession, school_code: str) -> School:
 async def create(payload: SchoolCreate, db: DbSession, _: RootUser) -> SchoolCreated:
     school, temporary_password, invitation_token, invitation_expires_at = await create_school(db, payload)
     data = SchoolRead.model_validate(school).model_dump()
-    return SchoolCreated(**data, temporary_password=temporary_password, invitation_link=f"/invite/{invitation_token}", admin_email=payload.admin_email, invitation_expires_at=invitation_expires_at, invitation_status="PENDING")
+    data.update(
+        temporary_password=temporary_password,
+        invitation_link=f"/invite/{invitation_token}",
+        admin_email=payload.admin_email,
+        invitation_expires_at=invitation_expires_at,
+        invitation_status="PENDING",
+    )
+    return SchoolCreated(**data)
 
 
 @router.get("", response_model=Page[SchoolRead])
