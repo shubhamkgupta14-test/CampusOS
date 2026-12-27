@@ -32,10 +32,17 @@ class SchoolRead(BaseModel):
     bundle_code: str
     theme_config: dict
     created_at: datetime
+    admin_email: EmailStr | None = None
+    invitation_status: str | None = None
+    invitation_expires_at: datetime | None = None
 
 
 class SchoolCreated(SchoolRead):
     temporary_password: str | None = None
+    invitation_link: str | None = None
+    admin_email: EmailStr | None = None
+    invitation_expires_at: datetime | None = None
+    invitation_status: str | None = None
 
 
 class SchoolStatusUpdate(BaseModel):
@@ -48,3 +55,13 @@ class SchoolDeleteRequest(BaseModel):
 
 class SchoolDeleteAllRequest(BaseModel):
     confirmation_code: Literal["DELETE ALL SCHOOLS"]
+
+
+class InvitationResponse(BaseModel):
+    invitation_link: str
+    admin_email: EmailStr
+    expires_at: datetime
+
+
+class InvitationAcceptRequest(BaseModel):
+    password: str = Field(min_length=8)

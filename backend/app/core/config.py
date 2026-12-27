@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     auth_rate_limit_attempts: int = Field(default=5, ge=1, le=20)
     auth_rate_limit_window_seconds: int = Field(default=300, ge=30, le=3600)
+    invitation_expiry_hours: int = Field(default=72, ge=1, le=720)
 
     @property
     def allowed_origins(self) -> list[str]:

@@ -1,4 +1,6 @@
+import hashlib
 import secrets
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, select
@@ -22,7 +24,11 @@ THEMES = {
 }
 
 
-async def create_school(db: AsyncSession, payload: SchoolCreate) -> tuple[School, str | None]:
+def invitation_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+async def create_school(db: AsyncSession, payload: SchoolCreate) -> tuple[School, str | None, str, datetime]:
     if await db.scalar(select(School.id).where(School.school_code == payload.school_code)):
         raise HTTPException(status.HTTP_409_CONFLICT, "School code already exists")
     bundle = await db.scalar(
@@ -39,6 +45,8 @@ async def create_school(db: AsyncSession, payload: SchoolCreate) -> tuple[School
         if settings.app_env == "development" and settings.dev_fixed_password_enabled
         else secrets.token_urlsafe(14)
     )
+    invitation_token = secrets.token_urlsafe(32)
+    invitation_expires_at = datetime.now(UTC) + timedelta(hours=settings.invitation_expiry_hours)
     school = School(
         school_code=payload.school_code,
         name=payload.name,
@@ -56,12 +64,28 @@ async def create_school(db: AsyncSession, payload: SchoolCreate) -> tuple[School
             full_name=payload.admin_name,
             password_hash=hash_password(temporary_password),
             must_set_password=settings.force_first_login_password_set,
+            invitation_token_hash=invitation_hash(invitation_token),
+            invitation_expires_at=invitation_expires_at,
             roles=[admin_role],
         )
     )
     await db.commit()
     await db.refresh(school)
-    return school, temporary_password if settings.app_env == "development" else None
+    return school, temporary_password if settings.app_env == "development" else None, invitation_token, invitation_expires_at
+
+
+async def resend_invitation(db: AsyncSession, school: School) -> tuple[str, datetime]:
+    admin = await db.scalar(select(User).where(User.school_id == school.id).order_by(User.created_at))
+    if not admin:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Global Admin not found")
+    token = secrets.token_urlsafe(32)
+    expires = datetime.now(UTC) + timedelta(hours=get_settings().invitation_expiry_hours)
+    admin.invitation_token_hash = invitation_hash(token)
+    admin.invitation_expires_at = expires
+    admin.invitation_accepted_at = None
+    admin.must_set_password = True
+    await db.commit()
+    return token, expires
 
 
 async def set_school_status(db: AsyncSession, school: School, new_status: SchoolStatus) -> School:
