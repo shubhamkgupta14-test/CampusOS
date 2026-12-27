@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from './apiClient'
+import { useAuth } from './AuthContext'
 
 export const themes = {
   ocean_blue: { name: 'Ocean Blue', primary: '#2563EB', accent: '#0EA5E9', sidebar: '#0F172A' },
@@ -10,12 +11,39 @@ export const themes = {
   slate_dark: { name: 'Slate Dark', primary: '#3B82F6', accent: '#38BDF8', sidebar: '#09090B' },
 } as const
 export type ThemeKey = keyof typeof themes
-type ThemeValue = { theme: ThemeKey; setTheme: (key: ThemeKey) => void }
-const Context = createContext<ThemeValue>({ theme: 'ocean_blue', setTheme: () => undefined })
+export type SchoolBranding = { id: string; name: string; school_code: string; theme_config: Record<string, unknown> & { preset?: ThemeKey } }
+type BrandingState = { schoolId: string | null; school: SchoolBranding | null; theme: ThemeKey; loading: boolean }
+type ThemeValue = { theme: ThemeKey; school: SchoolBranding | null; schoolLoading: boolean; applySchool: (school: SchoolBranding) => void }
+const Context = createContext<ThemeValue>({ theme: 'ocean_blue', school: null, schoolLoading: false, applySchool: () => undefined })
+function savedTheme(school: SchoolBranding): ThemeKey {
+  const preset = school.theme_config.preset
+  return preset && Object.hasOwn(themes, preset) ? preset : 'ocean_blue'
+}
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeKey>('ocean_blue')
+  const { user } = useAuth()
+  const schoolId = user?.role === 'GLOBAL_ADMIN' ? user.school_id : null
+  const [branding, setBranding] = useState<BrandingState>({ schoolId: null, school: null, theme: 'ocean_blue', loading: false })
+  const current = branding.schoolId === schoolId
+  const theme = schoolId && current ? branding.theme : 'ocean_blue'
+  const school = schoolId && current ? branding.school : null
+  const schoolLoading = Boolean(schoolId && (!current || branding.loading))
+  const applySchool = useCallback((value: SchoolBranding) => {
+    if (schoolId && value.id === schoolId) setBranding({ schoolId, school: value, theme: savedTheme(value), loading: false })
+  }, [schoolId])
   useEffect(() => { const value = themes[theme]; const root = document.documentElement; root.style.setProperty('--color-primary', value.primary); root.style.setProperty('--color-accent', value.accent); root.style.setProperty('--color-sidebar-bg', value.sidebar) }, [theme])
-  useEffect(() => { void api<{ theme_config?: { preset?: ThemeKey } }>('/school/settings', { suppressToast: true }).then((data) => { if (data.theme_config?.preset && data.theme_config.preset in themes) setTheme(data.theme_config.preset) }).catch(() => undefined) }, [])
-  return <Context.Provider value={{ theme, setTheme }}>{children}</Context.Provider>
+  useEffect(() => {
+    const controller = new AbortController()
+    let cancelled = false
+    setBranding({ schoolId, school: null, theme: 'ocean_blue', loading: Boolean(schoolId) })
+    if (schoolId) {
+      void api<SchoolBranding>('/school/settings', { suppressToast: true, signal: controller.signal }).then((value) => {
+        if (!cancelled && value.id === schoolId) setBranding({ schoolId, school: value, theme: savedTheme(value), loading: false })
+      }).catch(() => undefined).finally(() => {
+        if (!cancelled) setBranding((previous) => ({ ...previous, loading: false }))
+      })
+    }
+    return () => { cancelled = true; controller.abort() }
+  }, [user, schoolId])
+  return <Context.Provider value={{ theme, school, schoolLoading, applySchool }}>{children}</Context.Provider>
 }
 export const useTheme = () => useContext(Context)

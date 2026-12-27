@@ -54,7 +54,7 @@ Automated exit-gate runner: after migration and seeding, run `python -m scripts.
 1. Start backend & frontend via `.env` ports (no hardcoded ports in code).
 2. On `/login` in `development`, confirm password autofill + eye toggle work and the dev-only Root link is visible.
 3. Log in at `/root/login`, create `SCH-001` with `BASIC` bundle and a theme preset, and invite Global Admin.
-4. Log in as Global Admin using `SCH-001`, verify the chosen theme loads, then override the theme in Settings.
+4. Log in as Global Admin using `SCH-001`, verify the chosen theme loads, then override the theme in Settings. Refresh and sign in again to confirm persistence. Sidebar/header and browser title show the school name; saving the name updates them immediately. Run `python -m scripts.verify_school_branding` for an isolated API/database persistence check.
 5. Complete Session (mark Active) → Class → Section → Subject → Add Teacher (assign as Class Teacher) → Admit Student.
 6. Test **Disable School** as Root → confirm Global Admin login is blocked. Reactivate → confirm access returns.
 7. Test **Delete School** as Root → confirm `SCH-001` and all its records are deleted while `ROOT` stays intact.

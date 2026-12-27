@@ -1,15 +1,31 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../core/apiClient'
-import { type ThemeKey, useTheme } from '../../core/ThemeProvider'
+import { showToast } from '../../core/Toast'
+import { type SchoolBranding, type ThemeKey, useTheme } from '../../core/ThemeProvider'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ThemePicker } from '../../components/ui/ThemePicker'
 
-type SchoolSettings = { name: string; theme_config: { preset: ThemeKey } }
 export function SettingsPage() {
-  const [name, setName] = useState(''); const { theme, setTheme } = useTheme(); const [saved, setSaved] = useState(false)
-  useEffect(() => { void api<SchoolSettings>('/school/settings').then((data) => { setName(data.name); if (data.theme_config.preset) setTheme(data.theme_config.preset) }) }, [setTheme])
-  async function save(event: FormEvent) { event.preventDefault(); await Promise.all([api('/school/settings', { method: 'PATCH', body: JSON.stringify({ name }) }), api('/school/theme', { method: 'PATCH', body: JSON.stringify({ theme_preset: theme }) })]); setSaved(true) }
-  return <><PageHeader title="School settings" description="Update the school profile and brand appearance" /><form onSubmit={save} className="max-w-3xl rounded-xl border bg-white"><div className="space-y-5 p-5"><label className="block max-w-md text-xs font-medium text-slate-600">School name<Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} /></label><div><p className="mb-2 text-xs font-medium text-slate-600">Appearance</p><ThemePicker value={theme} onChange={setTheme} /></div></div><div className="sticky bottom-0 flex items-center justify-between border-t bg-white px-5 py-3"><span className="text-xs text-emerald-600">{saved ? 'Changes saved' : ''}</span><Button>Save changes</Button></div></form></>
+  const { school, schoolLoading, theme, applySchool } = useTheme()
+  const [name, setName] = useState('')
+  const [draftTheme, setDraftTheme] = useState<ThemeKey>(theme)
+  const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    if (school) { setName(school.name); setDraftTheme(theme) }
+  }, [school, theme])
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!school || saving) return
+    setSaving(true); setSaved(false)
+    try {
+      const updated = await api<SchoolBranding>('/school/settings', { method: 'PATCH', body: JSON.stringify({ name: name.trim(), theme_preset: draftTheme }), suppressToast: true })
+      applySchool(updated); setSaved(true)
+      showToast('School settings saved.', 'success')
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Unable to save school settings. Please try again.') }
+    finally { setSaving(false) }
+  }
+  return <><PageHeader title="School settings" description="Update the school profile and brand appearance" /><form onSubmit={save} className="max-w-3xl rounded-xl border bg-white"><fieldset disabled={schoolLoading || !school || saving} className="space-y-5 p-5 disabled:opacity-60"><label className="block max-w-md text-xs font-medium text-slate-600">School name<Input className="mt-1" required minLength={2} maxLength={160} value={name} onChange={(e) => { setName(e.target.value); setSaved(false) }} /></label><div><p className="mb-2 text-xs font-medium text-slate-600">Appearance</p><ThemePicker value={draftTheme} onChange={(value) => { setDraftTheme(value); setSaved(false) }} /></div></fieldset><div className="sticky bottom-0 flex items-center justify-between border-t bg-white px-5 py-3"><span role="status" className="text-xs text-emerald-600">{schoolLoading ? 'Loading settings...' : saved ? 'Changes saved' : ''}</span><Button disabled={schoolLoading || !school || saving}>{saving ? 'Saving...' : 'Save changes'}</Button></div></form></>
 }

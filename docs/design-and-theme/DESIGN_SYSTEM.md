@@ -23,6 +23,8 @@ We use a **Modern Slate SaaS** design language (Tailwind CSS + `shadcn/ui` + `Lu
 ## 2. Built-in School Theme Presets
 Selected by **Root** during school creation (with live miniature snapshot preview) and overridable anytime by **Global Admin** in School Settings → Appearance.
 
+School branding is loaded after authentication and on every fresh school login or browser refresh. Anonymous and Root sessions use the platform default; switching accounts clears the previous school's branding and ignores any stale in-flight response. The sidebar and top header display the saved school name, and the browser title is `Page | School name`. Settings saves the name and selected preset together through `PATCH /school/settings` (`name`, optional `theme_preset`), applying the returned branding after a successful save. Unsaved theme selections remain local to the form. The existing `PATCH /school/theme` endpoint remains supported; both updates preserve unrelated `theme_config` metadata.
+
 | Preset Key | Name | Primary | Accent | Sidebar BG |
 | :--- | :--- | :--- | :--- | :--- |
 | `ocean_blue` | Ocean Blue | `#2563EB` | `#0EA5E9` | `#0F172A` |

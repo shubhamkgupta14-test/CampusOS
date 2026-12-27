@@ -25,6 +25,8 @@ async def get_settings(db: DbSession, user: SchoolAdmin) -> School:
 async def update_settings(payload: SchoolProfileUpdate, db: DbSession, user: SchoolAdmin) -> School:
     school = await own_school(db, user.school_id)
     school.name = payload.name
+    if payload.theme_preset is not None:
+        school.theme_config = {**school.theme_config, **THEMES[payload.theme_preset]}
     await db.commit()
     await db.refresh(school)
     return school
@@ -33,7 +35,7 @@ async def update_settings(payload: SchoolProfileUpdate, db: DbSession, user: Sch
 @router.patch("/theme", response_model=SchoolRead)
 async def update_theme(payload: ThemeUpdate, db: DbSession, user: SchoolAdmin) -> School:
     school = await own_school(db, user.school_id)
-    school.theme_config = THEMES[payload.theme_preset]
+    school.theme_config = {**school.theme_config, **THEMES[payload.theme_preset]}
     await db.commit()
     await db.refresh(school)
     return school

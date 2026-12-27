@@ -5,4 +5,4 @@ import { AuthProvider } from './core/AuthContext'
 import { ThemeProvider } from './core/ThemeProvider'
 import './index.css'
 
-createRoot(document.getElementById('root')!).render(<BrowserRouter><ThemeProvider><AuthProvider><App /></AuthProvider></ThemeProvider></BrowserRouter>)
+createRoot(document.getElementById('root')!).render(<BrowserRouter><AuthProvider><ThemeProvider><App /></ThemeProvider></AuthProvider></BrowserRouter>)
