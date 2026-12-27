@@ -3,7 +3,10 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import select, update, func
+from sqlalchemy.exc import IntegrityError
+from app.modules.admissions.models import Student, AdmissionApplication
+from app.modules.users.models import Teacher, teacher_subjects
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import DbSession, SchoolAdmin
@@ -117,12 +120,57 @@ async def edit_subject(item_id: uuid.UUID, payload: SubjectCreate, db: DbSession
 
 
 @router.delete("/{resource}/{item_id}", status_code=204)
-async def remove(resource: str, item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def remove(resource: str, item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, keep_class: bool = False):
     models = {"sessions": AcademicSession, "classes": SchoolClass, "sections": Section, "subjects": Subject}
     model = models.get(resource)
     if not model:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resource not found")
     item = await tenant_item(db, model, item_id, user.school_id)
-    await db.delete(item)
-    await db.commit()
+    try:
+        if resource == 'sections':
+            parent = await db.scalar(select(SchoolClass).where(SchoolClass.id == item.class_id, SchoolClass.school_id == user.school_id).with_for_update())
+            await db.execute(update(Teacher).where(Teacher.school_id == user.school_id, Teacher.assigned_section_id == item.id).values(assigned_class_id=None, assigned_section_id=None))
+            await db.delete(item)
+            await db.flush()
+            remaining = await db.scalar(select(func.count()).select_from(Section).where(Section.school_id == user.school_id, Section.class_id == parent.id))
+            if not remaining and not keep_class:
+                await db.delete(parent)
+        else:
+            await db.delete(item)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, 'This record is in use by students or attendance. Reassign or remove those references before deleting it.') from exc
     return Response(status_code=204)
+
+
+@router.get('/sessions/{item_id}/details')
+async def session_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+    await tenant_item(db, AcademicSession, item_id, user.school_id)
+    students = list((await db.scalars(select(Student).where(Student.school_id == user.school_id, Student.academic_session_id == item_id))).all())
+    class_ids = {s.class_id for s in students}
+    section_ids = {s.section_id for s in students}
+    admissions = await db.scalar(select(func.count()).select_from(AdmissionApplication).where(AdmissionApplication.school_id == user.school_id, AdmissionApplication.student_id.in_([s.id for s in students]))) or 0
+    teachers = await db.scalar(select(func.count()).select_from(Teacher).where(Teacher.school_id == user.school_id, Teacher.assigned_section_id.in_(section_ids))) or 0
+    return dict(admissions=admissions, students=len(students), teachers=teachers, classes=len(class_ids))
+
+
+@router.get('/classes/{item_id}/details')
+async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, section_id: uuid.UUID | None = None):
+    await tenant_item(db, SchoolClass, item_id, user.school_id)
+    if section_id:
+        section = await tenant_item(db, Section, section_id, user.school_id)
+        if section.class_id != item_id:
+            raise HTTPException(400, 'Section does not belong to this class')
+    query = select(Student).where(Student.school_id == user.school_id, Student.class_id == item_id)
+    teacher_query = select(Teacher).where(Teacher.school_id == user.school_id, Teacher.assigned_class_id == item_id)
+    if section_id:
+        query = query.where(Student.section_id == section_id)
+        teacher_query = teacher_query.where(Teacher.assigned_section_id == section_id)
+    students = (await db.scalars(query)).all()
+    teachers = (await db.scalars(teacher_query)).all()
+    assignments = []
+    for teacher in teachers:
+        subjects = (await db.scalars(select(Subject.name).join(teacher_subjects, teacher_subjects.c.subject_id == Subject.id).where(teacher_subjects.c.teacher_id == teacher.id, Subject.school_id == user.school_id))).all()
+        assignments.append(dict(name=teacher.full_name, subjects=list(subjects)))
+    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=None, teachers=assignments)
