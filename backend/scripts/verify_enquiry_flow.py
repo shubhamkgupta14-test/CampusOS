@@ -12,6 +12,8 @@ from app.modules.core_setup.models import SchoolClass, AcademicSession
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.applications import ApplicationCreate, Transition, create_application, transition, enroll
 from app.modules.admissions.schemas import StudentCreate, StudentRead
+from app.modules.admissions.router import remove_student
+from app.modules.attendance.models import StudentAttendance, AttendanceStatus
 
 async def main():
     school_id = uuid.uuid4()
@@ -41,7 +43,16 @@ async def main():
                 raise AssertionError('Duplicate enrollment succeeded')
             except HTTPException as exc:
                 assert exc.status_code == 409
-            print('PASS: four-field enquiry, transitions, linked enrollment without section, duplicate enrollment blocked')
+            attendance = StudentAttendance(school_id=school_id, academic_session_id=session.id, class_id=school_class.id, section_id=None, student_id=student.id, attendance_date=date.today(), status=AttendanceStatus.PRESENT)
+            db.add(attendance)
+            await db.commit()
+            await remove_student(student.id, db, user)
+            await db.refresh(application)
+            assert application.status == 'ENROLLED' and application.student_id is None
+            assert application.details['student_deleted'] is True
+            assert await db.scalar(select(Student.id).where(Student.id == student.id)) is None
+            assert await db.scalar(select(StudentAttendance.id).where(StudentAttendance.id == attendance.id)) is None
+            print('PASS: enquiry/enrollment, duplicate protection, student deletion, attendance cascade, admission history retained')
         finally:
             await db.rollback()
             await db.execute(update(Student).where(Student.school_id == school_id).values(admission_id=None))

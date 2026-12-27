@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 
 from app.core.deps import DbSession, SchoolAdmin
-from app.modules.admissions.models import Student
+from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.schemas import StudentCreate, StudentRead
 from app.modules.core_setup.models import AcademicSession, Section, SchoolClass
 
@@ -49,6 +49,15 @@ async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSess
 
 @router.delete("/{student_id}", status_code=204)
 async def remove_student(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
-    await db.delete(await student_or_404(db, student_id, user.school_id))
+    student = await student_or_404(db, student_id, user.school_id)
+    admission = await db.scalar(select(AdmissionApplication).where(
+        AdmissionApplication.school_id == user.school_id,
+        AdmissionApplication.student_id == student.id,
+    ).with_for_update())
+    if admission:
+        admission.details = {**(admission.details or {}), 'student_deleted': True, 'deleted_admission_no': student.admission_no}
+        admission.student_id = None
+        await db.flush()
+    await db.delete(student)
     await db.commit()
     return Response(status_code=204)

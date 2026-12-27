@@ -13,6 +13,7 @@
 - Dashboard provides top student/teacher/class/open-admission widgets and a horizontal Session -> Classes & sections -> Subjects -> Teachers -> Enrollment progress row.
 - Migration 20261227_0007 maps legacy INQUIRY/APPLICATION/DOCUMENT_CHECK statuses, backfills known admission/student links and retains old inquiries without inventing a target class.
 - Verify with `python -m scripts.verify_enquiry_flow` (isolated tenant is removed afterwards).
+- Deleting an enrolled student clears admission.student_id in the same transaction and preserves the admission's ENROLLED status, original admission number and deletion marker. The admission cannot be enrolled again. Existing attendance is cascade-deleted with the student. The admission detail modal replaces the profile link with Student record deleted. The database verification script covers deletion and admission history retention.
 
 Admissions owns pre-enrollment applications, not student records.
 Stages: INQUIRY -> APPLICATION -> DOCUMENT_CHECK -> APPROVED -> ENROLLED.
