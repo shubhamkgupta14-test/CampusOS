@@ -11,7 +11,8 @@ from app.core.deps import DbSession, SchoolAdmin
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.schemas import StudentCreate, StudentRead
 from app.modules.core_setup.models import AcademicSession, Section, SchoolClass
-from app.modules.enrollments.models import StudentEnrollment, PromotionAction
+from app.modules.enrollments.models import StudentEnrollment, PromotionAction, ClassMonitor
+from sqlalchemy import delete
 
 router = APIRouter(prefix="/school/students", tags=["Admissions and students"])
 PLACEMENT_FIELDS = {'academic_session_id', 'class_id', 'section_id', 'roll_no', 'status'}
@@ -20,6 +21,14 @@ PLACEMENT_FIELDS = {'academic_session_id', 'class_id', 'section_id', 'roll_no', 
 def student_read(student: Student, enrollment: StudentEnrollment) -> StudentRead:
     identity = {key: getattr(student, key) for key in ['id', 'admission_id', 'admission_no', 'full_name', 'gender', 'dob', 'guardian_name', 'guardian_phone']}
     return StudentRead(**identity, enrollment_id=enrollment.id, **{key: getattr(enrollment, key) for key in PLACEMENT_FIELDS})
+
+
+def display_status(enrollment, session, outcome):
+    if outcome:
+        return {'PROMOTE': 'PROMOTED', 'DETAIN': 'DETAINED', 'PASS_OUT': 'PASSED_OUT', 'SKIP': 'SKIP'}[outcome]
+    if session.is_active and session.end_date >= date.today():
+        return enrollment.status.value
+    return 'UPCOMING' if session.start_date > date.today() else 'SKIP'
 
 
 async def student_or_404(db: DbSession, student_id: uuid.UUID, school_id: uuid.UUID) -> Student:
@@ -39,19 +48,19 @@ async def validate_placement(payload: StudentCreate, db: DbSession, school_id: u
 
 @router.get("", response_model=list[StudentRead])
 async def list_students(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID | None = None):
-    query = select(Student, StudentEnrollment).join(StudentEnrollment, StudentEnrollment.student_id == Student.id).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(Student.school_id == user.school_id, StudentEnrollment.school_id == user.school_id)
+    query = select(Student, StudentEnrollment, AcademicSession).join(StudentEnrollment, StudentEnrollment.student_id == Student.id).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(Student.school_id == user.school_id, StudentEnrollment.school_id == user.school_id)
     if academic_session_id:
         query = query.where(StudentEnrollment.academic_session_id == academic_session_id)
     outcomes = dict((await db.execute(select(PromotionAction.source_enrollment_id, PromotionAction.action).where(PromotionAction.school_id == user.school_id))).all())
-    return [student_read(student, enrollment).model_copy(update={'promotion_action': outcomes.get(enrollment.id)}) for student, enrollment in (await db.execute(query.order_by(AcademicSession.start_date.desc(), Student.full_name))).all()]
+    return [student_read(student, enrollment).model_copy(update={'promotion_action': outcomes.get(enrollment.id), 'display_status': display_status(enrollment, session, outcomes.get(enrollment.id))}) for student, enrollment, session in (await db.execute(query.order_by(AcademicSession.start_date.desc(), Student.full_name))).all()]
 
 
 @router.get('/{student_id}/enrollments', response_model=list[StudentRead])
 async def enrollment_history(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
     student = await student_or_404(db, student_id, user.school_id)
-    rows = (await db.scalars(select(StudentEnrollment).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.student_id == student_id).order_by(AcademicSession.start_date.desc()))).all()
-    outcomes = dict((await db.execute(select(PromotionAction.source_enrollment_id, PromotionAction.action).where(PromotionAction.school_id == user.school_id, PromotionAction.source_enrollment_id.in_([row.id for row in rows])))).all())
-    return [student_read(student, enrollment).model_copy(update={'promotion_action': outcomes.get(enrollment.id)}) for enrollment in rows]
+    rows = (await db.execute(select(StudentEnrollment, AcademicSession).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.student_id == student_id).order_by(AcademicSession.start_date.desc()))).all()
+    outcomes = dict((await db.execute(select(PromotionAction.source_enrollment_id, PromotionAction.action).where(PromotionAction.school_id == user.school_id, PromotionAction.source_enrollment_id.in_([row.id for row, _ in rows])))).all())
+    return [student_read(student, enrollment).model_copy(update={'promotion_action': outcomes.get(enrollment.id), 'display_status': display_status(enrollment, session, outcomes.get(enrollment.id))}) for enrollment, session in rows]
 
 
 @router.post("", response_model=StudentRead, status_code=201)
@@ -73,6 +82,8 @@ async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSess
         raise HTTPException(409, 'Historical enrollment placement is locked')
     await validate_placement(payload, db, user.school_id)
     await ensure_unique_roll(db, user.school_id, payload, exclude_id=student.id)
+    if placement_changed:
+        await db.execute(delete(ClassMonitor).where(ClassMonitor.school_id == user.school_id, ClassMonitor.enrollment_id == enrollment.id))
     for key, value in payload.model_dump(exclude=PLACEMENT_FIELDS | {'enrollment_id'}).items():
         setattr(student, key, value)
     for key in PLACEMENT_FIELDS:

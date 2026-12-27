@@ -3,6 +3,7 @@ import asyncio
 import uuid
 from datetime import date, timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 from fastapi import HTTPException
 from sqlalchemy import delete, select, func, inspect
 from app import models  # noqa: F401
@@ -17,6 +18,8 @@ from app.modules.admissions.schemas import StudentCreate
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
 from app.modules.attendance.router import save_attendance
 from app.modules.attendance.schemas import AttendanceSave, AttendanceEntry
+from app.modules.enrollments.tools import RearrangeRequest, MonitorRequest, rearrange_rolls, assign_monitor, get_monitor
+from app.modules.enrollments.models import ClassMonitor
 
 async def main():
     school_id, other_id = uuid.uuid4(), uuid.uuid4()
@@ -50,6 +53,31 @@ async def main():
             async def snapshot():
                 return (await db.execute(select(StudentEnrollment.id, StudentEnrollment.student_id, StudentEnrollment.academic_session_id, StudentEnrollment.class_id, StudentEnrollment.section_id, StudentEnrollment.roll_no, StudentEnrollment.status, StudentEnrollment.updated_at).where(StudentEnrollment.id.in_(enrollments[:4])).order_by(StudentEnrollment.id))).all()
             before = await snapshot()
+            tools_group = dict(academic_session_id=source_id, class_id=c5_id, section_id=a_id)
+            await assign_monitor(MonitorRequest(**tools_group, enrollment_id=enrollments[0]), db, user)
+            monitor = await get_monitor(db, user, source_id, c5_id, a_id)
+            assert monitor['enrollment_id'] == enrollments[0]
+            await assign_monitor(MonitorRequest(**tools_group, enrollment_id=enrollments[1]), db, user)
+            assert await db.scalar(select(func.count()).select_from(ClassMonitor).where(ClassMonitor.school_id == school_id)) == 1
+            # Random mode is made deterministic here to force index-colliding roll swaps.
+            with patch('app.modules.enrollments.tools.random.SystemRandom') as generator:
+                generator.return_value.shuffle.side_effect = lambda items: items.reverse()
+                await rearrange_rolls(RearrangeRequest(**tools_group, order='RANDOM'), db, user)
+            swapped = dict((await db.execute(select(StudentEnrollment.student_id, StudentEnrollment.roll_no).where(StudentEnrollment.id.in_(enrollments[:4])))).all())
+            assert swapped[people[0]] == 4 and swapped[people[3]] == 1
+            await rearrange_rolls(RearrangeRequest(**tools_group), db, user)
+            restored = dict((await db.execute(select(StudentEnrollment.student_id, StudentEnrollment.roll_no).where(StudentEnrollment.id.in_(enrollments[:4])))).all())
+            assert restored == {student_id: index + 1 for index, student_id in enumerate(people[:4])}
+            # Other session rolls were untouched by both operations.
+            assert (await db.get(StudentEnrollment, enrollments[4])).roll_no == 2
+            try:
+                await assign_monitor(MonitorRequest(**tools_group, enrollment_id=enrollments[4]), db, user)
+                raise AssertionError('Out-of-group monitor accepted')
+            except HTTPException as exc:
+                assert exc.status_code == 400
+            await assign_monitor(MonitorRequest(**tools_group), db, user)
+            assert (await get_monitor(db, user, source_id, c5_id, a_id))['enrollment_id'] is None
+            before = await snapshot()
             base = dict(from_session_id=source_id, from_class_id=c5_id, from_section_id=a_id, to_session_id=target_id, to_class_id=c6_id, to_section_id=b_id)
             # Ada inserts successfully first; Bea conflicts with target roll 2. The entire batch must roll back.
             conflict = PromotionRequest(**base, roll_mode='KEEP_EXISTING', entries=[PromotionEntry(enrollment_id=identifier, action='PROMOTE') for identifier in enrollments[:2]])
@@ -71,6 +99,11 @@ async def main():
             result = await promote(payload, db, user)
             assert result['processed'] == 3 and result['skipped'] == 1
             assert await snapshot() == before
+            try:
+                await rearrange_rolls(RearrangeRequest(**tools_group), db, user)
+                raise AssertionError('Processed historical rolls changed')
+            except HTTPException as exc:
+                assert exc.status_code == 409
             destinations = (await db.scalars(select(StudentEnrollment).where(StudentEnrollment.school_id == school_id, StudentEnrollment.academic_session_id == target_id, StudentEnrollment.student_id.in_(people[:4])))).all()
             by_student = {e.student_id: e for e in destinations}
             assert by_student[people[0]].class_id == c6_id and by_student[people[0]].roll_no == 3
@@ -122,7 +155,7 @@ async def main():
             async with engine.connect() as connection:
                 columns = await connection.run_sync(lambda sync: {c['name'] for c in inspect(sync).get_columns('students')})
             assert not columns.intersection({'academic_session_id', 'class_id', 'section_id', 'roll_no', 'status'})
-            print('PASS: mixed actions, rollback after partial work, tenant isolation, unchanged/locked history, alphabetical and retained rolls, repeat protection, historical attendance, identity-only students')
+            print('PASS: mixed actions, atomic rollback, tenant isolation, locked history, alphabetical/random rearrangement, monitor assign/replace/clear, rollover rolls, repeat protection, historical attendance')
         finally:
             await db.rollback()
             await db.execute(delete(School).where(School.id.in_([school_id, other_id])))

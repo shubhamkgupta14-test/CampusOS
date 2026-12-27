@@ -39,6 +39,21 @@ The school lock serializes rollover with admission enrollment and student placem
 - Student tables show the session alongside class/section and use enrollment IDs as row keys. Student profile modals show session enrollment history and rollover outcomes.
 - Dashboard student widgets count distinct permanent student IDs.
 
+## Current session controls and displayed outcomes
+
+- Students initially filters to the active, unexpired session; Clear allows history to be viewed. If there is no current session, no historical rows are silently shown as current.
+- Responses retain stored enrollment `status` for editing and add `display_status`: PROMOTED, PASSED_OUT, DETAINED or SKIP for rollover/history; ACTIVE/INACTIVE only for current session rows; UPCOMING for future enrollments. Outcomes are derived without rewriting historical enrollment status.
+- Promotion From offers only the current active, unexpired session. To offers newer unexpired sessions. The API rejects inactive/expired sources too.
+- Admissions displays All, Enquiry, Applied, Approved, Enrolled and Rejected count widgets. Clicking a widget filters that stage.
+
+## Roll rearrangement and monitors
+
+- Students has Rearrange roll numbers and Assign monitor buttons. Both modals use the current session, a class and optional section (including the no-section group).
+- POST `/school/enrollments/rearrange-rolls`: academic_session_id, class_id, optional section_id, order (ALPHABETICAL or RANDOM). Reassigns all rolls in that group from 1, including inactive enrollments to preserve uniqueness. A confirmation precedes saving. A school/row lock and two-phase temporary rolls permit swaps without unique-index collisions; the transaction rolls back on failure. Groups with processed rollover records cannot be rearranged.
+- GET `/school/enrollments/monitor` with the same scope returns the assigned enrollment_id.
+- POST `/school/enrollments/monitor` with the scope and enrollment_id assigns or replaces the monitor. Null enrollment_id clears the assignment. Only an active, unprocessed enrollment from that exact group is accepted.
+- `class_monitors` stores one assignment per school/session/class/section (also unique for no-section groups). Migration 0010 adds the table. Class detail modals display the current monitor. Editing the monitor student's placement clears the old assignment; deleting the student cascades the assignment. Assignment history in other sessions is retained.
+
 ## Verification
 
 - `python -m scripts.verify_enquiry_flow`: admission creation and initial enrollment, roll collision checks, student deletion and attendance cleanup.

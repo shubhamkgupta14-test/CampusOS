@@ -28,3 +28,15 @@ class PromotionAction(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     to_session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('academic_sessions.id', ondelete='RESTRICT'))
     target_enrollment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('student_enrollments.id', ondelete='SET NULL'), nullable=True)
     action: Mapped[str] = mapped_column(String(12))
+
+class ClassMonitor(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = 'class_monitors'
+    __table_args__ = (
+        Index('uq_monitor_section', 'school_id', 'academic_session_id', 'class_id', 'section_id', unique=True, postgresql_where=text('section_id IS NOT NULL')),
+        Index('uq_monitor_no_section', 'school_id', 'academic_session_id', 'class_id', unique=True, postgresql_where=text('section_id IS NULL')),
+    )
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('schools.id', ondelete='CASCADE'), index=True)
+    academic_session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('academic_sessions.id', ondelete='RESTRICT'))
+    class_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('classes.id', ondelete='RESTRICT'))
+    section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('sections.id', ondelete='RESTRICT'), nullable=True)
+    enrollment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('student_enrollments.id', ondelete='CASCADE'))

@@ -53,9 +53,14 @@ async def validate_group(db, school_id, session_id, class_id, section_id):
             raise HTTPException(400, 'Section does not belong to the selected class')
     return session
 
+def require_current_session(session):
+    if not session.is_active or session.end_date < date.today():
+        raise HTTPException(400, 'Choose the current active, unexpired session')
+
 @router.get('/roster', response_model=list[RosterStudent])
 async def roster(db: DbSession, user: SchoolAdmin, session_id: uuid.UUID, class_id: uuid.UUID, section_id: uuid.UUID | None = None):
-    await validate_group(db, user.school_id, session_id, class_id, section_id)
+    session = await validate_group(db, user.school_id, session_id, class_id, section_id)
+    require_current_session(session)
     query = select(Student, StudentEnrollment).join(StudentEnrollment, StudentEnrollment.student_id == Student.id).where(Student.school_id == user.school_id, StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == session_id, StudentEnrollment.class_id == class_id, StudentEnrollment.section_id == section_id, StudentEnrollment.status == StudentStatus.ACTIVE).order_by(func.lower(Student.full_name), Student.id)
     processed = dict((await db.execute(select(PromotionAction.source_enrollment_id, PromotionAction.action).where(PromotionAction.school_id == user.school_id))).all())
     return [RosterStudent(**student_read(student, enrollment).model_dump(), processed_action=processed.get(enrollment.id)) for student, enrollment in (await db.execute(query)).all()]
@@ -64,6 +69,7 @@ async def apply_promotion(payload: PromotionRequest, db: DbSession, user: School
     # The same school lock is used by admission enrollment and student edits.
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     source_session = await validate_group(db, user.school_id, payload.from_session_id, payload.from_class_id, payload.from_section_id)
+    require_current_session(source_session)
     target_session = await tenant_record(db, AcademicSession, payload.to_session_id, user.school_id)
     if target_session.id == source_session.id or target_session.start_date <= source_session.start_date:
         raise HTTPException(400, 'Choose a newer destination session')

@@ -26,3 +26,4 @@ class StudentRead(StudentCreate):
     id: uuid.UUID
     admission_id: uuid.UUID | None = None
     promotion_action: str | None = None
+    display_status: str = 'SKIP'

@@ -7,7 +7,8 @@ from pydantic import BaseModel
 from sqlalchemy import select, update, func
 from sqlalchemy.exc import IntegrityError
 from app.modules.admissions.models import AdmissionApplication
-from app.modules.enrollments.models import StudentEnrollment
+from app.modules.enrollments.models import StudentEnrollment, ClassMonitor
+from app.modules.admissions.models import Student as StudentIdentity
 from app.modules.users.models import Teacher, teacher_subjects
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -177,4 +178,5 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, se
     for teacher in teachers:
         subjects = (await db.scalars(select(Subject.name).join(teacher_subjects, teacher_subjects.c.subject_id == Subject.id).where(teacher_subjects.c.teacher_id == teacher.id, Subject.school_id == user.school_id))).all()
         assignments.append(dict(name=teacher.full_name, subjects=list(subjects)))
-    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=None, teachers=assignments)
+    monitor = await db.scalar(select(StudentIdentity.full_name).join(StudentEnrollment, StudentEnrollment.student_id == StudentIdentity.id).join(ClassMonitor, ClassMonitor.enrollment_id == StudentEnrollment.id).join(AcademicSession, AcademicSession.id == ClassMonitor.academic_session_id).where(ClassMonitor.school_id == user.school_id, ClassMonitor.class_id == item_id, ClassMonitor.section_id == section_id, AcademicSession.is_active.is_(True)))
+    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor, teachers=assignments)
