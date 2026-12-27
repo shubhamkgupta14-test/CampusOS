@@ -1,11 +1,11 @@
-import { BookOpen, ClipboardCheck, Building2, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Palette, School, Settings, ShieldCheck, UserRound, Users } from 'lucide-react'
+import { BookOpen, ClipboardCheck, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Palette, School, Settings, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthContext'
 
 const schoolNav = [
   ['/dashboard', 'Dashboard', LayoutDashboard], ['/sessions', 'Sessions', CalendarDays], ['/classes', 'Classes', School],
-  ['/sections', 'Sections', Building2], ['/subjects', 'Subjects', BookOpen], ['/teachers', 'Teachers', Users],
+  ['/subjects', 'Subjects', BookOpen], ['/teachers', 'Teachers', Users],
   ['/admissions', 'Admissions', GraduationCap], ['/attendance', 'Attendance', ClipboardCheck], ['/students', 'Students', Users], ['/settings', 'Settings', Settings],
 ] as const
 const rootNav = [['/root/dashboard', 'Dashboard', LayoutDashboard], ['/root/schools', 'Schools', School], ['/root/schools/manage', 'Lifecycle', ShieldCheck]] as const

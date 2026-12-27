@@ -69,7 +69,7 @@ async def activate_session(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin)
 
 @router.get("/classes", response_model=list[ClassRead])
 async def classes(db: DbSession, user: SchoolAdmin):
-    return (await db.scalars(select(SchoolClass).where(SchoolClass.school_id == user.school_id).order_by(SchoolClass.display_order, SchoolClass.name))).all()
+    return (await db.scalars(select(SchoolClass).where(SchoolClass.school_id == user.school_id).order_by(SchoolClass.name))).all()
 
 
 @router.post("/classes", response_model=ClassRead, status_code=201)

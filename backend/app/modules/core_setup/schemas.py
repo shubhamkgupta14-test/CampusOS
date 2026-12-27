@@ -24,7 +24,6 @@ class SessionRead(SessionCreate):
 
 class ClassCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    display_order: int = Field(default=0, ge=0)
 
 
 class ClassRead(ClassCreate):
