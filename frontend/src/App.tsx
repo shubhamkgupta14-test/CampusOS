@@ -1,11 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './core/AuthContext'
 import { AppShell } from './core/AppShell'
+import { AdmissionsPage } from './modules/admissions/AdmissionsPage'
 import { StudentsPage } from './modules/admissions/StudentsPage'
 import { RootLoginPage, SchoolLoginPage } from './modules/auth/LoginPages'
 import { DashboardPage } from './modules/core_setup/DashboardPage'
 import { SetupResourcePage } from './modules/core_setup/SetupResourcePage'
-import { ClassSectionsPage } from './modules/core_setup/ClassSectionsPage'
+import { RowSetupPage } from './modules/core_setup/RowSetupPage'
 import { RootDashboard } from './modules/root/RootDashboard'
 import { SchoolLifecyclePage } from './modules/root/SchoolLifecyclePage'
 import { SchoolsPage } from './modules/root/SchoolsPage'
@@ -18,7 +19,7 @@ import { AttendancePage } from './modules/attendance/AttendancePage'
 import { InvitationPage } from './modules/auth/InvitationPage'
 
 export default function App() {
-  return <><ToastHost /><Routes><Route path="/login" element={<SchoolLoginPage />} /><Route path="/invite/:token" element={<InvitationPage />} /><Route path="/root/login" element={<RootLoginPage />} /><Route path="/setup/mfa" element={<MfaSetupPage />} /><Route element={<ProtectedRoute role="ROOT"><AppShell root /></ProtectedRoute>}><Route path="/root/dashboard" element={<RootDashboard />} /><Route path="/root/schools" element={<SchoolsPage />} /><Route path="/root/schools/manage" element={<SchoolLifecyclePage />} /><Route path="/root/profile" element={<ProfilePage />} /></Route><Route element={<ProtectedRoute role="GLOBAL_ADMIN"><AppShell /></ProtectedRoute>}><Route path="/dashboard" element={<DashboardPage />} /><Route path="/attendance" element={<AttendancePage />} /><Route path="/sessions" element={<SetupResourcePage resource="sessions" />} /><Route path="/classes" element={<ClassSectionsPage />} /><Route path="/sections" element={<SetupResourcePage resource="sections" />} /><Route path="/subjects" element={<SetupResourcePage resource="subjects" />} /><Route path="/teachers" element={<TeachersPage />} /><Route path="/admissions" element={<StudentsPage admissions />} /><Route path="/students" element={<StudentsPage />} /><Route path="/settings" element={<SettingsPage />} /><Route path="/profile" element={<ProfilePage />} /></Route><Route path="*" element={<Navigate to="/login" replace />} /></Routes></>
+  return <><ToastHost /><Routes><Route path="/login" element={<SchoolLoginPage />} /><Route path="/invite/:token" element={<InvitationPage />} /><Route path="/root/login" element={<RootLoginPage />} /><Route path="/setup/mfa" element={<MfaSetupPage />} /><Route element={<ProtectedRoute role="ROOT"><AppShell root /></ProtectedRoute>}><Route path="/root/dashboard" element={<RootDashboard />} /><Route path="/root/schools" element={<SchoolsPage />} /><Route path="/root/schools/manage" element={<SchoolLifecyclePage />} /><Route path="/root/profile" element={<ProfilePage />} /></Route><Route element={<ProtectedRoute role="GLOBAL_ADMIN"><AppShell /></ProtectedRoute>}><Route path="/dashboard" element={<DashboardPage />} /><Route path="/attendance" element={<AttendancePage />} /><Route path="/sessions" element={<SetupResourcePage resource="sessions" />} /><Route path="/classes" element={<RowSetupPage resource="classes" />} /><Route path="/sections" element={<SetupResourcePage resource="sections" />} /><Route path="/subjects" element={<RowSetupPage resource="subjects" />} /><Route path="/teachers" element={<TeachersPage />} /><Route path="/admissions" element={<AdmissionsPage />} /><Route path="/students" element={<StudentsPage />} /><Route path="/settings" element={<SettingsPage />} /><Route path="/profile" element={<ProfilePage />} /></Route><Route path="*" element={<Navigate to="/login" replace />} /></Routes></>
 }
 
 

@@ -1,5 +1,7 @@
 # Design System & Theme Specification — Modern Slate SaaS
 
+Current interaction rule: all table row details open a centered Modal, replacing the older drawer specifications below. Table rows expose edit/delete icons; both actions require a confirmation modal. Class/subject creation supports repeated form rows using Add row in the same modal. Do not add a separate bulk-create toolbar button.
+
 ## 1. Visual Direction
 We use a **Modern Slate SaaS** design language (Tailwind CSS + `shadcn/ui` + `Lucide` icons + `Inter` font).
 - **Clean, crisp, and alive—not flat or boring:** Subtle cool-gray canvas (`#F8FAFC`), pure white elevated cards (`#FFFFFF`), hairline borders (`#E2E8F0`), soft hover elevation (`shadow-sm` → `shadow-md`), and crisp semantic badges.

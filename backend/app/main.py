@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.core.db import engine
 from app.modules.admissions.router import router as admissions_router
+from app.modules.admissions.applications import router as applications_router
 from app.modules.auth.router import router as auth_router
 from app.modules.core_setup.router import router as setup_router
 from app.modules.root.router import router as root_router
@@ -25,6 +26,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="CampusOS API", version="0.1.0", lifespan=lifespan)
+app.include_router(applications_router, prefix='/api/v1')
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,

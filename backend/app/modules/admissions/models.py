@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date
 
-from sqlalchemy import Date, Enum, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Date, Enum, ForeignKey, Integer, String, UniqueConstraint, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.base_model import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -34,3 +34,15 @@ class Student(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     section_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sections.id", ondelete="RESTRICT"), index=True)
     roll_no: Mapped[int] = mapped_column(Integer)
     status: Mapped[StudentStatus] = mapped_column(Enum(StudentStatus), default=StudentStatus.ACTIVE)
+
+
+class AdmissionApplication(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "admission_applications"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
+    full_name: Mapped[str] = mapped_column(String(160))
+    guardian_name: Mapped[str] = mapped_column(String(160))
+    guardian_phone: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(20), default="INQUIRY")
+    documents_checked: Mapped[bool] = mapped_column(default=False)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("students.id", ondelete="RESTRICT"), unique=True)

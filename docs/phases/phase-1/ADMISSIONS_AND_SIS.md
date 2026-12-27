@@ -1,0 +1,17 @@
+# Admissions and Students (Basic bundle)
+
+Admissions owns pre-enrollment applications, not student records.
+Stages: INQUIRY -> APPLICATION -> DOCUMENT_CHECK -> APPROVED -> ENROLLED.
+Approval requires explicit confirmation that documents were checked.
+
+- GET/POST `/school/admissions`: list applications/create inquiry.
+- PATCH `/school/admissions/{id}`: advance one stage.
+- POST `/school/admissions/{id}/enroll`: validate session/class/section and create the student in the same transaction as marking the application ENROLLED.
+- Applications retain a unique `student_id` reference. Repeated enrollment returns 409.
+- Students contains enrolled records only. Direct POST `/school/students` returns 409; editing enrolled records remains available.
+- Attendance references students. Fees and Certificates must also reference students exclusively when implemented.
+- Enrollment IDs use onboarding year, school code, sequence and deterministic Luhn digit.
+
+Run `python -m alembic upgrade head` before using applications.
+
+UI: all row details use centered modals. Table edit/delete icons open confirmation modals. Class and subject creation use Add row inside the main form; there is no separate Add multiple action. Class teacher is displayed in the class table and assigned from Teachers.
