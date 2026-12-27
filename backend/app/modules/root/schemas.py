@@ -35,6 +35,10 @@ class SchoolRead(BaseModel):
     admin_email: EmailStr | None = None
     invitation_status: str | None = None
     invitation_expires_at: datetime | None = None
+    teacher_count: int = 0
+    student_count: int = 0
+    class_count: int = 0
+    current_academic_session: str | None = None
 
 
 class SchoolCreated(SchoolRead):

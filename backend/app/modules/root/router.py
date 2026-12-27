@@ -9,6 +9,9 @@ from app.modules.auth.models import User
 from app.modules.root.models import School, SchoolStatus
 from app.modules.root.schemas import InvitationAcceptRequest, InvitationResponse, SchoolCreate, SchoolCreated, SchoolDeleteAllRequest, SchoolDeleteRequest, SchoolRead, SchoolStatusUpdate
 from app.modules.root.service import create_school, delete_all_schools, delete_school, resend_invitation, set_school_status
+from app.modules.admissions.models import Student
+from app.modules.core_setup.models import AcademicSession, SchoolClass
+from app.modules.users.models import Teacher
 from app.shared.pagination import Page
 
 router = APIRouter(prefix="/root/schools", tags=["Root schools"])
@@ -52,6 +55,11 @@ async def list_schools(db: DbSession, _: RootUser, offset: int = 0, limit: int =
         read.admin_email = admin.email if admin else None
         read.invitation_expires_at = admin.invitation_expires_at if admin else None
         read.invitation_status = "ACCEPTED" if admin and admin.invitation_accepted_at else ("EXPIRED" if admin and admin.invitation_expires_at and admin.invitation_expires_at <= datetime.now(UTC) else "PENDING")
+        read.teacher_count = await db.scalar(select(func.count()).select_from(Teacher).where(Teacher.school_id == school.id)) or 0
+        read.student_count = await db.scalar(select(func.count()).select_from(Student).where(Student.school_id == school.id)) or 0
+        read.class_count = await db.scalar(select(func.count()).select_from(SchoolClass).where(SchoolClass.school_id == school.id)) or 0
+        session = await db.scalar(select(AcademicSession.name).where(AcademicSession.school_id == school.id, AcademicSession.is_active.is_(True)).limit(1))
+        read.current_academic_session = session
         reads.append(read)
     total = await db.scalar(select(func.count()).select_from(School)) or 0
     return Page(items=reads, total=total)
