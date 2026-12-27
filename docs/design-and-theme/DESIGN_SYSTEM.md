@@ -8,6 +8,8 @@ Page-specific controls: Sessions starts with Status = ACTIVE; Admissions starts 
 
 Basic Fees: `/fees` uses a dedicated horizontally scrolling register with a sticky header and opaque sticky ID/Name columns. Default active-session scope, student search, class/section/balance filters, sorting and filtered total widgets remain compact. All currency uses INR and `tabular-nums`; emerald indicates paid, amber partial, rose outstanding. Monthly columns remain Jul–Jun, with `-` outside the session dates. Row clicks open centered all-session history/collection modals. Fee structures live at `/fees/structures`. Receipts use the compact large modal with isolated browser Print / Save PDF styling. See Build Step 3 for ledger rules and endpoints.
 
+Admissions Fees structure opens a compact large modal with active session and class selection. The printable document uses a neutral school-name header, session dates, class, itemized rates/frequency/session totals and monthly tuition grid. Shared `fee-document-print` styling isolates either a receipt or a fee structure sheet from navigation and modal controls when printing.
+
 ## 1. Visual Direction
 We use a **Modern Slate SaaS** design language (Tailwind CSS + `shadcn/ui` + `Lucide` icons + `Inter` font).
 - **Clean, crisp, and alive—not flat or boring:** Subtle cool-gray canvas (`#F8FAFC`), pure white elevated cards (`#FFFFFF`), hairline borders (`#E2E8F0`), soft hover elevation (`shadow-sm` → `shadow-md`), and crisp semantic badges.

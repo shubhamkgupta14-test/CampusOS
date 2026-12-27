@@ -215,6 +215,7 @@ Set-Location backend
 ```
 
 - Global Admin → Fees → Fee structures.
+- Admissions → Fees structure opens the active-session class fee sheet for Print / Save PDF.
 - Select session/class; add Monthly tuition and any Other fees (Exam, Books, Sports).
 - Fee Register opens on the active session. Select a student row or Collect Fees.
 - Look up the student's complete ID, select the session, enter tuition/Other amounts and save.

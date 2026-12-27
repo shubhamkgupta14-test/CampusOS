@@ -38,6 +38,7 @@ Global Admin operates `/fees` (Fee Register) and `/fees/structures`. The `fees` 
 - Columns: ID | Name | Class Section | Previous Due | Session Fees | Total Collected | Due | Jul | Aug | Sep | Oct | Nov | Dec | Jan | Feb | Mar | Apr | May | Jun | Other.
 - Month cells show paid/charged amounts with `tabular-nums`; emerald = paid, amber = partial, rose = due. Components outside session dates show `-`.
 - Row click opens a centered history/collection modal. Fee structure edit confirmation occurs on Save; deletion requires confirmation. Routine API errors use shared toasts.
+- Admissions has a Fees structure button. Its centered modal fixes the active unexpired session and lets the office select a class. A printable school-branded document lists all Monthly/Other components, rates, frequency, actual session month schedule and total session fees. Print / Save PDF prints only the selected fee sheet. Unconfigured classes cannot print a misleading zero-fee sheet. This view is read-only and reuses the existing fee component/settings endpoints.
 
 ## Endpoints (`/api/v1/school/fees`)
 
