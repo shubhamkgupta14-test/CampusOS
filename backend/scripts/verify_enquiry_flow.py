@@ -11,8 +11,9 @@ from app.modules.root.models import School
 from app.modules.core_setup.models import SchoolClass, AcademicSession
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.applications import ApplicationCreate, Transition, create_application, transition, enroll
-from app.modules.admissions.schemas import StudentCreate, StudentRead
-from app.modules.admissions.router import remove_student, edit_student
+from app.modules.admissions.schemas import StudentCreate
+from app.modules.admissions.router import remove_student, edit_student, student_read, PLACEMENT_FIELDS
+from app.modules.enrollments.models import StudentEnrollment
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
 
 async def main():
@@ -36,11 +37,15 @@ async def main():
             result = await enroll(application.id, payload, db, user)
             student = await db.get(Student, result.student_id)
             assert result.status == 'ENROLLED' and student.admission_id == application.id
-            assert student.section_id is None
-            StudentRead.model_validate(student)
-            peer_values = payload.model_dump()
-            peer_values.update(admission_no='VERIFICATION-PEER', roll_no=2)
-            db.add(Student(school_id=school_id, **peer_values))
+            enrollment = await db.scalar(select(StudentEnrollment).where(StudentEnrollment.student_id == student.id))
+            assert enrollment.section_id is None
+            student_read(student, enrollment)
+            peer_values = payload.model_dump(exclude=PLACEMENT_FIELDS | {'enrollment_id'})
+            peer_values.update(admission_no='VERIFICATION-PEER')
+            peer = Student(school_id=school_id, **peer_values)
+            db.add(peer)
+            await db.flush()
+            db.add(StudentEnrollment(school_id=school_id, student_id=peer.id, **{key: getattr(payload, key) for key in PLACEMENT_FIELDS if key != 'roll_no'}, roll_no=2))
             await db.commit()
             await edit_student(student.id, payload.model_copy(update={'admission_no': student.admission_no}), db, user)
             try:

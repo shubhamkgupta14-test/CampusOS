@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
 from app.core.deps import DbSession, SchoolAdmin
-from app.modules.admissions.models import Student
+from app.modules.enrollments.models import StudentEnrollment
 from app.modules.attendance.models import StudentAttendance
 from app.modules.attendance.schemas import AttendanceRead, AttendanceSave
 
@@ -32,9 +32,9 @@ async def list_attendance(
 @router.post("", response_model=list[AttendanceRead])
 async def save_attendance(payload: AttendanceSave, db: DbSession, user: SchoolAdmin):
     student_ids = [entry.student_id for entry in payload.entries]
-    valid_ids = set((await db.scalars(select(Student.id).where(
-        Student.school_id == user.school_id, Student.id.in_(student_ids), Student.academic_session_id == payload.academic_session_id,
-        Student.class_id == payload.class_id, Student.section_id == payload.section_id,
+    valid_ids = set((await db.scalars(select(StudentEnrollment.student_id).where(
+        StudentEnrollment.school_id == user.school_id, StudentEnrollment.student_id.in_(student_ids), StudentEnrollment.academic_session_id == payload.academic_session_id,
+        StudentEnrollment.class_id == payload.class_id, StudentEnrollment.section_id == payload.section_id,
     ))).all())
     if valid_ids != set(student_ids):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "One or more students are not in the selected class and section")

@@ -7,6 +7,7 @@ from app.modules.admissions.models import Gender, StudentStatus
 
 
 class StudentCreate(BaseModel):
+    enrollment_id: uuid.UUID | None = None
     admission_no: str | None = Field(default=None, max_length=40)
     full_name: str = Field(min_length=2, max_length=160)
     gender: Gender
@@ -24,3 +25,4 @@ class StudentRead(StudentCreate):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     admission_id: uuid.UUID | None = None
+    promotion_action: str | None = None

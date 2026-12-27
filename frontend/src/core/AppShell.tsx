@@ -5,7 +5,7 @@ import { useAuth } from './AuthContext'
 
 const schoolNav = [
   ['/dashboard', 'Dashboard', LayoutDashboard], ['/sessions', 'Sessions', CalendarDays], ['/classes', 'Classes', School],
-  ['/subjects', 'Subjects', BookOpen], ['/teachers', 'Teachers', Users],
+  ['/sessions/rollover', 'Promotion / Rollover', GraduationCap], ['/subjects', 'Subjects', BookOpen], ['/teachers', 'Teachers', Users],
   ['/admissions', 'Admissions', GraduationCap], ['/attendance', 'Attendance', ClipboardCheck], ['/students', 'Students', Users], ['/settings', 'Settings', Settings],
 ] as const
 const rootNav = [['/root/dashboard', 'Dashboard', LayoutDashboard], ['/root/schools', 'Schools', School], ['/root/schools/manage', 'Lifecycle', ShieldCheck]] as const

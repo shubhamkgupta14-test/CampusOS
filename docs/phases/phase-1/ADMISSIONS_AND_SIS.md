@@ -1,5 +1,7 @@
 # Admissions and Students (Basic bundle)
 
+Session history now follows [Student enrollments and rollover](STUDENT_ENROLLMENTS_AND_ROLLOVER.md). Placement/status live in `student_enrollments`; `students` contains permanent identity only. Earlier references below to placement columns on students describe the pre-refactor implementation. Public student responses remain identity/enrollment projections for existing screens.
+
 ## Current workflow (supersedes earlier implementation notes below)
 
 - Statuses: ENQUIRY -> APPLIED -> APPROVED -> ENROLLED, with REJECTED as a terminal state.

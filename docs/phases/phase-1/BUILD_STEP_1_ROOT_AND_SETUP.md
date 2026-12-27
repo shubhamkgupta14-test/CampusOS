@@ -1,5 +1,7 @@
 # Phase 1 — Build Step 1: Root Lifecycle & Basic School Setup
 
+Current student storage: permanent identity is in `students`; session/class/section/roll/status are in `student_enrollments`. Academic Sessions includes Student Promotion / Session Rollover. See [enrollment history and rollover](STUDENT_ENROLLMENTS_AND_ROLLOVER.md) for current schema, endpoints and verification.
+
 **Goal:** Deliver a complete, testable end-to-end flow from **Root** creating a school to **Global Admin** setting up the session, classes, sections, subjects, teachers, and student admissions (operated by Global Admin—no teacher/student/parent portals yet).
 
 ## 1. Backend Scope (FastAPI + PostgreSQL + Redis)

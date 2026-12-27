@@ -11,6 +11,8 @@ from app.modules.root.models import School
 from app.modules.admissions.models import AdmissionApplication, Student
 from app.modules.admissions.schemas import StudentCreate
 from app.modules.admissions.router import validate_placement
+from app.modules.admissions.router import PLACEMENT_FIELDS
+from app.modules.enrollments.models import StudentEnrollment
 
 router = APIRouter(prefix='/school/admissions', tags=['Admissions applications'])
 class ApplicationCreate(BaseModel):
@@ -74,13 +76,15 @@ async def enroll(item_id: uuid.UUID, payload: StudentCreate, db: DbSession, user
     ids = (await db.scalars(select(Student.admission_no).where(Student.school_id == user.school_id))).all()
     sequence = max([int(value.split('-')[-2]) for value in ids if len(value.split('-')) >= 5 and value.split('-')[-2].isdigit()] or [0]) + 1
     values = payload.model_dump()
-    next_roll = (await db.scalar(select(func.max(Student.roll_no)).where(Student.school_id == user.school_id, Student.academic_session_id == payload.academic_session_id, Student.class_id == payload.class_id, Student.section_id == payload.section_id)) or 0) + 1
-    if await db.scalar(select(Student.id).where(Student.school_id == user.school_id, Student.academic_session_id == payload.academic_session_id, Student.class_id == payload.class_id, Student.section_id == payload.section_id, Student.roll_no == payload.roll_no)):
+    next_roll = (await db.scalar(select(func.max(StudentEnrollment.roll_no)).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == payload.academic_session_id, StudentEnrollment.class_id == payload.class_id, StudentEnrollment.section_id == payload.section_id)) or 0) + 1
+    if await db.scalar(select(StudentEnrollment.id).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == payload.academic_session_id, StudentEnrollment.class_id == payload.class_id, StudentEnrollment.section_id == payload.section_id, StudentEnrollment.roll_no == payload.roll_no)):
         raise HTTPException(409, f'Roll number is already used. Next available roll number: {next_roll}')
+    values = {key: value for key, value in values.items() if key not in PLACEMENT_FIELDS | {'enrollment_id'}}
     values.update(admission_id=item.id, full_name=item.full_name, guardian_name=item.guardian_name, guardian_phone=item.guardian_phone, admission_no=make_human_id(school.school_code, 'S', datetime.now(UTC).year, sequence))
     student = Student(school_id=user.school_id, **values)
     db.add(student)
     await db.flush()
+    db.add(StudentEnrollment(school_id=user.school_id, student_id=student.id, **{key: getattr(payload, key) for key in PLACEMENT_FIELDS}))
     item.student_id = student.id
     item.status = 'ENROLLED'
     await db.commit()

@@ -6,7 +6,8 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select, update, func
 from sqlalchemy.exc import IntegrityError
-from app.modules.admissions.models import Student, AdmissionApplication
+from app.modules.admissions.models import AdmissionApplication
+from app.modules.enrollments.models import StudentEnrollment
 from app.modules.users.models import Teacher, teacher_subjects
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -150,10 +151,10 @@ async def remove(resource: str, item_id: uuid.UUID, db: DbSession, user: SchoolA
 @router.get('/sessions/{item_id}/details')
 async def session_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
     await tenant_item(db, AcademicSession, item_id, user.school_id)
-    students = list((await db.scalars(select(Student).where(Student.school_id == user.school_id, Student.academic_session_id == item_id))).all())
+    students = list((await db.scalars(select(StudentEnrollment).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == item_id))).all())
     class_ids = {s.class_id for s in students}
     section_ids = {s.section_id for s in students}
-    admissions = await db.scalar(select(func.count()).select_from(AdmissionApplication).where(AdmissionApplication.school_id == user.school_id, AdmissionApplication.student_id.in_([s.id for s in students]))) or 0
+    admissions = await db.scalar(select(func.count()).select_from(AdmissionApplication).where(AdmissionApplication.school_id == user.school_id, AdmissionApplication.student_id.in_([s.student_id for s in students]))) or 0
     teachers = await db.scalar(select(func.count()).select_from(Teacher).where(Teacher.school_id == user.school_id, Teacher.assigned_section_id.in_(section_ids))) or 0
     return dict(admissions=admissions, students=len(students), teachers=teachers, classes=len(class_ids))
 
@@ -165,10 +166,10 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, se
         section = await tenant_item(db, Section, section_id, user.school_id)
         if section.class_id != item_id:
             raise HTTPException(400, 'Section does not belong to this class')
-    query = select(Student).where(Student.school_id == user.school_id, Student.class_id == item_id)
+    query = select(StudentEnrollment).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.class_id == item_id, AcademicSession.is_active.is_(True))
     teacher_query = select(Teacher).where(Teacher.school_id == user.school_id, Teacher.assigned_class_id == item_id)
     if section_id:
-        query = query.where(Student.section_id == section_id)
+        query = query.where(StudentEnrollment.section_id == section_id)
         teacher_query = teacher_query.where(Teacher.assigned_section_id == section_id)
     students = (await db.scalars(query)).all()
     teachers = (await db.scalars(teacher_query)).all()
