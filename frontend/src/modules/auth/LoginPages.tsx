@@ -19,7 +19,7 @@ function AuthCard({ root }: { root: boolean }) {
   const [challengeToken, setChallengeToken] = useState('')
   const [mfaCode, setMfaCode] = useState('')
   const [useRecovery, setUseRecovery] = useState(false)
-  const [showRootLink, setShowRootLink] = useState(false)
+  const [showRootLink, setShowRootLink] = useState(true)
   const [, setError] = useState(''); const [busy, setBusy] = useState(false)
   const { login } = useAuth(); const navigate = useNavigate()
   useEffect(() => {
