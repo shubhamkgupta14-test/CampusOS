@@ -1,3 +1,4 @@
+import { loadSchools } from './schoolList'
 import { Check, Copy, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../core/apiClient'
@@ -21,7 +22,7 @@ export function SchoolsPage() {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
 
-  async function load() { const data = await api<{ items: SchoolRecord[] }>('/root/schools'); setSchools(data.items) }
+  async function load() { setSchools(await loadSchools()) }
   useEffect(() => { void load() }, [])
 
   async function resendInvite() {
@@ -48,7 +49,7 @@ export function SchoolsPage() {
   return <>
     <PageHeader title="Schools" description="Create and inspect school tenants" action={<Button onClick={() => { setMessage(''); setError(''); setOpen(true) }}><Plus size={16} className="mr-1.5" />Create school</Button>} />
     {message && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p>}
-    <DataTable rows={schools} onRowClick={setSelected} columns={[{ key: 'school_code', label: 'School ID' }, { key: 'name', label: 'Name' }, { key: 'admin_email', label: 'Owner / Global Admin' }, { key: 'status', label: 'Status', render: (row) => <Badge tone={row.status === 'ACTIVE' ? 'success' : 'danger'}>{row.status}</Badge> }]} />
+    <DataTable rows={schools} filters={[{ key: 'bundle', label: 'Bundle', value: (row) => row.bundle_code }, { key: 'invitation', label: 'Invitation', value: (row) => row.invitation_status ?? '-' }]} onRowClick={setSelected} columns={[{ key: 'school_code', label: 'School ID' }, { key: 'name', label: 'Name' }, { key: 'admin_email', label: 'Owner / Global Admin' }, { key: 'status', label: 'Status', render: (row) => <Badge tone={row.status === 'ACTIVE' ? 'success' : 'danger'}>{row.status}</Badge> }]} />
     <Modal open={!!selected} title={selected?.name ?? 'School details'} onClose={() => setSelected(null)} size="md">
       {selected && <div className="space-y-5">
         <div className="flex flex-wrap gap-2"><Badge tone={selected.status === 'ACTIVE' ? 'success' : 'danger'}>{selected.status}</Badge><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">{selected.bundle_code} bundle</span></div>
