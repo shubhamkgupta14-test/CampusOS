@@ -15,3 +15,5 @@ Approval requires explicit confirmation that documents were checked.
 Run `python -m alembic upgrade head` before using applications.
 
 UI: all row details use centered modals. Table edit/delete icons open confirmation modals. Class and subject creation use Add row inside the main form; there is no separate Add multiple action. Class teacher is displayed in the class table and assigned from Teachers.
+
+Class rows with the same trimmed, case-insensitive class name reuse one class (for example 5/A and 5/B). Existing class/section pairs are skipped so retrying a partially saved class form does not create duplicate records.

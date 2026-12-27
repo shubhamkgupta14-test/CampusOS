@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../core/apiClient'
+import { showToast } from '../../core/Toast'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
@@ -11,7 +12,30 @@ export function RowSetupPage({ resource }: { resource: 'classes' | 'subjects' })
  async function load() { const data = await api<Row[]>(`/school/setup/${resource}`); if (resource === 'classes') { const [sections, teachers] = await Promise.all([api<Array<{ id: string; class_id: string; name: string }>>('/school/setup/sections'), api<Array<{ assigned_section_id: string; full_name: string }>>('/school/teachers')]); setRows(data.map((row) => ({ ...row, sections: sections.filter((s) => s.class_id === row.id).map((s) => s.name).join(', ') || 'Not setup yet', teacher: sections.filter((s) => s.class_id === row.id).map((s) => teachers.find((t) => t.assigned_section_id === s.id)?.full_name).filter(Boolean).join(', ') || 'Not assigned' }))) } else setRows(data) }
  useEffect(() => { void load() }, [resource]) // eslint-disable-line react-hooks/exhaustive-deps
  function show(row?: Row) { setEditing(row ?? null); setDrafts([{ name: row?.name ?? '', code: row?.code ?? '', section: '' }]); setOpen(true) }
- async function save(event: FormEvent) { event.preventDefault(); setBusy(true); try { for (const draft of drafts) { const row = await api<Row>(`/school/setup/${resource}${editing ? `/${editing.id}` : ''}`, { method: editing ? 'PUT' : 'POST', body: JSON.stringify(resource === 'subjects' ? { name: draft.name, code: draft.code } : { name: draft.name }) }); if (resource === 'classes' && draft.section) await api('/school/setup/sections', { method: 'POST', body: JSON.stringify({ class_id: row.id, name: draft.section }) }) } setOpen(false); await load() } finally { setBusy(false) } }
+ async function save(event: FormEvent) {
+  event.preventDefault(); if (busy) return; setBusy(true)
+  try {
+   const knownClasses = resource === 'classes' ? await api<Row[]>('/school/setup/classes') : []
+   const knownSections = resource === 'classes' ? await api<Array<{ class_id: string; name: string }>>('/school/setup/sections') : []
+   const normalize = (value: string) => value.trim().toLowerCase()
+   for (const draft of drafts) {
+    const name = draft.name.trim()
+    const section = draft.section.trim()
+    if (!name) { showToast('Enter a name for every row.'); return }
+    const existing = resource === 'classes' && !editing ? knownClasses.find((item) => normalize(item.name) === normalize(name)) : undefined
+    const row = existing ?? await api<Row>(`/school/setup/${resource}${editing ? `/${editing.id}` : ''}`, { method: editing ? 'PUT' : 'POST', body: JSON.stringify(resource === 'subjects' ? { name, code: draft.code.trim() } : { name }) })
+    if (resource === 'classes') {
+     if (!existing && !editing) knownClasses.push(row)
+     if (section && !knownSections.some((item) => item.class_id === row.id && normalize(item.name) === normalize(section))) {
+      await api('/school/setup/sections', { method: 'POST', body: JSON.stringify({ class_id: row.id, name: section }) })
+      knownSections.push({ class_id: row.id, name: section })
+     }
+    }
+   }
+   setOpen(false); await load()
+  } catch { /* API failures are displayed by the shared toast handler. */ }
+  finally { setBusy(false) }
+ }
  async function remove(row: Row) { await api(`/school/setup/${resource}/${row.id}`, { method: 'DELETE' }); await load() }
  return <><PageHeader title={resource === 'classes' ? 'Classes & sections' : 'Subjects'} action={<Button onClick={() => show()}>Add {resource === 'classes' ? 'class' : 'subject'}</Button>} /><DataTable rows={rows} columns={resource === 'classes' ? [{ key: 'name', label: 'Class' }, { key: 'sections', label: 'Sections' }, { key: 'teacher', label: 'Class teacher' }] : [{ key: 'name', label: 'Subject' }, { key: 'code', label: 'Code' }]} onRowClick={setDetails} onEdit={show} onDelete={(row) => void remove(row)} /><Modal open={!!details} title={details?.name ?? ''} onClose={() => setDetails(null)}><dl className="space-y-3">{details && Object.entries(details).filter(([key]) => key !== 'id').map(([key, value]) => <div key={key}><dt className="text-xs capitalize text-slate-500">{key}</dt><dd className="text-sm">{String(value)}</dd></div>)}</dl></Modal><Modal open={open} title={`${editing ? 'Edit' : 'Add'} ${resource === 'classes' ? 'class' : 'subject'}`} onClose={() => setOpen(false)} size="lg"><form onSubmit={(e) => void save(e)} className="space-y-4">{drafts.map((draft, index) => <div className="grid grid-cols-2 gap-3" key={index}><label className="text-xs">{resource === 'classes' ? 'Class name' : 'Subject name'}<Input required value={draft.name} onChange={(e) => setDrafts(drafts.map((d, i) => i === index ? { ...d, name: e.target.value } : d))} /></label><label className="text-xs">{resource === 'classes' ? 'Section (optional)' : 'Code'}<Input required={resource === 'subjects'} value={resource === 'classes' ? draft.section : draft.code} onChange={(e) => setDrafts(drafts.map((d, i) => i === index ? { ...d, [resource === 'classes' ? 'section' : 'code']: e.target.value } : d))} /></label></div>)}{!editing && <Button type="button" variant="secondary" onClick={() => setDrafts([...drafts, { name: '', code: '', section: '' }])}>Add row</Button>}<div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button disabled={busy}>{busy ? 'Saving...' : 'Save'}</Button></div></form></Modal></>
 }
