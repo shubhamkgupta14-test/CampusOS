@@ -8,6 +8,8 @@ def test_annual_sessions_class_sections_and_capacity():
     plan = build_academic_plan(today=date(2026, 12, 27))
     assert [(s.name, s.start_date, s.end_date, s.is_active) for s in plan.sessions] == [('2025-26', date(2025, 7, 1), date(2026, 6, 30), False), ('2026-27', date(2026, 7, 1), date(2027, 6, 30), True)]
     assert [c.name for c in plan.classes] == ['5', '6', '7']
+    assert plan.school.school_code == 'RDHS' and plan.school.name == 'R D H S School'
+    assert all(t.email.endswith('@rdhs.com') for t in plan.teachers)
     assert len(plan.sections) == 6 and {s.name for s in plan.sections} == {'A', 'B'}
     groups = Counter((e.academic_session_id, e.class_id, e.section_id) for e in plan.enrollments)
     assert len(groups) == 12 and set(groups.values()) == {6}

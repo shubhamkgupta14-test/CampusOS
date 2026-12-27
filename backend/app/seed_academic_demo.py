@@ -8,8 +8,9 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 from decimal import Decimal
 from sqlalchemy import select, delete, text, func
-from app.seed_demo import DemoPlan, build_plan, persist_plan, ADMIN_EMAIL
-from app.modules.auth.models import Role
+from app.seed_demo import DemoPlan, build_plan, persist_plan
+from app.modules.auth.models import Role, User
+from app.modules.users.models import Teacher
 from app.modules.root.models import School, Bundle
 from app.modules.core_setup.models import AcademicSession
 from app.modules.admissions.models import StudentStatus
@@ -20,7 +21,10 @@ from app.modules.fees.schemas import CollectionInput
 from app.modules.fees.service import collect
 from app.core.human_id import make_human_id
 
-DEFAULT_CODE = 'DEMO-CAMPUS'
+DEFAULT_CODE = 'RDHS'
+SCHOOL_NAME = 'R D H S School'
+EMAIL_DOMAIN = 'rdhs.com'
+ADMIN_EMAIL = f'demo.admin@{EMAIL_DOMAIN}'
 
 def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
     today = today or date.today()
@@ -29,7 +33,7 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
     def identifier(value):
         return uuid.uuid5(namespace, value)
     school = base.school
-    school.name = 'CampusOS Demo School'
+    school.name = SCHOOL_NAME
     school.theme_config['demo_seed'] = {'version': 2, 'kind': 'academic', 'year': year}
     sessions = [AcademicSession(id=identifier(f'session/{start_year}'), school_id=school.id, name=f'{start_year}-{str(start_year + 1)[-2:]}', start_date=date(start_year, 7, 1), end_date=date(start_year + 1, 6, 30), is_active=start_year == year) for start_year in [year - 1, year]]
     classes = base.classes[:3]
@@ -80,6 +84,7 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
     teachers = [t for t in base.teachers if t.id in teacher_ids]
     for index, teacher in enumerate(teachers, 1):
         teacher.employee_code = make_human_id(school.school_code, 'T', year, index)
+        teacher.email = teacher.email.rsplit('@', 1)[0] + f'@{EMAIL_DOMAIN}'
     attendance = []
     for session in sessions:
         members = [e for e in enrollments if e.academic_session_id == session.id]
@@ -140,7 +145,7 @@ async def seed_academic(plan, replace_seeded=False):
             async with db.begin():
                 await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('campusos-demo-replacement'))"))
                 schools = (await db.scalars(select(School).with_for_update())).all()
-                old = [s for s in schools if s.theme_config.get('demo_seed') and s.school_code.startswith('DEMO-')]
+                old = [s for s in schools if s.theme_config.get('demo_seed') and (s.school_code.startswith('DEMO-') or s.theme_config['demo_seed'].get('kind') == 'academic')]
                 existing = next((s for s in schools if s.school_code == plan.school.school_code), None)
                 if existing and not replace_seeded:
                     print(f'{existing.school_code} exists. Skipped; use --replace-seeded to reset marked demo data.')
@@ -155,7 +160,7 @@ async def seed_academic(plan, replace_seeded=False):
                     await db.execute(delete(School).where(School.id.in_([s.id for s in old])))
                     await db.flush()
                 password = settings.dev_fixed_password if settings.dev_fixed_password_enabled else secrets.token_urlsafe(18)
-                admin = await persist_plan(db, plan, bundle, role, password)
+                admin = await persist_plan(db, plan, bundle, role, password, admin_email=ADMIN_EMAIL)
                 components, requests = fee_fixture(plan)
                 db.add_all(components)
                 await db.flush()
@@ -179,11 +184,43 @@ async def seed_academic(plan, replace_seeded=False):
     finally:
         await engine.dispose()
 
+async def update_identity():
+    """Rebrand the existing annual seed school without recreating any records."""
+    from app.core.config import get_settings
+    from app.core.db import SessionLocal, engine
+    from app.core.redis import clear_school_cache
+    if get_settings().app_env != 'development':
+        raise RuntimeError('Updating demo identity is allowed only in development')
+    try:
+        async with SessionLocal() as db:
+            async with db.begin():
+                candidates = (await db.scalars(select(School).where(School.school_code.in_(['DEMO-CAMPUS', DEFAULT_CODE])).with_for_update())).all()
+                if len(candidates) != 1 or candidates[0].theme_config.get('demo_seed', {}).get('kind') != 'academic':
+                    raise RuntimeError('Expected exactly one marked annual demo school; refusing to change unrelated schools')
+                school = candidates[0]
+                school.name = SCHOOL_NAME
+                school.school_code = DEFAULT_CODE
+                accounts = (await db.scalars(select(User).where(User.school_id == school.id))).all()
+                teachers = (await db.scalars(select(Teacher).where(Teacher.school_id == school.id))).all()
+                for person in [*accounts, *teachers]:
+                    if person.email:
+                        person.email = person.email.rsplit('@', 1)[0] + f'@{EMAIL_DOMAIN}'
+                school_id = school.id
+            try:
+                await clear_school_cache(str(school_id))
+            except Exception:
+                pass
+            print(f'Updated school: {SCHOOL_NAME}, code {DEFAULT_CODE}; {len(accounts)} account(s), {len(teachers)} teacher email(s) now @{EMAIL_DOMAIN}.')
+            print('Passwords, student identities, enrollments, payments and receipt snapshots retained.')
+    finally:
+        await engine.dispose()
+
 def main():
     parser = argparse.ArgumentParser(description='Seed academic years 2025-26 and 2026-27 with Classes 5-7, A/B and six students per group.')
     parser.add_argument('--year', type=int, default=2026, help='Start year of the current session; previous session starts one year earlier')
     parser.add_argument('--school-code', default=DEFAULT_CODE)
-    parser.add_argument('--replace-seeded', action='store_true', help='Replace only DEMO-* schools carrying a demo_seed marker, in one transaction')
+    parser.add_argument('--replace-seeded', action='store_true', help='Replace only marked generated demo schools, including RDHS, in one transaction')
+    parser.add_argument('--update-identity', action='store_true', help='Update the existing annual demo school name/code/email domain without reseeding')
     parser.add_argument('--preview', action='store_true')
     args = parser.parse_args()
     plan = build_academic_plan(args.year, args.school_code)
@@ -191,6 +228,8 @@ def main():
         components, requests = fee_fixture(plan)
         print(plan.counts(), f'fee_components: {len(components)}, fee_payments: {len(requests)}')
         print('Preview only: no database writes.')
+    elif args.update_identity:
+        asyncio.run(update_identity())
     else:
         asyncio.run(seed_academic(plan, args.replace_seeded))
 

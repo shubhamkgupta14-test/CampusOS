@@ -128,8 +128,9 @@ From `backend`, with migrations applied and `APP_ENV=development`:
 .\.venv\Scripts\python.exe -m app.seed_academic_demo --replace-seeded
 ```
 
-- Replaces marked `DEMO-*` seed schools only; Root and manually created schools are preserved.
-- School: `DEMO-CAMPUS`; admin: `demo.admin@example.com`; password: backend `DEV_FIXED_PASSWORD` when enabled.
+- Replaces marked generated demo schools (including RDHS) only; Root and manually created schools are preserved.
+- School: `R D H S School`; code: `RDHS`; admin: `demo.admin@rdhs.com`; password: backend `DEV_FIXED_PASSWORD` when enabled.
+- All annual seed school account/teacher emails use `@rdhs.com`.
 - Sessions: `2025-26` (July 2025–June 2026) and active `2026-27` (July 2026–June 2027).
 - Classes: 5, 6, 7; Sections A and B; exactly 6 students per class-section in each session.
 - 36 current students; 48 permanent student identities including 12 prior-session pass-outs; 72 enrollment history records.

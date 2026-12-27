@@ -120,14 +120,14 @@ def build_plan(year: int, school_code: str = DEFAULT_CODE, students_per_section:
             day += timedelta(days=1)
     return DemoPlan(school, sessions, classes, sections, subjects, teachers, subject_links, admissions, students, admission_links, enrollments, promotions, attendance)
 
-async def persist_plan(db, plan, bundle, role, password):
+async def persist_plan(db, plan, bundle, role, password, *, admin_email=ADMIN_EMAIL):
     """Insert a fixture into the caller's transaction; never commit here."""
     from app.core.security import hash_password
     from app.modules.root.service import THEMES
     plan.school.theme_config = {**THEMES['ocean_blue'], **plan.school.theme_config}
     db.add(plan.school)
     await db.flush()
-    admin = User(school_id=plan.school.id, email=ADMIN_EMAIL, full_name='Demo Global Admin', password_hash=hash_password(password), must_set_password=False, invitation_accepted_at=datetime.now(UTC), roles=[role])
+    admin = User(school_id=plan.school.id, email=admin_email, full_name='Demo Global Admin', password_hash=hash_password(password), must_set_password=False, invitation_accepted_at=datetime.now(UTC), roles=[role])
     db.add(admin)
     db.add_all(SchoolModule(school_id=plan.school.id, module_code=module.code) for module in bundle.modules)
     db.add_all([*plan.sessions, *plan.classes, *plan.subjects])
