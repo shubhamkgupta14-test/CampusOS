@@ -73,7 +73,7 @@ async def receipt(db, school_id, payment_id):
         raise HTTPException(404, 'Receipt not found')
     return {'id': str(payment.id), 'receipt_no': payment.receipt_no, 'paid_at': payment.paid_at.isoformat(), 'amount': money(payment.amount), 'mode': payment.mode, 'reference_no': payment.reference_no, **payment.snapshot}
 
-async def collect(db, user, payload):
+async def collect(db, user, payload, *, commit=True):
     school = await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     previous = await db.scalar(select(FeePayment).where(FeePayment.school_id == user.school_id, FeePayment.request_id == payload.request_id))
     if previous:
@@ -94,5 +94,8 @@ async def collect(db, user, payload):
     db.add(payment)
     await db.flush()
     db.add_all(FeePaymentAllocation(school_id=user.school_id, payment_id=payment.id, component_id=uuid.UUID(line['component_id']), month_key=line['month_key'], amount=Decimal(line['amount'])) for line in preview['lines'])
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
     return await receipt(db, user.school_id, payment.id)

@@ -120,6 +120,34 @@ Create a school from the Root Console. The development Global Admin password is 
 
 ### Optional demo data (run only when you want sample data)
 
+#### Annual academic dataset (current sample)
+
+From `backend`, with migrations applied and `APP_ENV=development`:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.seed_academic_demo --replace-seeded
+```
+
+- Replaces marked `DEMO-*` seed schools only; Root and manually created schools are preserved.
+- School: `DEMO-CAMPUS`; admin: `demo.admin@example.com`; password: backend `DEV_FIXED_PASSWORD` when enabled.
+- Sessions: `2025-26` (July 2025–June 2026) and active `2026-27` (July 2026–June 2027).
+- Classes: 5, 6, 7; Sections A and B; exactly 6 students per class-section in each session.
+- 36 current students; 48 permanent student identities including 12 prior-session pass-outs; 72 enrollment history records.
+- 12 teachers, 6 subjects, 68 admissions, weekday attendance and recorded prior-year promotions/pass-outs.
+- Fee structures: tuition ₹150/₹200/₹250 per month for Classes 5/6/7, plus Exam, Books and Sports.
+- 48 sample fee receipts. Current register: 6 fully paid, 18 partial, 12 unpaid; includes previous dues.
+- To test another rollover, create a newer session such as `2027-28` first.
+
+Preview without database writes:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.seed_academic_demo --preview
+```
+
+Without `--replace-seeded`, an existing target demo school is skipped.
+
+#### Older monthly dataset (optional alternative)
+
 From `backend`, with `APP_ENV=development`:
 
 ```powershell

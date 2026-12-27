@@ -120,12 +120,38 @@ def build_plan(year: int, school_code: str = DEFAULT_CODE, students_per_section:
             day += timedelta(days=1)
     return DemoPlan(school, sessions, classes, sections, subjects, teachers, subject_links, admissions, students, admission_links, enrollments, promotions, attendance)
 
+async def persist_plan(db, plan, bundle, role, password):
+    """Insert a fixture into the caller's transaction; never commit here."""
+    from app.core.security import hash_password
+    from app.modules.root.service import THEMES
+    plan.school.theme_config = {**THEMES['ocean_blue'], **plan.school.theme_config}
+    db.add(plan.school)
+    await db.flush()
+    admin = User(school_id=plan.school.id, email=ADMIN_EMAIL, full_name='Demo Global Admin', password_hash=hash_password(password), must_set_password=False, invitation_accepted_at=datetime.now(UTC), roles=[role])
+    db.add(admin)
+    db.add_all(SchoolModule(school_id=plan.school.id, module_code=module.code) for module in bundle.modules)
+    db.add_all([*plan.sessions, *plan.classes, *plan.subjects])
+    await db.flush()
+    db.add_all(plan.sections)
+    await db.flush()
+    db.add_all([*plan.teachers, *plan.admissions])
+    await db.flush()
+    db.add_all(plan.students)
+    await db.flush()
+    for admission, student_id in plan.admission_links:
+        admission.student_id = student_id
+    db.add_all(plan.enrollments)
+    await db.flush()
+    db.add_all(plan.promotions)
+    db.add_all(plan.attendance)
+    await db.execute(insert(teacher_subjects), plan.subject_links)
+    await db.flush()
+    return admin
+
 async def seed_demo(plan: DemoPlan) -> bool:
     # Keep runtime settings and the DB engine out of preview / fixture construction.
     from app.core.config import get_settings
     from app.core.db import SessionLocal, engine
-    from app.core.security import hash_password
-    from app.modules.root.service import THEMES
     settings = get_settings()
     if settings.app_env != 'development':
         raise RuntimeError('Demo data is allowed only with APP_ENV=development')
@@ -141,26 +167,7 @@ async def seed_demo(plan: DemoPlan) -> bool:
                 if not role or not bundle:
                     raise RuntimeError('Run python -m app.seed first to create roles and bundles')
                 password = settings.dev_fixed_password if settings.dev_fixed_password_enabled else secrets.token_urlsafe(18)
-                plan.school.theme_config = {**THEMES['ocean_blue'], **plan.school.theme_config}
-                db.add(plan.school)
-                await db.flush()
-                db.add(User(school_id=plan.school.id, email=ADMIN_EMAIL, full_name='Demo Global Admin', password_hash=hash_password(password), must_set_password=False, invitation_accepted_at=datetime.now(UTC), roles=[role]))
-                db.add_all(SchoolModule(school_id=plan.school.id, module_code=module.code) for module in bundle.modules)
-                db.add_all([*plan.sessions, *plan.classes, *plan.subjects])
-                await db.flush()
-                db.add_all(plan.sections)
-                await db.flush()
-                db.add_all([*plan.teachers, *plan.admissions])
-                await db.flush()
-                db.add_all(plan.students)
-                await db.flush()
-                for admission, student_id in plan.admission_links:
-                    admission.student_id = student_id
-                db.add_all(plan.enrollments)
-                await db.flush()
-                db.add_all(plan.promotions)
-                db.add_all(plan.attendance)
-                await db.execute(insert(teacher_subjects), plan.subject_links)
+                await persist_plan(db, plan, bundle, role, password)
             print(f'Seeded {plan.school.school_code}. School login: {ADMIN_EMAIL}')
             print('Password: backend/.env DEV_FIXED_PASSWORD' if settings.dev_fixed_password_enabled else f'Generated demo password: {password}')
             print('December is active. January is empty for rollover. Existing schools and Root were unchanged.')
