@@ -118,6 +118,50 @@ Create a school from the Root Console. The development Global Admin password is 
 
 ## 8. Verify Build Step 1
 
+### Optional demo data (run only when you want sample data)
+
+From `backend`, with `APP_ENV=development`:
+
+```powershell
+python -m alembic upgrade head
+python -m app.seed
+python -m app.seed_demo --year 2026
+```
+
+From the repository root, without activating the virtual environment:
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m app.seed_demo --year 2026
+```
+
+- School code: `DEMO-MONTHLY`.
+- Global Admin: `demo.admin@example.com` at `/login`.
+- Password: `DEV_FIXED_PASSWORD` from `backend/.env` when enabled; otherwise the command prints a generated password once.
+- One-month sessions: October, November and December 2026; January 2027.
+- December is active. January has no enrollments or attendance, ready for rollover.
+- 132 students; 396 enrollments across October–December; 8 classes (5–12); 16 sections (A/B); 22 teachers; 6 subjects.
+- 152 admissions: 132 enrolled, plus 5 each in Enquiry, Applied, Approved and Rejected.
+- Historical attendance includes Present, Late, Absent and Half-day on weekdays up to today's date.
+- Includes no-section students and October/November rollover history; December students are unprocessed.
+- Re-running skips an existing demo school. Existing schools and Root are unchanged.
+
+Preview counts without any database connection or writes:
+
+```powershell
+python -m app.seed_demo --year 2026 --preview
+```
+
+Create another independent demo school, or increase the class sizes:
+
+```powershell
+python -m app.seed_demo --year 2026 --school-code DEMO-MONTHLY-2 --students-per-section 15
+```
+
+Test rollover: Academic Sessions → Student Promotion / Rollover → From December 2026, Class 5, Section A → To January 2027, Class 6, Section A.
+
+### Step 1 verification
+
 With PostgreSQL and Redis running:
 
 ```powershell
