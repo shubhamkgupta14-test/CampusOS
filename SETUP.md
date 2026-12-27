@@ -178,6 +178,29 @@ Build Step 1 exit gate passed
 
 ## 9. Run checks
 
+### Build Step 3: Basic Fees Manager
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+- Global Admin → Fees → Fee structures.
+- Select session/class; add Monthly tuition and any Other fees (Exam, Books, Sports).
+- Fee Register opens on the active session. Select a student row or Collect Fees.
+- Look up the student's complete ID, select the session, enter tuition/Other amounts and save.
+- Print the receipt or choose Save PDF in the browser print dialog.
+- Structures lock after collection. Pay previous dues by selecting the earlier session in the collection modal.
+- Demo monthly sessions charge only their own month. Use a Jul–Jun session to test the full 12-month example.
+
+Database-backed verification (creates and removes isolated test tenants):
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.verify_fees
+```
+
+### General checks
+
 Backend:
 
 ```powershell

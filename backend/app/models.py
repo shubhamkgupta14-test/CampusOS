@@ -3,6 +3,7 @@
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.attendance.models import StudentAttendance
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction, ClassMonitor
+from app.modules.fees.models import FeeComponent, FeePayment, FeePaymentAllocation
 from app.modules.auth.models import Role, User
 from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
 from app.modules.root.models import Bundle, Module, School, SchoolModule
@@ -10,5 +11,5 @@ from app.modules.users.models import Teacher
 
 __all__ = [
     "AcademicSession", "Bundle", "Module", "Role", "School", "SchoolClass", "SchoolModule",
-    "Section", "Student", "AdmissionApplication", "StudentAttendance", "StudentEnrollment", "PromotionAction", "ClassMonitor", "Subject", "Teacher", "User",
+    "Section", "Student", "AdmissionApplication", "StudentAttendance", "StudentEnrollment", "PromotionAction", "ClassMonitor", "Subject", "Teacher", "User", "FeeComponent", "FeePayment", "FeePaymentAllocation",
 ]

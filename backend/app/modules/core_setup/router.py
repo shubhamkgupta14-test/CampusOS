@@ -9,6 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from app.modules.admissions.models import AdmissionApplication
 from app.modules.enrollments.models import StudentEnrollment, ClassMonitor
 from app.modules.admissions.models import Student as StudentIdentity
+from app.modules.fees.models import FeePayment
+from app.modules.root.models import School
 from app.modules.users.models import Teacher, teacher_subjects
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,7 +62,11 @@ async def add_session(payload: SessionCreate, db: DbSession, user: SchoolAdmin):
 
 @router.put("/sessions/{item_id}", response_model=SessionRead)
 async def edit_session(item_id: uuid.UUID, payload: SessionCreate, db: DbSession, user: SchoolAdmin):
-    return await update_item(db, await tenant_item(db, AcademicSession, item_id, user.school_id), payload)
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    item = await tenant_item(db, AcademicSession, item_id, user.school_id)
+    if (item.start_date != payload.start_date or item.end_date != payload.end_date) and await db.scalar(select(FeePayment.id).join(StudentEnrollment, StudentEnrollment.id == FeePayment.enrollment_id).where(FeePayment.school_id == user.school_id, StudentEnrollment.academic_session_id == item_id).limit(1)):
+        raise HTTPException(409, 'Session dates cannot change after fees have been collected')
+    return await update_item(db, item, payload)
 
 
 @router.post("/sessions/{item_id}/activate", response_model=SessionRead)

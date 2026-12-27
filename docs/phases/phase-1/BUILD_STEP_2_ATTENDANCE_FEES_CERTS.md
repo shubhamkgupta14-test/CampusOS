@@ -1,5 +1,7 @@
 # Phase 1 — Build Step 2: Office Attendance, Basic Fees & Certificates
 
+Fees implementation is now tracked as [Build Step 3: Basic Fees Manager](BUILD_STEP_3_BASIC_FEES.md). Its fee_components/payment/allocation design supersedes the earlier fee_heads/structures/invoices sketch below. Certificates and notices are not included in the fees build.
+
 **Goal:** Complete the commercial **`BASIC`** bundle so small schools have immediate daily value (replacing paper attendance registers, fee ledgers, receipts, and certificate typing)—still operated by the school office / Global Admin before portals are added in Phase 2.
 
 ## 1. Attendance (Office Entry)

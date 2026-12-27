@@ -10,3 +10,13 @@ body { margin: 0; min-width: 320px; min-height: 100vh; background: #f8fafc; colo
 /* Keep the MFA setup step action aligned with the form footer. */
 .space-y-5 > button { display: flex; margin-left: auto !important; margin-right: 0; }
 button.mt-4 { margin-left: auto !important; margin-right: 0; }
+
+@media print {
+  body:has(.fee-receipt-print) * { visibility: hidden; }
+  body:has(.fee-receipt-print) .fee-receipt-print,
+  body:has(.fee-receipt-print) .fee-receipt-print * { visibility: visible; }
+  body:has(.fee-receipt-print) [role="dialog"]:has(.fee-receipt-print) { position: absolute; inset: 0; display: block; background: white; padding: 0; }
+  body:has(.fee-receipt-print) [role="dialog"]:has(.fee-receipt-print) > div { max-height: none; max-width: none; overflow: visible; box-shadow: none; }
+  .fee-receipt-print { position: absolute; inset: 0 auto auto 0; width: 100%; padding: 20px; color: black; }
+  .fee-receipt-print table { break-inside: avoid; }
+}

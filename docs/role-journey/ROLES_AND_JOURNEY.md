@@ -40,5 +40,7 @@
            3. Create Subjects (e.g., Mathematics, Science, English)
      └─▶ Add Teachers (record only in Phase 1; assign Class Teacher to Class/Section)
      └─▶ Admit Students (record only in Phase 1; assign Session, Class, Section, Roll No.)
-     └─▶ [Build Step 2] Office marks Attendance, collects Basic Fees + prints PDF Receipt, issues Certificates
+     └─▶ [Build Step 2] Office marks Attendance and manages enrollment/session rollover
+     └─▶ [Build Step 3] Office configures fees, collects tuition/Other fees, and prints receipts via Fees
+     └─▶ [Later build] Certificates and notices
 ```

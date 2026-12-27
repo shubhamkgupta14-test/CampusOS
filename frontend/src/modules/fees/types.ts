@@ -1,0 +1,7 @@
+export type MonthCell = { key: string; label: string; charge: string; paid: string; due: string }
+export type OtherFee = { id: string; name: string; charge: string; paid: string; due: string }
+export type Ledger = { enrollment_id: string; student_id: string; admission_no: string; name: string; academic_session_id: string; session_name: string; class_id: string; class_name: string; section_id: string | null; section_name: string; previous_due: string; session_fees: string; total_collected: string; session_due: string; due: string; configured: boolean; monthly_component_id: string | null; monthly_amount: string; months: MonthCell[]; other: OtherFee[] }
+export type StudentFees = { student_id: string; admission_no: string; name: string; history: Ledger[]; payments: Array<{ id: string; receipt_no: string; paid_at: string; amount: string; session_name: string }> }
+export type Receipt = { id: string; receipt_no: string; paid_at: string; amount: string; mode: string; reference_no: string | null; school_name: string; school_code: string; admission_no: string; student_name: string; session_name: string; class_name: string; section_name: string; lines: Array<{ name: string; label: string; kind: string; month_key: string | null; amount: string }> }
+export type Option = { id: string; name: string; is_active?: boolean; end_date?: string }
+export type Component = { id: string; academic_session_id: string; class_id: string; name: string; kind: 'MONTHLY' | 'OTHER'; amount: string; locked: boolean }

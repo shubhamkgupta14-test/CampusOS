@@ -17,6 +17,7 @@ from app.modules.users.router import router as teachers_router
 from app.modules.attendance.router import router as attendance_router
 from app.modules.enrollments.router import router as enrollments_router
 from app.modules.enrollments.tools import router as enrollment_tools_router
+from app.modules.fees.router import router as fees_router
 
 settings = get_settings()
 
@@ -31,6 +32,7 @@ app = FastAPI(title="CampusOS API", version="0.1.0", lifespan=lifespan)
 app.include_router(applications_router, prefix='/api/v1')
 app.include_router(enrollments_router, prefix='/api/v1')
 app.include_router(enrollment_tools_router, prefix='/api/v1')
+app.include_router(fees_router, prefix='/api/v1')
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,

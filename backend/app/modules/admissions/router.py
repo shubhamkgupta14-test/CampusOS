@@ -13,6 +13,7 @@ from app.modules.admissions.schemas import StudentCreate, StudentRead
 from app.modules.core_setup.models import AcademicSession, Section, SchoolClass
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction, ClassMonitor
 from sqlalchemy import delete
+from app.modules.fees.models import FeePayment
 
 router = APIRouter(prefix="/school/students", tags=["Admissions and students"])
 PLACEMENT_FIELDS = {'academic_session_id', 'class_id', 'section_id', 'roll_no', 'status'}
@@ -78,6 +79,8 @@ async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSess
     session = await db.get(AcademicSession, enrollment.academic_session_id)
     historical = await db.scalar(select(PromotionAction.id).where(PromotionAction.school_id == user.school_id, PromotionAction.source_enrollment_id == enrollment.id).limit(1))
     placement_changed = any(getattr(enrollment, key) != getattr(payload, key) for key in PLACEMENT_FIELDS)
+    if enrollment.class_id != payload.class_id and await db.scalar(select(FeePayment.id).where(FeePayment.school_id == user.school_id, FeePayment.enrollment_id == enrollment.id).limit(1)):
+        raise HTTPException(409, 'Class placement cannot change after fees have been collected')
     if placement_changed and (session.end_date < date.today() or historical):
         raise HTTPException(409, 'Historical enrollment placement is locked')
     await validate_placement(payload, db, user.school_id)
@@ -99,7 +102,10 @@ async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSess
 
 @router.delete("/{student_id}", status_code=204)
 async def remove_student(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     student = await student_or_404(db, student_id, user.school_id)
+    if await db.scalar(select(FeePayment.id).where(FeePayment.school_id == user.school_id, FeePayment.student_id == student.id).limit(1)):
+        raise HTTPException(409, 'This student has fee receipts and cannot be permanently deleted')
     admission = await db.scalar(select(AdmissionApplication).where(
         AdmissionApplication.school_id == user.school_id,
         AdmissionApplication.student_id == student.id,

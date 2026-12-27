@@ -7,8 +7,9 @@
 2. `docs/module-summary/MODULES_AND_BUNDLES.md` — Module catalog, Basic / Growth / Full bundles, add-ons.
 3. `docs/role-journey/ROLES_AND_JOURNEY.md` — All roles, boundaries, and end-to-end user journey.
 4. `docs/design-and-theme/DESIGN_SYSTEM.md` — Modern Slate SaaS theme, presets, compact sizing rules, eye toggle, page-to-component map.
-5. `docs/phases/phase-1/BUILD_STEP_1_ROOT_AND_SETUP.md` — Current build target (Step 1).
-6. `docs/phases/phase-1/BUILD_STEP_2_ATTENDANCE_FEES_CERTS.md` — Next build target (Step 2).
+5. `docs/phases/phase-1/BUILD_STEP_1_ROOT_AND_SETUP.md` — Root and setup foundation (Step 1).
+6. `docs/phases/phase-1/BUILD_STEP_2_ATTENDANCE_FEES_CERTS.md` — Attendance/enrollment foundation and original roadmap (Step 2).
+7. `docs/phases/phase-1/BUILD_STEP_3_BASIC_FEES.md` — Current build target (Step 3): Basic Fees Manager.
 
 **Living Docs Rule:** You may update any file in `docs/` whenever an endpoint, schema field, component prop, or step dependency changes during development—keep code and docs in sync.
 
