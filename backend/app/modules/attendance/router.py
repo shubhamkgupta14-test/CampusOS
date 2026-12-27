@@ -17,8 +17,8 @@ async def list_attendance(
     user: SchoolAdmin,
     academic_session_id: uuid.UUID,
     class_id: uuid.UUID,
-    section_id: uuid.UUID,
     attendance_date: str,
+    section_id: uuid.UUID | None = None,
 ):
     return (await db.scalars(select(StudentAttendance).where(
         StudentAttendance.school_id == user.school_id,

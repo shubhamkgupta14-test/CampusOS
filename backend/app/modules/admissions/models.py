@@ -31,7 +31,8 @@ class Student(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     guardian_phone: Mapped[str] = mapped_column(String(30))
     academic_session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("academic_sessions.id", ondelete="RESTRICT"), index=True)
     class_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("classes.id", ondelete="RESTRICT"), index=True)
-    section_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sections.id", ondelete="RESTRICT"), index=True)
+    section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sections.id", ondelete="RESTRICT"), nullable=True, index=True)
+    admission_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('admission_applications.id', ondelete='RESTRICT', use_alter=True), unique=True)
     roll_no: Mapped[int] = mapped_column(Integer)
     status: Mapped[StudentStatus] = mapped_column(Enum(StudentStatus), default=StudentStatus.ACTIVE)
 
@@ -42,7 +43,12 @@ class AdmissionApplication(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     full_name: Mapped[str] = mapped_column(String(160))
     guardian_name: Mapped[str] = mapped_column(String(160))
     guardian_phone: Mapped[str] = mapped_column(String(30))
-    status: Mapped[str] = mapped_column(String(20), default="INQUIRY")
+    status: Mapped[str] = mapped_column(String(20), default="ENQUIRY")
+    target_class_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('classes.id', ondelete='RESTRICT'), nullable=True)
+
+    @property
+    def student_name(self) -> str:
+        return self.full_name
     documents_checked: Mapped[bool] = mapped_column(default=False)
     details: Mapped[dict] = mapped_column(JSON, default=dict)
     student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("students.id", ondelete="RESTRICT"), unique=True)

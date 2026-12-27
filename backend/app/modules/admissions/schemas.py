@@ -15,7 +15,7 @@ class StudentCreate(BaseModel):
     guardian_phone: str = Field(min_length=5, max_length=30)
     academic_session_id: uuid.UUID
     class_id: uuid.UUID
-    section_id: uuid.UUID
+    section_id: uuid.UUID | None = None
     roll_no: int = Field(ge=1)
     status: StudentStatus = StudentStatus.ACTIVE
 
@@ -23,3 +23,4 @@ class StudentCreate(BaseModel):
 class StudentRead(StudentCreate):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    admission_id: uuid.UUID | None = None

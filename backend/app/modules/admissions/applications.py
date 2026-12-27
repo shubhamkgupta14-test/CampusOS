@@ -1,9 +1,10 @@
 import uuid
 from typing import Literal
-from datetime import datetime, UTC
+from datetime import datetime, UTC, date
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import select, func
+from app.modules.core_setup.models import SchoolClass, AcademicSession
 from app.core.deps import DbSession, SchoolAdmin
 from app.core.human_id import make_human_id
 from app.modules.root.models import School
@@ -13,24 +14,34 @@ from app.modules.admissions.router import validate_placement
 
 router = APIRouter(prefix='/school/admissions', tags=['Admissions applications'])
 class ApplicationCreate(BaseModel):
-    full_name: str = Field(min_length=2, max_length=160)
+    student_name: str = Field(min_length=2, max_length=160)
+    target_class_id: uuid.UUID
     guardian_name: str = Field(min_length=2, max_length=160)
     guardian_phone: str = Field(min_length=5, max_length=30)
-class ApplicationRead(ApplicationCreate):
+class ApplicationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    student_name: str
+    target_class_id: uuid.UUID | None
+    guardian_name: str
+    guardian_phone: str
     status: str
     documents_checked: bool
     student_id: uuid.UUID | None
 class Transition(BaseModel):
-    status: Literal['APPLICATION', 'DOCUMENT_CHECK', 'APPROVED']
+    status: Literal['APPLIED', 'APPROVED', 'REJECTED']
     documents_checked: bool = False
 @router.get('', response_model=list[ApplicationRead])
 async def list_applications(db: DbSession, user: SchoolAdmin):
     return (await db.scalars(select(AdmissionApplication).where(AdmissionApplication.school_id == user.school_id).order_by(AdmissionApplication.created_at.desc()))).all()
 @router.post('', response_model=ApplicationRead, status_code=201)
 async def create_application(payload: ApplicationCreate, db: DbSession, user: SchoolAdmin):
-    item = AdmissionApplication(school_id=user.school_id, **payload.model_dump())
+    target = await db.scalar(select(SchoolClass.id).where(SchoolClass.id == payload.target_class_id, SchoolClass.school_id == user.school_id))
+    if not target:
+        raise HTTPException(400, 'Invalid target class')
+    values = payload.model_dump()
+    values['full_name'] = values.pop('student_name')
+    item = AdmissionApplication(school_id=user.school_id, **values)
     db.add(item)
     await db.commit()
     await db.refresh(item)
@@ -43,9 +54,9 @@ async def get_application(item_id, db, user):
 @router.patch('/{item_id}', response_model=ApplicationRead)
 async def transition(item_id: uuid.UUID, payload: Transition, db: DbSession, user: SchoolAdmin):
     item = await get_application(item_id, db, user)
-    allowed = {'INQUIRY': 'APPLICATION', 'APPLICATION': 'DOCUMENT_CHECK', 'DOCUMENT_CHECK': 'APPROVED'}
-    if allowed.get(item.status) != payload.status or (payload.status == 'APPROVED' and not payload.documents_checked):
-        raise HTTPException(400, 'Follow the application workflow and confirm documents before approval')
+    allowed = {'ENQUIRY': {'APPLIED', 'REJECTED'}, 'APPLIED': {'APPROVED', 'REJECTED'}, 'APPROVED': {'REJECTED'}}
+    if payload.status not in allowed.get(item.status, set()):
+        raise HTTPException(409, 'This transition is not allowed; enrolled and rejected admissions are locked')
     item.status = payload.status
     item.documents_checked = payload.documents_checked
     await db.commit()
@@ -56,11 +67,17 @@ async def enroll(item_id: uuid.UUID, payload: StudentCreate, db: DbSession, user
     if item.status != 'APPROVED' or item.student_id:
         raise HTTPException(409, 'Only an approved, unenrolled application can be enrolled')
     await validate_placement(payload, db, user.school_id)
+    session = await db.get(AcademicSession, payload.academic_session_id)
+    if not session.is_active or session.end_date < date.today():
+        raise HTTPException(400, 'Choose an active, unexpired academic session')
     school = await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     ids = (await db.scalars(select(Student.admission_no).where(Student.school_id == user.school_id))).all()
     sequence = max([int(value.split('-')[-2]) for value in ids if len(value.split('-')) >= 5 and value.split('-')[-2].isdigit()] or [0]) + 1
     values = payload.model_dump()
-    values.update(full_name=item.full_name, guardian_name=item.guardian_name, guardian_phone=item.guardian_phone, admission_no=make_human_id(school.school_code, 'S', datetime.now(UTC).year, sequence))
+    next_roll = (await db.scalar(select(func.max(Student.roll_no)).where(Student.school_id == user.school_id, Student.academic_session_id == payload.academic_session_id, Student.class_id == payload.class_id, Student.section_id == payload.section_id)) or 0) + 1
+    if await db.scalar(select(Student.id).where(Student.school_id == user.school_id, Student.academic_session_id == payload.academic_session_id, Student.class_id == payload.class_id, Student.section_id == payload.section_id, Student.roll_no == payload.roll_no)):
+        raise HTTPException(409, f'Roll number is already used. Next available roll number: {next_roll}')
+    values.update(admission_id=item.id, full_name=item.full_name, guardian_name=item.guardian_name, guardian_phone=item.guardian_phone, admission_no=make_human_id(school.school_code, 'S', datetime.now(UTC).year, sequence))
     student = Student(school_id=user.school_id, **values)
     db.add(student)
     await db.flush()

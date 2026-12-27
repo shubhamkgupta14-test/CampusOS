@@ -15,7 +15,7 @@ class AttendanceEntry(BaseModel):
 class AttendanceSave(BaseModel):
     academic_session_id: uuid.UUID
     class_id: uuid.UUID
-    section_id: uuid.UUID
+    section_id: uuid.UUID | None = None
     attendance_date: date
     entries: list[AttendanceEntry]
 
@@ -25,5 +25,5 @@ class AttendanceRead(AttendanceEntry):
     id: uuid.UUID
     academic_session_id: uuid.UUID
     class_id: uuid.UUID
-    section_id: uuid.UUID
+    section_id: uuid.UUID | None
     attendance_date: date

@@ -1,5 +1,19 @@
 # Admissions and Students (Basic bundle)
 
+## Current workflow (supersedes earlier implementation notes below)
+
+- Statuses: ENQUIRY -> APPLIED -> APPROVED -> ENROLLED, with REJECTED as a terminal state.
+- POST `/school/admissions` requires only student_name, target_class_id, guardian_name, guardian_phone. Class must belong to the current school.
+- Admission detail modal exposes Convert to Application, Approve, Reject and Enroll Student as appropriate. ENROLLED and REJECTED admissions cannot transition again.
+- Enrollment modal selects the active unexpired session, prefills target class and suggests max roll number + 1 within session/class/section. Section is optional. DOB and gender are collected at enrollment.
+- Enrollment locks the admission and school rows, validates placement/session/roll number, creates an ID using onboarding year, writes students.admission_id and admission.student_id, and marks ENROLLED in one transaction. Repeating enrollment returns 409. View student profile opens the linked enrolled record.
+- Student and attendance section_id are nullable; a student without a section displays `5 -` in the student table. Attendance supports the same no-section group.
+- Add Class requires a section; section remains optional for enrollment and when editing a class.
+- Expired sessions display Expired instead of Mark active. Activation is also blocked by the backend.
+- Dashboard provides top student/teacher/class/open-admission widgets and a horizontal Session -> Classes & sections -> Subjects -> Teachers -> Enrollment progress row.
+- Migration 20261227_0007 maps legacy INQUIRY/APPLICATION/DOCUMENT_CHECK statuses, backfills known admission/student links and retains old inquiries without inventing a target class.
+- Verify with `python -m scripts.verify_enquiry_flow` (isolated tenant is removed afterwards).
+
 Admissions owns pre-enrollment applications, not student records.
 Stages: INQUIRY -> APPLICATION -> DOCUMENT_CHECK -> APPROVED -> ENROLLED.
 Approval requires explicit confirmation that documents were checked.

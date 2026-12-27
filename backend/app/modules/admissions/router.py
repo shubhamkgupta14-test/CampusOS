@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.core.deps import DbSession, SchoolAdmin
 from app.modules.admissions.models import Student
 from app.modules.admissions.schemas import StudentCreate, StudentRead
-from app.modules.core_setup.models import AcademicSession, Section
+from app.modules.core_setup.models import AcademicSession, Section, SchoolClass
 
 router = APIRouter(prefix="/school/students", tags=["Admissions and students"])
 
@@ -20,8 +20,9 @@ async def student_or_404(db: DbSession, student_id: uuid.UUID, school_id: uuid.U
 
 async def validate_placement(payload: StudentCreate, db: DbSession, school_id: uuid.UUID) -> None:
     session = await db.scalar(select(AcademicSession.id).where(AcademicSession.id == payload.academic_session_id, AcademicSession.school_id == school_id))
-    section = await db.scalar(select(Section.id).where(Section.id == payload.section_id, Section.class_id == payload.class_id, Section.school_id == school_id))
-    if not session or not section:
+    school_class = await db.scalar(select(SchoolClass.id).where(SchoolClass.id == payload.class_id, SchoolClass.school_id == school_id))
+    section = True if payload.section_id is None else await db.scalar(select(Section.id).where(Section.id == payload.section_id, Section.class_id == payload.class_id, Section.school_id == school_id))
+    if not session or not school_class or not section:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Session, class, or section is invalid")
 
 

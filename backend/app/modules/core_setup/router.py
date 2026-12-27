@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
@@ -63,6 +64,8 @@ async def edit_session(item_id: uuid.UUID, payload: SessionCreate, db: DbSession
 @router.post("/sessions/{item_id}/activate", response_model=SessionRead)
 async def activate_session(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
     item = await tenant_item(db, AcademicSession, item_id, user.school_id)
+    if item.end_date < date.today():
+        raise HTTPException(400, 'An expired academic session cannot be activated')
     await db.execute(update(AcademicSession).where(AcademicSession.school_id == user.school_id).values(is_active=False))
     item.is_active = True
     await db.commit()

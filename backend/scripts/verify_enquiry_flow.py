@@ -1,0 +1,54 @@
+"""Verify the admission/student boundary using an isolated tenant; remove it afterwards."""
+import asyncio
+import uuid
+from datetime import date, timedelta
+from types import SimpleNamespace
+from fastapi import HTTPException
+from sqlalchemy import delete, update, select
+from app import models  # noqa: F401
+from app.core.db import SessionLocal, engine
+from app.modules.root.models import School
+from app.modules.core_setup.models import SchoolClass, AcademicSession
+from app.modules.admissions.models import Student, AdmissionApplication
+from app.modules.admissions.applications import ApplicationCreate, Transition, create_application, transition, enroll
+from app.modules.admissions.schemas import StudentCreate, StudentRead
+
+async def main():
+    school_id = uuid.uuid4()
+    user = SimpleNamespace(school_id=school_id)
+    async with SessionLocal() as db:
+        try:
+            school = School(id=school_id, school_code=f'VERIFY-{uuid.uuid4().hex[:8]}', name='Enrollment verification', bundle_code='BASIC', theme_config={})
+            db.add(school)
+            await db.flush()
+            school_class = SchoolClass(school_id=school_id, name='5')
+            session = AcademicSession(school_id=school_id, name='Verification session', start_date=date.today(), end_date=date.today() + timedelta(days=90), is_active=True)
+            db.add_all([school_class, session])
+            await db.commit()
+            application = await create_application(ApplicationCreate(student_name='Test Student', target_class_id=school_class.id, guardian_name='Test Guardian', guardian_phone='1234567890'), db, user)
+            assert application.status == 'ENQUIRY'
+            assert await db.scalar(select(Student.id).where(Student.school_id == school_id)) is None
+            await transition(application.id, Transition(status='APPLIED'), db, user)
+            await transition(application.id, Transition(status='APPROVED'), db, user)
+            payload = StudentCreate(full_name='Test Student', gender='OTHER', dob=date(2015, 1, 1), guardian_name='Test Guardian', guardian_phone='1234567890', academic_session_id=session.id, class_id=school_class.id, section_id=None, roll_no=1)
+            result = await enroll(application.id, payload, db, user)
+            student = await db.get(Student, result.student_id)
+            assert result.status == 'ENROLLED' and student.admission_id == application.id
+            assert student.section_id is None
+            StudentRead.model_validate(student)
+            try:
+                await enroll(application.id, payload, db, user)
+                raise AssertionError('Duplicate enrollment succeeded')
+            except HTTPException as exc:
+                assert exc.status_code == 409
+            print('PASS: four-field enquiry, transitions, linked enrollment without section, duplicate enrollment blocked')
+        finally:
+            await db.rollback()
+            await db.execute(update(Student).where(Student.school_id == school_id).values(admission_id=None))
+            await db.execute(update(AdmissionApplication).where(AdmissionApplication.school_id == school_id).values(student_id=None))
+            await db.execute(delete(School).where(School.id == school_id))
+            await db.commit()
+    await engine.dispose()
+
+if __name__ == '__main__':
+    asyncio.run(main())
