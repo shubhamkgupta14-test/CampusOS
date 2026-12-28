@@ -168,6 +168,7 @@ async def session_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
 
 @router.get('/classes/{item_id}/details')
 async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, section_id: uuid.UUID | None = None):
+    from app.modules.timetable.models import TimetableSlot
     await tenant_item(db, SchoolClass, item_id, user.school_id)
     if section_id:
         section = await tenant_item(db, Section, section_id, user.school_id)
@@ -185,4 +186,14 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, se
         subjects = (await db.scalars(select(Subject.name).join(teacher_subjects, teacher_subjects.c.subject_id == Subject.id).where(teacher_subjects.c.teacher_id == teacher.id, Subject.school_id == user.school_id))).all()
         assignments.append(dict(name=teacher.full_name, subjects=list(subjects)))
     monitor = await db.scalar(select(StudentIdentity.full_name).join(StudentEnrollment, StudentEnrollment.student_id == StudentIdentity.id).join(ClassMonitor, ClassMonitor.enrollment_id == StudentEnrollment.id).join(AcademicSession, AcademicSession.id == ClassMonitor.academic_session_id).where(ClassMonitor.school_id == user.school_id, ClassMonitor.class_id == item_id, ClassMonitor.section_id == section_id, AcademicSession.is_active.is_(True)))
-    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor, teachers=assignments)
+    scheduled = select(TimetableSlot, Subject.name, Teacher.full_name).join(Subject, Subject.id == TimetableSlot.subject_id).join(Teacher, Teacher.id == TimetableSlot.teacher_id).join(AcademicSession, AcademicSession.id == TimetableSlot.academic_session_id).where(TimetableSlot.school_id == user.school_id, TimetableSlot.class_id == item_id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today())
+    if section_id:
+        scheduled = scheduled.where((TimetableSlot.section_id == section_id) | TimetableSlot.section_id.is_(None))
+    teaching = {}
+    for slot, subject_name, teacher_name in (await db.execute(scheduled.order_by(Subject.name, Teacher.full_name, TimetableSlot.weekday, TimetableSlot.period_number))).all():
+        key = (slot.subject_id, slot.teacher_id)
+        entry = teaching.setdefault(key, dict(id=f'{slot.subject_id}:{slot.teacher_id}', subject=subject_name, teacher=teacher_name, period=[]))
+        entry['period'].append(f'{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][slot.weekday]} P{slot.period_number}')
+    for entry in teaching.values():
+        entry['period'] = ', '.join(dict.fromkeys(entry['period']))
+    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor, teachers=assignments, timetable_assignments=list(teaching.values()))

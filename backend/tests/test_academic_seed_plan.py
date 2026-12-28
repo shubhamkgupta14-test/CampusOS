@@ -87,7 +87,7 @@ def test_seed_timetables_have_qualified_teachers_and_no_conflicts():
     assert all((slot.teacher_id, slot.subject_id) in qualified for slot in slots)
     values = [{key: getattr(slot, key) for key in ['weekday', 'class_id', 'section_id', 'teacher_id', 'start_minute', 'end_minute']} for slot in slots]
     assert not any(conflicts(first, second) for first, second in combinations(values, 2))
-    assert all(item.configuration == dict(weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_minute=540, period_duration=40) for item in plans)
+    assert all(item.configuration == dict(weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_minute=540, period_duration=40, schedule_mode='WEEKLY', lunch_after_period=3, lunch_duration=30) for item in plans)
     _, repeat_plans, repeat_slots = student_records_fixture(plan, today=date(2026, 12, 28))
     assert [item.id for item in plans] == [item.id for item in repeat_plans]
     assert [item.id for item in slots] == [item.id for item in repeat_slots]

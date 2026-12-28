@@ -12,6 +12,17 @@ body { margin: 0; min-width: 320px; min-height: 100vh; background: #f8fafc; colo
 button.mt-4 { margin-left: auto !important; margin-right: 0; }
 
 @media print {
+  body:has(.school-document-print) > *:not(.school-print-overlay) { display: none !important; }
+  .school-print-overlay [role="dialog"] { position: static; display: block; background: white; padding: 0; }
+  .school-print-overlay [role="dialog"] > div { max-height: none; max-width: none; overflow: visible; box-shadow: none; }
+  .school-print-overlay [role="dialog"] > div > div:first-child { display: none; }
+  .school-print-overlay [role="dialog"] > div > div:last-child { padding: 0; }
+  .school-document-print { width: 100%; padding: 12mm; color: black; }
+  .school-document-print table { width: 100%; min-width: 0; }
+  .school-document-print tr { break-inside: avoid; }
+  .school-document-print .timetable-sheet { break-after: page; overflow: visible; }
+  .school-document-print .timetable-sheet:last-child { break-after: auto; }
+  .school-document-print details { display: block; }
   body:has(.fee-document-print) * { visibility: hidden; }
   body:has(.fee-document-print) .fee-document-print,
   body:has(.fee-document-print) .fee-document-print * { visibility: visible; }

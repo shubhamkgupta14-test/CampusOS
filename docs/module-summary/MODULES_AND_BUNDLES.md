@@ -21,7 +21,7 @@ When Root creates a school, they select a **Bundle** (`BASIC`, `GROWTH`, or `FUL
 
 ## 3. Mapping Bundles to Development Phases
 
-Current office extension: Basic school administrators also have the expanded SIS profile/session-result records and a manual teaching-load timetable generator under Core Setup. This explicitly requested school-office scope is available without portals; the broader Growth timetable/examination suite retains its separate scope. See [student profiles and office timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md).
+Current office extension: Basic administrators have expanded SIS/session assessment records, printable student ID/report cards/bonafide certificates through `CERTIFICATES`, and a school-wide timetable generator with lunch, daily/weekly patterns, editable cells and printing under Core Setup. Portals and the broader Growth examination/timetable suite retain their separate scope. See [student profiles and office timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md).
 - **Phase 1 (Current Target — Commercial `BASIC` Bundle):**
   - **Build Step 1:** Root (complete lifecycle: create, bundle, theme, invite, disable, delete) + Global Admin + Sessions + Classes/Sections + Subjects + Teachers + Student Admission (no teacher/student/parent portals yet).
   - **Build Step 2:** Office Attendance and enrollment/session rollover.

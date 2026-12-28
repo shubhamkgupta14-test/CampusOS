@@ -14,3 +14,9 @@ export function informationPayload(draft: InformationDraft) {
 }
 export const placementLabel = (record: { class_name: string | null; section_name: string | null }) => `${record.class_name ?? '-'} / ${record.section_name ?? '-'}`
 export const statusLabel = (status: string) => status.replaceAll('_', ' ').toLowerCase().replace(/^./, (value) => value.toUpperCase())
+
+export function assessmentGroups(results: ResultRecord[]) {
+  const groups = new Map<string, ResultRecord[]>()
+  for (const result of results) groups.set(result.assessment_name, [...(groups.get(result.assessment_name) ?? []), result])
+  return [...groups].map(([name, rows]) => ({ name, rows, obtained: rows.reduce((sum, row) => sum + Number(row.marks_obtained), 0), maximum: rows.reduce((sum, row) => sum + Number(row.maximum_marks), 0) }))
+}

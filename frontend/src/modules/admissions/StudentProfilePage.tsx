@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
 import { ConfirmForm } from '../../components/ui/ConfirmForm'
+import { StudentDocuments } from './StudentDocuments'
 import { StudentInfo } from './StudentInfo'
 import { StudentAcademic } from './StudentAcademic'
 import { StudentMarks } from './StudentMarks'
@@ -14,7 +15,7 @@ import { StudentFees } from './StudentFees'
 import { StudentInformationFields } from './StudentInformationFields'
 import { informationDraft, informationPayload, placementLabel, statusLabel, type InformationDraft, type StudentProfile } from './studentProfile'
 
-const tabs = [['info', 'Info', UserRound], ['documents', 'Documents', FileText], ['academics', 'Academic Details', GraduationCap], ['fees', 'Fees Details', Wallet], ['marks', 'Marks Record', BookOpen]] as const
+const tabs = [['info', 'Overview', UserRound], ['documents', 'Documents', FileText], ['academics', 'Academic History', GraduationCap], ['fees', 'Fees', Wallet], ['marks', 'Assessment Results', BookOpen]] as const
 export function StudentProfilePage() {
   const { studentId = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -44,7 +45,7 @@ export function StudentProfilePage() {
     <section className="mb-5 flex flex-wrap items-center gap-4 rounded-xl border bg-white p-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-semibold text-white" style={{ background: 'var(--color-primary)' }}>{student.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}</div><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{student.full_name}</p><p className="mt-1 text-xs text-slate-500">{current ? `Session ${current.session_name} · Class ${placementLabel(current)} · Roll ${current.roll_no}` : 'No enrollment recorded'}</p></div>{current && <Badge tone={current.status === 'ACTIVE' ? 'success' : 'neutral'}>{statusLabel(current.status)}</Badge>}</section>
     <nav aria-label="Student profile tabs" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border bg-white p-1.5">{tabs.map(([key, label, Icon]) => <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => { setParams({ tab: key }); setDraft(null) }} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${tab === key ? 'bg-slate-100 font-medium text-[var(--color-primary)]' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}><Icon size={15} />{label}</button>)}</nav>
     {tab === 'info' && (draft ? <ConfirmForm confirm onSubmit={(event) => { event.preventDefault(); void save() }}><fieldset disabled={busy}><StudentInformationFields value={draft} onChange={setDraft} mandatory={student.profile_complete} /><div className="mt-4 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setDraft(null)}>Cancel</Button><Button disabled={busy}>{busy ? 'Saving...' : 'Save student details'}</Button></div></fieldset></ConfirmForm> : <StudentInfo key={student.id} student={student} />)}
-    {tab === 'documents' && <section className="rounded-xl border bg-white p-5"><h2 className="text-sm font-semibold">Student documents</h2><p className="mt-1 text-xs text-slate-500">No documents uploaded. These document options will be available in a future update.</p><div className="mt-4 grid gap-3 sm:grid-cols-3">{['Student ID card', 'Student report card', 'Student certificate'].map((label) => <div className="rounded-lg border border-dashed p-4" key={label}><FileText size={20} className="mb-3 text-slate-400" /><p className="text-sm font-medium">{label}</p><Button size="sm" variant="secondary" disabled className="mt-3">Not available yet</Button></div>)}</div></section>}
+    {tab === 'documents' && <StudentDocuments key={student.id} student={student} />}
     {tab === 'academics' && <StudentAcademic studentId={student.id} records={student.enrollments} onChanged={reload} />}
     {tab === 'marks' && <StudentMarks studentId={student.id} records={student.enrollments} onChanged={reload} />}
     {tab === 'fees' && <StudentFees studentId={student.id} admissionNo={student.admission_no} activeSession={student.enrollments.find((record) => record.is_active)?.academic_session_id ?? ''} />}

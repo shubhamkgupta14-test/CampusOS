@@ -140,8 +140,8 @@ From `backend`, with migrations applied and `APP_ENV=development`:
 - 48 complete synthetic student/family profiles; 12 families with 4 siblings each across classes and session history.
 - Dummy 12-digit Aadhaar values are test placeholders, not issued government IDs. Includes address, blood group, emergency contact and previous education.
 - Academic remarks and subject results for completed half-yearly/annual assessments only; 648 results as of December 2026.
-- 6 current class/section timetable plans; 108 conflict-checked periods. Monday–Friday, 6 periods/day, 09:00 start, 40 minutes/period, with free periods visible.
-- Documents remain empty with the three placeholder options.
+- 6 current class/section timetable plans; 108 conflict-checked lessons. Monday–Friday, 6 periods/day, 09:00 start, 40 minutes/period, with lunch after period 3 for 30 minutes.
+- No issued documents initially; generate ID cards, assessment report cards and bonafide certificates from each student’s Documents tab.
 - To test another rollover, create a newer session such as `2027-28` first.
 
 Preview without database writes:
@@ -302,8 +302,10 @@ python -m scripts.verify_student_records_timetable
 
 - Students: click a student row to open the full profile page.
 - Admissions: complete placement, then required family and emergency details.
-- Timetable: assign subjects to teachers first, then use Add timetable.
-- Documents: placeholder options only.
+- Timetable: assign subjects to teachers, then Generate school timetable for all class/section groups. Choose Weekly rotation or Daily repeating and configure lunch.
+- Click a lesson cell to change its subject or choose an available teacher. Daily repeating edits apply to every school day.
+- Print timetable prints the visible class/section grids; select All classes / sections to print the school.
+- Documents: generate and print ID cards, assessment report cards and bonafide certificates. Generated copies can be reprinted later.
 - Verification uses temporary synthetic schools and removes them afterwards.
 
 ## Troubleshooting migration errors

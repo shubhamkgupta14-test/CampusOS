@@ -25,7 +25,7 @@
 
 ## 2. End-to-End User Journey (Phase 1 Scope)
 
-The office extension adds a two-step final enrollment with student/parent Aadhaar and emergency contact, a full student record page (Info, Documents, Academic Details, Fees Details, Marks Record), same-school sibling matching, session results/remarks and a current-session timetable generator. See [student profiles and timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md) for endpoints, validation and scope.
+The office extension adds two-step final enrollment, a full student record page (Overview, Documents, Academic History, Fees, Assessment Results), same-school sibling matching and session/assessment results. Administrators generate and reprint student ID cards, report cards and bonafide certificates. School-wide timetables support lunch, daily/weekly patterns, idle-teacher suggestions, cell edits and printing. See [student profiles and timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md) for endpoints, validation and scope.
 ```text
 [1] ROOT (/root/login)
      └─▶ Create School Tenant (generates school_code)

@@ -23,7 +23,7 @@ from app.modules.fees.service import collect
 from app.core.human_id import make_human_id
 from app.modules.timetable.models import TimetablePlan, TimetableSlot
 from app.modules.timetable.schemas import TimetableGenerate
-from app.modules.timetable.service import generate_schedule
+from app.modules.timetable.service import generate_schedule, schedule_configuration
 
 DEFAULT_CODE = 'RDHS'
 SCHOOL_NAME = 'R D H S School'
@@ -155,10 +155,10 @@ def student_records_fixture(plan, today=None):
     subject_links = {(link['teacher_id'], link['subject_id']) for link in plan.subject_links}
     teachers = {subject.id: next(teacher for teacher in plan.teachers if teacher.assigned_class_id is None and (teacher.id, subject.id) in subject_links) for subject in plan.subjects}
     requirements = [dict(class_id=section.class_id, section_id=section.id, subject_id=subject.id, teacher_id=teachers[subject.id].id, periods_per_week=3) for section in plan.sections for subject in plan.subjects]
-    payload = TimetableGenerate(academic_session_id=session.id, weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_time='09:00', period_duration=40, requirements=requirements)
+    payload = TimetableGenerate(academic_session_id=session.id, weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_time='09:00', period_duration=40, lunch_after_period=3, lunch_duration=30, requirements=requirements)
     generated = generate_schedule(payload, [])
     slots = [TimetableSlot(id=uuid.uuid5(plan.school.id, f'timetable/{session.id}/{slot["class_id"]}/{slot["section_id"]}/{slot["weekday"]}/{slot["period_number"]}'), school_id=plan.school.id, academic_session_id=session.id, **slot) for slot in generated]
-    plans = [TimetablePlan(id=uuid.uuid5(plan.school.id, f'timetable-plan/{session.id}/{section.id}'), school_id=plan.school.id, academic_session_id=session.id, class_id=section.class_id, section_id=section.id, configuration=dict(weekdays=payload.weekdays, periods_per_day=payload.periods_per_day, start_minute=540, period_duration=payload.period_duration)) for section in plan.sections]
+    plans = [TimetablePlan(id=uuid.uuid5(plan.school.id, f'timetable-plan/{session.id}/{section.id}'), school_id=plan.school.id, academic_session_id=session.id, class_id=section.class_id, section_id=section.id, configuration=schedule_configuration(payload)) for section in plan.sections]
     return results, plans, slots
 
 

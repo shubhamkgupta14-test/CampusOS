@@ -40,7 +40,7 @@ describe('student record page and final enrollment', () => {
   })
 
   it('shows sectioned information, masked Aadhaar, siblings, session records and document options', async () => {
-    mocks.api.mockResolvedValue(student)
+    mocks.api.mockImplementation((path: string) => Promise.resolve(path.endsWith('/documents') ? [] : student))
     render(<MemoryRouter initialEntries={['/students/student']}><Routes><Route path="/students/:studentId" element={<StudentProfilePage />} /></Routes></MemoryRouter>)
     await screen.findByRole('heading', { name: 'Synthetic Student' })
     expect(screen.getByText('Synthetic Father')).toBeTruthy()
@@ -48,12 +48,13 @@ describe('student record page and final enrollment', () => {
     expect(screen.getByRole('link', { name: /Synthetic Sibling/ }).getAttribute('href')).toBe('/students/sibling')
     fireEvent.click(screen.getByRole('button', { name: 'Show Aadhaar numbers' }))
     expect(screen.getByText('900000000001')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Academic Details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Academic History' }))
     expect(screen.getByText('Session 2026-27')).toBeTruthy()
     expect(screen.getByText('Current session remarks')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Documents' }))
-    for (const label of ['Student ID card', 'Student report card', 'Student certificate']) expect(screen.getByText(label)).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Not available yet' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+    for (const label of ['Student ID card', 'Report card', 'Bonafide certificate']) expect(screen.getByText(label)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Generate' }).every((button) => !(button as HTMLButtonElement).disabled)).toBe(true)
+    await screen.findByText('No documents generated yet.')
   })
 
   it('shows subject results and the existing fees history on separate tabs', async () => {
@@ -61,7 +62,7 @@ describe('student record page and final enrollment', () => {
     render(<MemoryRouter initialEntries={['/students/student?tab=marks']}><Routes><Route path="/students/:studentId" element={<StudentProfilePage />} /></Routes></MemoryRouter>)
     await screen.findByText('Mathematics')
     expect(screen.getByText('Annual examination')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Fees Details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fees' }))
     await screen.findByText('All-session fee history')
     expect(within(screen.getAllByRole('table')[0]).getByText('2026-27')).toBeTruthy()
     expect(mocks.api).toHaveBeenCalledWith('/school/fees/students/student')

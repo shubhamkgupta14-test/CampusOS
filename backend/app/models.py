@@ -9,6 +9,7 @@ from app.modules.core_setup.models import AcademicSession, SchoolClass, Section,
 from app.modules.root.models import Bundle, Module, School, SchoolModule
 from app.modules.users.models import Teacher
 from app.modules.timetable.models import TimetableSlot, TimetablePlan
+from app.modules.documents.models import StudentDocument
 
 __all__ = [
     "AcademicSession", "Bundle", "Module", "Role", "School", "SchoolClass", "SchoolModule",
@@ -16,4 +17,5 @@ __all__ = [
     "StudentResult",
     "TimetableSlot",
     "TimetablePlan",
+    "StudentDocument",
 ]
