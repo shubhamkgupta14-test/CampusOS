@@ -160,6 +160,14 @@ Verify the updated seed without retaining test data:
 
 This uses a temporary school inside a transaction that is always rolled back. To apply the refreshed sample dataset, run the `--replace-seeded` command above explicitly; it resets marked demo schools, including manual additions inside those schools.
 
+If an older theme change removed the seed marker, the reset now recognizes the original generated IDs, including `DEMO-CAMPUS` renamed to `RDHS`. To restore only the marker and keep all existing records:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.seed_academic_demo --repair-seed-marker
+```
+
+Recovery requires matching school, session, class, student and enrollment IDs. A manually created school with the same name/code is never adopted; use a different `--school-code` for a fresh sample school if verification fails.
+
 #### Older monthly dataset (optional alternative)
 
 From `backend`, with `APP_ENV=development`:

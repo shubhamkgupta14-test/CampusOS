@@ -15,7 +15,7 @@ from app.modules.fees.models import FeePayment
 from app.modules.fees.service import collect
 from app.modules.root.models import Bundle, School
 from app.modules.timetable.models import TimetablePlan, TimetableSlot
-from app.seed_academic_demo import build_academic_plan, fee_fixture, student_records_fixture
+from app.seed_academic_demo import build_academic_plan, fee_fixture, student_records_fixture, recoverable_seed_marker
 from app.seed_demo import persist_plan
 
 
@@ -42,6 +42,11 @@ async def main():
                 profile = await get_student_profile(plan.students[0].id, db, user)
                 assert profile['profile_complete'] is True and len(profile['siblings']) == 3
                 assert len(profile['enrollments']) == 2 and all(record['remarks'] for record in profile['enrollments'])
+                plan.school.theme_config = {'preset': 'sunset_amber'}
+                await db.flush()
+                marker = await recoverable_seed_marker(db, plan.school)
+                assert marker and marker['kind'] == 'academic' and marker['year'] == 2026
+                assert plan.school.theme_config == {'preset': 'sunset_amber'}
             finally:
                 await transaction.rollback()
         async with SessionLocal() as db:

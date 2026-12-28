@@ -12,8 +12,8 @@ from app.seed_demo import DemoPlan, build_plan, persist_plan, FIRST_NAMES, LAST_
 from app.modules.auth.models import Role, User
 from app.modules.users.models import Teacher
 from app.modules.root.models import School, Bundle
-from app.modules.core_setup.models import AcademicSession
-from app.modules.admissions.models import StudentStatus, StudentResult
+from app.modules.core_setup.models import AcademicSession, SchoolClass
+from app.modules.admissions.models import Student, StudentStatus, StudentResult
 from app.modules.admissions.profile_schemas import EnrollmentProfile
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
@@ -197,6 +197,75 @@ def fee_fixture(plan):
         requests.append(CollectionInput(request_id=uuid.uuid5(plan.school.id, f'payment/{enrollment.id}'), enrollment_id=enrollment.id, tuition_amount=tuition, other=other, mode=mode, reference_no=None if mode == 'CASH' else f'DEMO-{len(requests) + 1:04d}'))
     return components, requests
 
+
+def legacy_annual_plan(school_id, school_code):
+    """Find the original generated identity, including DEMO-CAMPUS renamed RDHS.
+
+    A matching school ID alone is not proof of ownership. Callers must also
+    verify the session, class, student and enrollment IDs against the database.
+    """
+    codes = [school_code]
+    if school_code == DEFAULT_CODE:
+        codes.append('DEMO-CAMPUS')
+    for code in codes:
+        for year in range(2000, 2100):
+            namespace = uuid.uuid5(uuid.NAMESPACE_URL, f'campusos/monthly-demo/v1/{code}/{year}')
+            if uuid.uuid5(namespace, 'school') == school_id:
+                return build_academic_plan(year, code, today=date(year - 1, 1, 1))
+    return None
+
+
+async def recoverable_seed_marker(db, school):
+    """Read-only recognition: require all original generated identity records.
+
+    Display names, email addresses and record counts are never sufficient.
+    Additional manually entered records do not establish ownership or prevent
+    recovery; resetting a recognized demo still deletes all records it owns.
+    """
+    if (school.theme_config or {}).get('demo_seed') is not None:
+        return None
+    expected = legacy_annual_plan(school.id, school.school_code)
+    if expected is None:
+        return None
+    for model, records in [(AcademicSession, expected.sessions), (SchoolClass, expected.classes), (Student, expected.students), (StudentEnrollment, expected.enrollments)]:
+        expected_ids = {record.id for record in records}
+        actual_ids = set((await db.scalars(select(model.id).where(model.school_id == school.id, model.id.in_(expected_ids)))).all())
+        if actual_ids != expected_ids:
+            return None
+    return dict(kind='academic', year=expected.school.theme_config['demo_seed']['year'], recovered=True, original_school_code=expected.school.school_code)
+
+
+def marked_demo_school(school):
+    marker = (school.theme_config or {}).get('demo_seed')
+    return isinstance(marker, dict) and bool(marker) and (school.school_code.startswith('DEMO-') or marker.get('kind') == 'academic')
+
+
+async def repair_seed_marker(school_code=DEFAULT_CODE):
+    """Restore only a proven legacy seed marker; never recreate tenant records."""
+    from app.core.config import get_settings
+    from app.core.db import SessionLocal, engine
+    if get_settings().app_env != 'development':
+        raise RuntimeError('Repairing demo metadata is allowed only in development')
+    try:
+        async with SessionLocal() as db:
+            async with db.begin():
+                await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('campusos-demo-replacement'))"))
+                school = await db.scalar(select(School).where(School.school_code == school_code.strip().upper()).with_for_update())
+                if school is None:
+                    raise RuntimeError('School not found; no seed marker was changed')
+                if marked_demo_school(school):
+                    print(f'{school.school_code} already has a demo marker; no data changed.')
+                    return
+                marker = await recoverable_seed_marker(db, school)
+                if marker is None:
+                    raise RuntimeError('Generated seed ownership could not be verified; no data changed. Use a different --school-code for a fresh demo school.')
+                school.theme_config = {**(school.theme_config or {}), 'demo_seed': marker}
+        print(f'Restored the verified seed marker for {school.school_code} (original code {marker["original_school_code"]}).')
+        print('School details, theme, accounts, students, session history, fees and timetables were preserved. Rerun --replace-seeded only when you want to reset demo data.')
+    finally:
+        await engine.dispose()
+
+
 async def seed_academic(plan, replace_seeded=False):
     from app.core.config import get_settings
     from app.core.db import SessionLocal, engine
@@ -210,13 +279,15 @@ async def seed_academic(plan, replace_seeded=False):
             async with db.begin():
                 await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('campusos-demo-replacement'))"))
                 schools = (await db.scalars(select(School).with_for_update())).all()
-                old = [s for s in schools if s.theme_config.get('demo_seed') and (s.school_code.startswith('DEMO-') or s.theme_config['demo_seed'].get('kind') == 'academic')]
+                old = [s for s in schools if marked_demo_school(s)]
                 existing = next((s for s in schools if s.school_code == plan.school.school_code), None)
                 if existing and not replace_seeded:
                     print(f'{existing.school_code} exists. Skipped; use --replace-seeded to reset marked demo data.')
                     return
                 if existing and existing not in old:
-                    raise RuntimeError('The target school is not marked as demo data; refusing to replace it')
+                    if await recoverable_seed_marker(db, existing) is None:
+                        raise RuntimeError('The target school is not marked as demo data and generated ownership could not be verified; refusing to replace it. Use a different --school-code for a fresh demo school.')
+                    old.append(existing)
                 role, bundle = await db.get(Role, 'GLOBAL_ADMIN'), await db.get(Bundle, 'BASIC')
                 if not role or not bundle:
                     raise RuntimeError('Run python -m app.seed first')
@@ -293,8 +364,14 @@ def main():
     parser.add_argument('--school-code', default=DEFAULT_CODE)
     parser.add_argument('--replace-seeded', action='store_true', help='Replace only marked generated demo schools, including RDHS, in one transaction')
     parser.add_argument('--update-identity', action='store_true', help='Update the existing annual demo school name/code/email domain without reseeding')
+    parser.add_argument('--repair-seed-marker', action='store_true', help='Restore a missing marker only after verifying original generated IDs; preserves all school records')
     parser.add_argument('--preview', action='store_true')
     args = parser.parse_args()
+    if args.repair_seed_marker:
+        if args.replace_seeded or args.update_identity or args.preview:
+            parser.error('--repair-seed-marker cannot be combined with reset, identity-update or preview flags')
+        asyncio.run(repair_seed_marker(args.school_code))
+        return
     plan = build_academic_plan(args.year, args.school_code)
     if args.preview:
         components, requests = fee_fixture(plan)

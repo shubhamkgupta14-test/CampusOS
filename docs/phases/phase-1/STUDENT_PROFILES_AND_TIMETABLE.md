@@ -60,6 +60,8 @@ Enrollment now accepts a required `profile` object alongside existing placement 
 
 The annual RDHS sample seed now includes complete synthetic profiles, 12 sibling families, session remarks/results and six conflict-checked timetable plans. Run `python -m app.seed_academic_demo --preview` to inspect counts without writes. `python -m scripts.verify_academic_seed` checks actual persistence in an isolated transaction and always rolls it back. To rebuild marked demo schools explicitly, use `python -m app.seed_academic_demo --replace-seeded`; that command replaces their existing demo data. Base `python -m app.seed` remains the Root/catalog seed, and the older monthly seed is unchanged.
 
+Legacy seed recovery: older theme saves could remove `theme_config.demo_seed`. Replacement can recognize such a target only when its original deterministic school ID and all generated session/class/student/enrollment IDs match the annual fixture; this includes `DEMO-CAMPUS` subsequently renamed to `RDHS`. `--repair-seed-marker` performs the same checks and restores only metadata, preserving all school records and the current theme. Recovery is development-only and cannot be forced for unrelated or partially matching schools.
+
 From `backend`:
 
 ```powershell
