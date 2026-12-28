@@ -15,6 +15,7 @@ from app.modules.fees.models import FeePayment
 from app.modules.fees.service import collect
 from app.modules.root.models import Bundle, School
 from app.modules.timetable.models import TimetablePlan, TimetableSlot
+from app.modules.users.router import teacher_details
 from app.seed_academic_demo import build_academic_plan, fee_fixture, student_records_fixture, recoverable_seed_marker
 from app.seed_demo import persist_plan
 
@@ -42,6 +43,10 @@ async def main():
                 profile = await get_student_profile(plan.students[0].id, db, user)
                 assert profile['profile_complete'] is True and len(profile['siblings']) == 3
                 assert len(profile['enrollments']) == 2 and all(record['remarks'] for record in profile['enrollments'])
+                assert len(profile['profile']['previous_schools']) == 2
+                teacher = await teacher_details(plan.teachers[-1].id, db, user)
+                assert len(teacher['profile']['experience']) == 2 and teacher['eligible_class_ids']
+                assert teacher['schedule']
                 plan.school.theme_config = {'preset': 'sunset_amber'}
                 await db.flush()
                 marker = await recoverable_seed_marker(db, plan.school)

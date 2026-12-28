@@ -15,6 +15,7 @@ from app.modules.root.models import School, Bundle
 from app.modules.core_setup.models import AcademicSession, SchoolClass
 from app.modules.admissions.models import Student, StudentStatus, StudentResult
 from app.modules.admissions.profile_schemas import EnrollmentProfile
+from app.modules.users.profile_schemas import TeacherProfileFields
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
 from app.modules.fees.models import FeeComponent, FeePayment
@@ -31,7 +32,7 @@ EMAIL_DOMAIN = 'rdhs.com'
 ADMIN_EMAIL = f'demo.admin@{EMAIL_DOMAIN}'
 
 
-def student_profile_fixture(index, first_class):
+def student_profile_fixture(index, first_class, joining_year=2026):
     """Twelve synthetic families with four children across classes/sessions.
 
     The leading-zero identifiers are fictional 12-digit test values, not issued
@@ -53,6 +54,8 @@ def student_profile_fixture(index, first_class):
         previous_school_address=f'Sample school lane {family % 3 + 1}, Demo Nagar',
         previous_class=str(int(first_class) - 1),
         previous_marks=f'{65 + index % 26}% overall',
+        previous_schools=[dict(school_name=f'Sample Preparatory School {family % 3 + 1}', address='Sample school lane, Demo Nagar', class_name='Preparatory', start_year=joining_year - 4, end_year=joining_year - 2, marks='Completed'),
+            dict(school_name=f'Sample Primary School {family % 3 + 1}', address='Sample school lane, Demo Nagar', class_name=str(int(first_class) - 1), start_year=joining_year - 2, end_year=joining_year, marks=f'{65 + index % 26}% overall')],
     ).model_dump(mode='json')
 
 
@@ -64,7 +67,7 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
         return uuid.uuid5(namespace, value)
     school = base.school
     school.name = SCHOOL_NAME
-    school.theme_config['demo_seed'] = {'version': 3, 'kind': 'academic', 'year': year}
+    school.theme_config['demo_seed'] = {'version': 4, 'kind': 'academic', 'year': year}
     sessions = [AcademicSession(id=identifier(f'session/{start_year}'), school_id=school.id, name=f'{start_year}-{str(start_year + 1)[-2:]}', start_date=date(start_year, 7, 1), end_date=date(start_year + 1, 6, 30), is_active=start_year == year) for start_year in [year - 1, year]]
     classes = base.classes[:3]
     sections = [s for s in base.sections if s.class_id in {c.id for c in classes}]
@@ -95,7 +98,7 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
             enrollment_groups[(sessions[1].id, target_class.id, section_by_group[(target_class.id, section_name)])].append(student)
             applications[student.id].target_class_id = target_class.id
         first_class = classes[source_index].name if index < 36 else classes[0].name
-        student.profile_data = student_profile_fixture(index, first_class)
+        student.profile_data = student_profile_fixture(index, first_class, year - 1 if index < 36 else year)
         student.guardian_name = student.profile_data['father_name']
         student.guardian_phone = student.profile_data['emergency_contact_phone']
         applications[student.id].guardian_name = student.guardian_name
@@ -122,6 +125,13 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
     for index, teacher in enumerate(teachers, 1):
         teacher.employee_code = make_human_id(school.school_code, 'T', year, index)
         teacher.email = teacher.email.rsplit('@', 1)[0] + f'@{EMAIL_DOMAIN}'
+        teacher.eligible_class_ids = [str(teacher.assigned_class_id)] if teacher.assigned_class_id else [str(item.id) for item in classes]
+        teacher.profile_data = TeacherProfileFields(dob=date(year - 35 - index % 8, index % 12 + 1, index % 27 + 1), gender='FEMALE' if index % 2 else 'MALE',
+            joining_date=date(year, 7, 1), designation='Class teacher' if teacher.assigned_class_id else 'Subject specialist', employment_type='FULL_TIME',
+            qualifications='B.Ed., M.A.' if index % 2 else 'B.Ed., M.Sc.', specialization=base.subjects[(index - 1) % len(base.subjects)].name,
+            address=f'Demo teacher residence {index}, Sample Road', blood_group=['O+', 'A+', 'B+', 'AB+'][index % 4], emergency_contact_name=f'Demo emergency contact {index}', emergency_contact_phone=f'999100{index:04d}',
+            experience=[dict(school_name='Sample Public School', designation='Assistant teacher', start_year=year - 8, end_year=year - 5, subjects='Mathematics, Science', remarks='Synthetic previous employment'),
+                dict(school_name='Sample Academy', designation='Subject teacher', start_year=year - 5, end_year=year - 1, subjects='Assigned subject specialization', remarks='Synthetic previous employment')]).model_dump(mode='json')
     attendance = []
     for session in sessions:
         members = [e for e in enrollments if e.academic_session_id == session.id]

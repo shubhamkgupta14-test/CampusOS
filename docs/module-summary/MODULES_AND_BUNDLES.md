@@ -26,6 +26,8 @@ Current office extension: Basic administrators have expanded SIS/session assessm
   - **Build Step 1:** Root (complete lifecycle: create, bundle, theme, invite, disable, delete) + Global Admin + Sessions + Classes/Sections + Subjects + Teachers + Student Admission (no teacher/student/parent portals yet).
   - **Build Step 2:** Office Attendance and enrollment/session rollover.
   - **Build Step 3:** Basic Fees Manager (`fees`, enabled by `FEES_BASIC`): class/session fee components, FIFO collection, fee register and printable receipts. See `docs/phases/phase-1/BUILD_STEP_3_BASIC_FEES.md`. Certificates & Notice Board remain subsequent work.
+The current office extension also includes administrator-managed teacher profiles, multiple employment/previous-school histories, teaching-class eligibility, day-wise teacher schedules, teacher documents and safe timetable teacher swaps. These do not enable teacher self-service portals or HR/payroll. See [teacher profiles and timetable swaps](../phases/phase-1/TEACHER_PROFILES_AND_TIMETABLE_SWAPS.md).
+
 - **Phase 2 (`GROWTH` Bundle):** Teacher, Student & Parent Portals + Timetable + Homework + Exams + Online Fees + Notifications.
 - **Phase 3 (`FULL` Bundle):** Classroom/LMS + HR & Payroll + General Accounting + Analytics + Audit Logs + Multi-Branch.
 - **Phase 4 (`ADD_ONS`):** Library, Transport, Hostel & Mess, Clinic, Inventory & Assets.

@@ -21,6 +21,7 @@ from app.modules.fees.router import router as fees_router
 from app.modules.admissions.records import router as student_records_router
 from app.modules.timetable.router import router as timetable_router
 from app.modules.documents.router import router as documents_router
+from app.modules.users.documents import router as teacher_documents_router
 
 settings = get_settings()
 
@@ -39,6 +40,7 @@ app.include_router(fees_router, prefix='/api/v1')
 app.include_router(student_records_router, prefix='/api/v1')
 app.include_router(timetable_router, prefix='/api/v1')
 app.include_router(documents_router, prefix='/api/v1')
+app.include_router(teacher_documents_router, prefix='/api/v1')
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,

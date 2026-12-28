@@ -135,6 +135,8 @@ From `backend`, with migrations applied and `APP_ENV=development`:
 - Classes: 5, 6, 7; Sections A and B; exactly 6 students per class-section in each session.
 - 36 current students; 48 permanent student identities including 12 prior-session pass-outs; 72 enrollment history records.
 - 12 teachers, 6 subjects, 68 admissions, weekday attendance and recorded prior-year promotions/pass-outs.
+- Teacher profiles include qualifications, joining details, two previous jobs each, and explicit teaching-class eligibility. Class teachers are limited to their class; specialists can teach Classes 5–7.
+- Each student has two previous-school rows with years, class and result details.
 - Fee structures: tuition ₹150/₹200/₹250 per month for Classes 5/6/7, plus Exam, Books and Sports.
 - 48 sample fee receipts. Current register: 6 fully paid, 18 partial, 12 unpaid; includes previous dues.
 - 48 complete synthetic student/family profiles; 12 families with 4 siblings each across classes and session history.
@@ -306,7 +308,16 @@ python -m scripts.verify_student_records_timetable
 - Click a lesson cell to change its subject or choose an available teacher. Daily repeating edits apply to every school day.
 - Print timetable prints the visible class/section grids; select All classes / sections to print the school.
 - Documents: generate and print ID cards, assessment report cards and bonafide certificates. Generated copies can be reprinted later.
+- Teachers: click a row for Overview, Experience, Teaching & Schedule, and Documents. Select Classes to teach when adding/editing teachers.
+- Student and teacher overview pages include a disabled profile photo upload area.
+- In timetable cells, use the teacher table to keep/assign a teacher or swap with a teacher assigned elsewhere at the same time. Swaps require eligibility on both sides.
 - Verification uses temporary synthetic schools and removes them afterwards.
+
+Teacher profiles and swaps verification:
+
+```powershell
+python -m scripts.verify_teacher_profiles_swaps
+```
 
 ## Troubleshooting migration errors
 

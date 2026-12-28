@@ -15,7 +15,11 @@ beforeEach(() => {
     path === '/school/setup/subjects' ? [{ id: 'math', name: 'Mathematics' }, { id: 'science', name: 'Science' }] :
     path === '/school/teachers' ? [{ id: 'teacher', full_name: 'Math Teacher', subject_ids: ['math'] }, { id: 'science-teacher', full_name: 'Science Teacher', subject_ids: ['science'] }] :
     path.startsWith('/school/timetable/plans?') ? [{ class_id: 'five', section_id: null, weekdays: [0, 1], periods_per_day: 3, start_minute: 540, period_duration: 40, lunch_after_period: 1, lunch_duration: 30, schedule_mode: 'WEEKLY' }] :
-    path.startsWith('/school/timetable/available-teachers?') ? { available: [{ id: 'teacher', name: 'Math Teacher' }], unavailable: [{ id: 'busy', name: 'Busy Teacher' }], applies_to_days: [0] } :
+    path.startsWith('/school/timetable/available-teachers?') ? { current_teacher_id: 'teacher', current_slot_id: 'slot', applies_to_days: [0], teachers: [
+      { id: 'teacher', name: 'Math Teacher', status: 'CURRENT', can_assign: true, can_swap: false, reason: '', assignments: [{ id: 'slot', class_name: '5', section_name: null, subject_name: 'Mathematics', weekday: 0, start_minute: 540, end_minute: 580 }] },
+      { id: 'idle', name: 'Available Teacher', status: 'AVAILABLE', can_assign: true, can_swap: false, reason: '', assignments: [] },
+      { id: 'busy', name: 'Busy Teacher', status: 'BUSY', can_assign: false, can_swap: true, reason: '', assignments: [{ id: 'other-slot', class_name: '6', section_name: 'B', subject_name: 'Science', weekday: 0, start_minute: 540, end_minute: 580 }] },
+    ] } :
     path.startsWith('/school/timetable?') ? [slot] : { periods_created: 12, classes_updated: 2 },
   ))
 })
@@ -64,14 +68,29 @@ describe('school-wide timetable grids', () => {
     await screen.findByRole('table', { name: /Class 5 \/ -/ })
     fireEvent.click(screen.getByRole('button', { name: 'Edit Class 5 / - Monday period 1' }))
     const dialog = screen.getByRole('dialog')
-    await within(dialog).findByRole('option', { name: 'Math Teacher' })
-    expect(within(dialog).queryByRole('option', { name: 'Busy Teacher' })).toBeNull()
-    expect(within(dialog).getByText(/Already scheduled: Busy Teacher/)).toBeTruthy()
-    fireEvent.submit(within(dialog).getByRole('button', { name: 'Save period' }).closest('form')!)
+    await within(dialog).findByRole('table')
+    expect(within(dialog).queryByRole('combobox', { name: 'Available teacher' })).toBeNull()
+    expect(within(dialog).getByText('Assigned elsewhere')).toBeTruthy()
+    expect(within(dialog).getAllByRole('row')[1].textContent).toContain('Math Teacher')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign Available Teacher' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm update' }))
     await waitFor(() => expect(mocks.api.mock.calls.some(([path]) => path === '/school/timetable/cell')).toBe(true))
     const call = mocks.api.mock.calls.find(([path]) => path === '/school/timetable/cell')!
-    expect(JSON.parse(call[1].body)).toMatchObject({ class_id: 'five', section_id: null, weekday: 0, period_number: 1, subject_id: 'math', teacher_id: 'teacher' })
+    expect(JSON.parse(call[1].body)).toMatchObject({ class_id: 'five', section_id: null, weekday: 0, period_number: 1, subject_id: 'math', teacher_id: 'idle' })
+  })
+
+  it('shows busy class details and requests an atomic two-way teacher swap', async () => {
+    render(<TimetablePage />)
+    await screen.findByRole('table', { name: /Class 5 \/ -/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Class 5 / - Monday period 1' }))
+    const dialog = screen.getByRole('dialog')
+    await within(dialog).findByRole('table')
+    expect(within(dialog).getByText('6 / B · Science')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Swap with Busy Teacher' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm update' }))
+    await waitFor(() => expect(mocks.api.mock.calls.some(([path]) => path === '/school/timetable/cell/swap')).toBe(true))
+    const call = mocks.api.mock.calls.find(([path]) => path === '/school/timetable/cell/swap')!
+    expect(JSON.parse(call[1].body)).toMatchObject({ teacher_id: 'busy', expected_teacher_id: 'teacher', source_slot_id: 'slot', target_slot_id: 'other-slot', subject_id: 'math' })
   })
 
   it('prints a read-only timetable preview', async () => {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Input } from '../../components/ui/Input'
 import type { InformationDraft, ProfileField } from './studentProfile'
+import { PreviousSchoolsForm } from './PreviousSchoolsForm'
 
 export function InformationSection({ title, children }: { title: string; children: ReactNode }) {
   return <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="mb-4 text-sm font-semibold text-slate-800">{title}</h2><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div></section>
@@ -29,9 +30,6 @@ export function StudentInformationFields({ value, onChange, mandatory = true }: 
       <label className="text-xs font-medium text-slate-600">Blood group<select className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm" value={value.profile.blood_group} onChange={(event) => update('blood_group', event.target.value)}><option value="">Not provided</option>{['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((group) => <option key={group}>{group}</option>)}</select></label>
     </InformationSection>
     <InformationSection title="Emergency contact">{field('emergency_contact_name', 'Contact name', true)}{field('emergency_contact_phone', 'Contact phone', true)}</InformationSection>
-    <InformationSection title="Previous education">
-      {field('previous_school_name', 'Previous school name')}{field('previous_class', 'Last class attended')}
-      {field('previous_school_address', 'Previous school address', false, false, true)}{field('previous_marks', 'Previous results / percentage')}
-    </InformationSection>
+    <PreviousSchoolsForm rows={value.profile.previous_schools} onChange={(rows) => onChange({ ...value, profile: { ...value.profile, previous_schools: rows } })} />
   </div>
 }

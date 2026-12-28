@@ -67,3 +67,11 @@ class CellUpdate(CellCoordinate):
         if bool(self.subject_id) != bool(self.teacher_id):
             raise ValueError('Choose both subject and teacher, or clear both to make this period free')
         return self
+
+
+class CellSwap(CellCoordinate):
+    subject_id: uuid.UUID
+    teacher_id: uuid.UUID
+    expected_teacher_id: uuid.UUID
+    source_slot_id: uuid.UUID
+    target_slot_id: uuid.UUID

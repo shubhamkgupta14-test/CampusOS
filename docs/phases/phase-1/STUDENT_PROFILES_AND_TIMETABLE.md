@@ -2,6 +2,8 @@
 
 This extension is included in the current school-office build. Student, parent and teacher portals and the full Growth examination/timetable suite remain separate work.
 
+Teacher profiles, teaching-class eligibility and safe teacher swaps are described in [teacher profiles and timetable swaps](TEACHER_PROFILES_AND_TIMETABLE_SWAPS.md).
+
 ## Student pages
 
 - Student table rows open `/students/{student_id}` instead of a detail modal. Existing `?student=` links redirect to the page. List edit/delete actions and placement-history protection remain available.
@@ -20,7 +22,7 @@ Enquiry remains four fields. The final Enroll Student modal has two steps: acade
 
 Required at final enrollment: student Aadhaar; father's name and Aadhaar; mother's name and Aadhaar; emergency contact name and phone. Student and parent Aadhaar numbers must be distinct 12-digit values. Existing enquiry identity/guardian and session/class/roll requirements still apply; section is optional.
 
-Optional additional information: gender, date of birth, residential address, blood group, previous school name/address, last class attended and previous results/percentage. Blank values are saved as null. Student Aadhaar cannot be reused by another student in the same school. Admission enrollment remains atomic and generates the admission number as before.
+Optional additional information: gender, date of birth, residential address, blood group, multiple previous schools with name/address, start/end years, last class attended and previous results/percentage. Blank values are saved as null. Student Aadhaar cannot be reused by another student in the same school. Admission enrollment remains atomic and generates the admission number as before.
 
 Existing students are preserved without invented personal data. Missing values display Not provided. Updating a previously complete profile cannot remove mandatory family/emergency details. Permanent profile edits use a separate endpoint and do not change any session placements.
 
@@ -44,22 +46,23 @@ All endpoints are below `/api/v1`, for Global Admin only:
 | GET | `/school/timetable?academic_session_id=...` | Current session's scheduled periods |
 | GET | `/school/timetable/plans?academic_session_id=...` | Saved school-day configurations |
 | POST | `/school/timetable/generate-school` | Generate every class/section atomically; rejects missing groups |
-| GET | `/school/timetable/available-teachers` | Qualified idle teachers for a canonical saved timetable cell |
+| GET | `/school/timetable/available-teachers` | Current teacher, available assignment rows and busy teacher swap candidates |
 | PUT | `/school/timetable/cell` | Assign/change/clear a cell, rechecking availability under the school lock |
+| PUT | `/school/timetable/cell/swap` | Exchange two teachers atomically, validating both assignments and stale selections |
 | DELETE | `/school/timetable/{slot_id}` | Legacy deletion; clears the daily-repeat group when applicable |
 | GET / POST | `/school/students/{student_id}/documents` | List issued documents / generate a snapshot |
 | GET | `/school/students/{student_id}/documents/{document_id}` | Read the owned immutable printable document |
 
-Enrollment now accepts a required `profile` object alongside existing placement fields. Profile keys: `aadhaar`, `father_name`, `father_aadhaar`, `mother_name`, `mother_aadhaar`, `address`, `blood_group`, `emergency_contact_name`, `emergency_contact_phone`, `previous_school_name`, `previous_school_address`, `previous_class`, `previous_marks`.
+Enrollment now accepts a required `profile` object alongside existing placement fields. Profile keys: `aadhaar`, `father_name`, `father_aadhaar`, `mother_name`, `mother_aadhaar`, `address`, `blood_group`, `emergency_contact_name`, `emergency_contact_phone`, `previous_school_name`, `previous_school_address`, `previous_class`, `previous_marks`, `previous_schools`. Each previous-school row has school name/address, start/end years, class and results. Legacy single-school fields remain compatible.
 
 ## Timetable behavior
 
 - `/timetable` displays editable class/section grids for the active, unexpired session. There is no individual-period row list. Filter to one group or view all groups. Print timetable prints the visible grids with school/session headings; editing controls are excluded from print.
 - Generate school timetable is a two-step flow. First choose **Weekly rotation** (different daily arrangements) or **Daily repeating** (identical subjects/teachers/periods every selected day), weekdays, teaching periods/day, start time, lesson duration, and optional lunch position/duration. Lunch is additional to the teaching-period count.
-- The second step includes every school class/section automatically. Classes with sections require each section; classes without sections use a whole-class scope. Each group has subject loads, an optional preferred teacher or Auto-assign, and periods/week or periods/day according to the selected pattern. Each subject appears once per group. A preferred teacher must be qualified; automatic assignment uses the school's subject/teacher mappings.
+- The second step includes every school class/section automatically. Classes with sections require each section; classes without sections use a whole-class scope. Each group has subject loads, an optional preferred teacher or Auto-assign, and periods/week or periods/day according to the selected pattern. Each subject appears once per group. Preferred and automatically selected teachers must be qualified for the subject and eligible for the class.
 - Generation uses bounded constraint search and actual clock intervals, including the lunch offset. Weekly mode spreads lessons across days; daily mode schedules each period across all selected weekdays as one bundle. Teacher/class overlaps are rejected even with different period labels or start times. Whole-class lessons conflict with every section of that class.
 - Replacement requires an explicit checkbox and confirmation, applies to the entire session, and commits only after a full valid solution is found. Failed generation preserves the existing plans and lessons. A shared school lock serializes generation and cell edits. The older `/school/timetable/generate` endpoint remains for existing selected-scope integrations; the application uses `/generate-school` exclusively.
-- Every lesson/free cell has a pencil action. The editor chooses a subject and suggests only qualified idle teachers; already assigned teachers are identified but unavailable for selection. The server recomputes availability at save and returns 409 if another administrator assigned that teacher meanwhile. Saved plan coordinates determine lesson times; clients cannot bypass lunch by sending arbitrary intervals.
+- Every lesson/free cell has a pencil action. The editor chooses a subject and shows a teacher table: current assignment first, idle teachers with Assign actions, then busy teachers with their conflicting class/time and eligible Swap actions. There is no teacher dropdown. Swaps validate qualifications and teaching-class eligibility on both sides, identical lesson times and matching daily patterns before committing both changes atomically. The server recomputes availability at save and returns 409 if another administrator assigned that teacher meanwhile. Saved plan coordinates determine lesson times; clients cannot bypass lunch by sending arbitrary intervals.
 - Weekly cell edits affect one day. Daily-repeating edits apply to that period on every school day, with availability checked across all of them. Clearing a cell preserves the free-period grid. Class detail modals show the active timetable's actual subject, teacher and day/period assignments.
 - Plan JSON retains `schedule_mode`, `lunch_after_period` and `lunch_duration`; older plans default to weekly mode without lunch. Bounds are 1–12 periods/day, 5–120 minutes/lesson, up to 120 minutes/lunch, 240 teaching-load rows and 600 scheduling units (weekly lessons or repeating daily lessons). Rooms, elective groups and availability calendars are not configured.
 
@@ -76,6 +79,7 @@ python -m alembic upgrade head
 python -m pytest -q
 python -m scripts.verify_student_records_timetable
 python -m scripts.verify_documents_timetable
+python -m scripts.verify_teacher_profiles_swaps
 ```
 
 The verification script uses synthetic, isolated tenants and removes them afterwards. It tests final enrollment validation, duplicate prevention, sibling/tenant isolation, session results/remarks, fee-history reuse, existing schedule conflicts, failed replacement preservation and concurrent generation.

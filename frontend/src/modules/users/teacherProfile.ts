@@ -1,0 +1,16 @@
+export type Lookup = { id: string; name: string; class_id?: string }
+export type Experience = { school_name: string; designation: string; start_year: number; end_year: number | null; subjects: string; remarks: string }
+export type TeacherProfile = { dob?: string | null; gender?: string | null; joining_date?: string | null; designation?: string; employment_type?: string | null; qualifications?: string; specialization?: string; address?: string; blood_group?: string | null; emergency_contact_name?: string; emergency_contact_phone?: string; experience?: Experience[] }
+export type TeacherRecord = Record<string, unknown> & { id: string; employee_code: string; full_name: string; email: string | null; phone: string | null; subject_ids: string[]; eligible_class_ids: string[] | null; assigned_class_id: string | null; assigned_section_id: string | null }
+export type TeacherDetails = TeacherRecord & { profile: TeacherProfile; schedule: Array<{ id: string; session_name: string; class_name: string; section_name: string | null; subject_name: string; weekday: number; period_number: number; start_minute: number; end_minute: number }> }
+export const personalFields = ['dob', 'gender', 'joining_date', 'designation', 'employment_type', 'qualifications', 'specialization', 'address', 'blood_group', 'emergency_contact_name', 'emergency_contact_phone'] as const
+export type ExperienceDraft = Omit<Experience, 'start_year' | 'end_year'> & { start_year: string; end_year: string }
+export type TeacherDraft = { employee_code: string; full_name: string; email: string; phone: string; subject_ids: string[]; eligible_class_ids: string[]; assigned_class_id: string; assigned_section_id: string; profile: Record<typeof personalFields[number], string> & { experience: ExperienceDraft[] } }
+export function teacherDraft(teacher?: TeacherDetails, classes: Lookup[] = []): TeacherDraft {
+  return { employee_code: teacher?.employee_code ?? '', full_name: teacher?.full_name ?? '', email: teacher?.email ?? '', phone: teacher?.phone ?? '', subject_ids: teacher?.subject_ids ?? [], eligible_class_ids: teacher ? (teacher.eligible_class_ids ?? classes.map((item) => item.id)).filter((id) => classes.some((item) => item.id === id)) : [], assigned_class_id: teacher?.assigned_class_id ?? '', assigned_section_id: teacher?.assigned_section_id ?? '', profile: { ...Object.fromEntries(personalFields.map((key) => [key, teacher?.profile[key] ?? ''])), experience: (teacher?.profile.experience ?? []).map((item) => ({ ...item, start_year: String(item.start_year), end_year: item.end_year?.toString() ?? '' })) } as TeacherDraft['profile'] }
+}
+export function teacherPayload(draft: TeacherDraft) {
+  return { ...draft, employee_code: draft.employee_code || null, email: draft.email || null, phone: draft.phone || null, assigned_class_id: draft.assigned_class_id || null, assigned_section_id: draft.assigned_section_id || null,
+    profile: { ...draft.profile, dob: draft.profile.dob || null, gender: draft.profile.gender || null, joining_date: draft.profile.joining_date || null, blood_group: draft.profile.blood_group || null, employment_type: draft.profile.employment_type || null,
+      experience: draft.profile.experience.map((item) => ({ ...item, start_year: Number(item.start_year), end_year: item.end_year ? Number(item.end_year) : null })) } }
+}

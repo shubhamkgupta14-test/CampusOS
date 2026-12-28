@@ -12,6 +12,22 @@ Name = Annotated[str, Field(min_length=2, max_length=160)]
 Phone = Annotated[str, Field(pattern=r'^\+?[0-9 ()-]{7,20}$')]
 
 
+class PreviousSchool(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra='forbid')
+    school_name: str = Field(min_length=2, max_length=160)
+    address: str | None = Field(default=None, max_length=1000)
+    class_name: str | None = Field(default=None, max_length=80)
+    start_year: int | None = Field(default=None, ge=1900, le=2100)
+    end_year: int | None = Field(default=None, ge=1900, le=2100)
+    marks: str | None = Field(default=None, max_length=160)
+
+    @model_validator(mode='after')
+    def chronological(self):
+        if self.start_year is not None and self.end_year is not None and self.end_year < self.start_year:
+            raise ValueError('Previous school end year cannot be before its start year')
+        return self
+
+
 class StudentProfileFields(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra='forbid')
     aadhaar: Aadhaar | None = None
@@ -27,6 +43,7 @@ class StudentProfileFields(BaseModel):
     previous_school_address: str | None = Field(default=None, max_length=1000)
     previous_class: str | None = Field(default=None, max_length=80)
     previous_marks: str | None = Field(default=None, max_length=160)
+    previous_schools: list[PreviousSchool] | None = Field(default=None, max_length=30)
 
     @model_validator(mode='after')
     def distinct_supplied_aadhaar(self):

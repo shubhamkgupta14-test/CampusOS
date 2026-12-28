@@ -1,15 +1,18 @@
 import uuid
 from datetime import date
 from typing import Annotated
+from types import SimpleNamespace
 from fastapi import APIRouter, HTTPException, Response, Query
 from sqlalchemy import select, delete
 from app.core.deps import DbSession, SchoolAdmin
 from app.modules.root.models import School, SchoolStatus
 from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
 from app.modules.users.models import Teacher, teacher_subjects
+from app.modules.users.eligibility import can_teach_class
 from app.modules.timetable.models import TimetableSlot, TimetablePlan
-from app.modules.timetable.schemas import TimetableGenerate, CellCoordinate, CellUpdate
-from app.modules.timetable.service import generate_schedule, schedule_configuration, period_windows, conflicts
+from app.modules.timetable.schemas import TimetableGenerate, CellCoordinate, CellUpdate, CellSwap
+from app.modules.timetable.swaps import slot_values, swap_proposal
+from app.modules.timetable.service import generate_schedule, schedule_configuration, period_windows, conflicts, overlaps
 
 router = APIRouter(prefix='/school/timetable', tags=['Office timetable'])
 SLOT_FIELDS = ('class_id', 'section_id', 'subject_id', 'teacher_id', 'weekday', 'period_number', 'start_minute', 'end_minute')
@@ -60,6 +63,8 @@ async def generate(payload: TimetableGenerate, db: DbSession, user: SchoolAdmin,
             raise HTTPException(400, 'Section does not belong to the selected class')
         if item.teacher_id and not await db.scalar(select(teacher_subjects.c.teacher_id).where(teacher_subjects.c.teacher_id == item.teacher_id, teacher_subjects.c.subject_id == item.subject_id)):
             raise HTTPException(400, 'Assign the selected subject to this teacher before generating the timetable')
+        if item.teacher_id and not can_teach_class(await db.get(Teacher, item.teacher_id), item.class_id):
+            raise HTTPException(400, 'This teacher is not eligible to teach the selected class')
     scopes = {(item.class_id, item.section_id) for item in payload.requirements}
     if whole_school:
         classes = (await db.scalars(select(SchoolClass.id).where(SchoolClass.school_id == user.school_id))).all()
@@ -68,10 +73,10 @@ async def generate(payload: TimetableGenerate, db: DbSession, user: SchoolAdmin,
         expected |= {(class_id, None) for class_id in classes if not any(section.class_id == class_id for section in sections)}
         if scopes != expected:
             raise HTTPException(400, 'Include a teaching load for every school class/section. Classes with sections must use their individual sections.')
-    qualifications = (await db.execute(select(teacher_subjects.c.subject_id, Teacher.id).join(Teacher, Teacher.id == teacher_subjects.c.teacher_id).where(Teacher.school_id == user.school_id).order_by(Teacher.full_name, Teacher.id))).all()
+    qualifications = (await db.execute(select(teacher_subjects.c.subject_id, Teacher).join(Teacher, Teacher.id == teacher_subjects.c.teacher_id).where(Teacher.school_id == user.school_id).order_by(Teacher.full_name, Teacher.id))).all()
     teacher_options = {}
-    for subject_id, teacher_id in qualifications:
-        teacher_options.setdefault(subject_id, []).append(teacher_id)
+    for item in payload.requirements:
+        teacher_options[(item.subject_id, item.class_id)] = [teacher.id for subject_id, teacher in qualifications if subject_id == item.subject_id and can_teach_class(teacher, item.class_id)]
     existing = list((await db.scalars(select(TimetableSlot).where(TimetableSlot.school_id == user.school_id, TimetableSlot.academic_session_id == payload.academic_session_id))).all())
     replaced = [slot for slot in existing if whole_school or (slot.class_id, slot.section_id) in scopes]
     plans = (await db.scalars(select(TimetablePlan).where(TimetablePlan.school_id == user.school_id, TimetablePlan.academic_session_id == payload.academic_session_id))).all()
@@ -127,15 +132,60 @@ async def cell_context(payload, db, user):
 async def available_teachers(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID, class_id: uuid.UUID,
     weekday: Annotated[int, Query(ge=0, le=6)], period_number: Annotated[int, Query(ge=1, le=12)], subject_id: uuid.UUID, section_id: uuid.UUID | None = None):
     payload = CellCoordinate(academic_session_id=academic_session_id, class_id=class_id, section_id=section_id, weekday=weekday, period_number=period_number)
-    days, window, _, remaining = await cell_context(payload, db, user)
-    teachers = (await db.scalars(select(Teacher).join(teacher_subjects, teacher_subjects.c.teacher_id == Teacher.id)
-        .where(Teacher.school_id == user.school_id, teacher_subjects.c.subject_id == subject_id).order_by(Teacher.full_name))).all()
-    available, unavailable = [], []
+    days, window, edited, remaining = await cell_context(payload, db, user)
+    if not await db.scalar(select(Subject.id).where(Subject.id == subject_id, Subject.school_id == user.school_id)):
+        raise HTTPException(404, 'Subject not found')
+    teachers = (await db.scalars(select(Teacher).where(Teacher.school_id == user.school_id).order_by(Teacher.full_name))).all()
+    by_id = {teacher.id: teacher for teacher in teachers}
+    qualifications = set((await db.execute(select(teacher_subjects.c.teacher_id, teacher_subjects.c.subject_id).join(Teacher, Teacher.id == teacher_subjects.c.teacher_id).where(Teacher.school_id == user.school_id))).all())
+    plans = {(plan.class_id, plan.section_id): plan for plan in (await db.scalars(select(TimetablePlan).where(TimetablePlan.school_id == user.school_id, TimetablePlan.academic_session_id == academic_session_id))).all()}
+    classes = dict((await db.execute(select(SchoolClass.id, SchoolClass.name).where(SchoolClass.school_id == user.school_id))).all())
+    sections = dict((await db.execute(select(Section.id, Section.name).where(Section.school_id == user.school_id))).all())
+    subjects = dict((await db.execute(select(Subject.id, Subject.name).where(Subject.school_id == user.school_id))).all())
+    source = next((row for row in edited if row.weekday == weekday), None)
+    current_teacher = source.teacher_id if source else None
+    available, unavailable, table = [], [], []
     for teacher in teachers:
         probes = [dict(class_id=class_id, section_id=section_id, teacher_id=teacher.id, weekday=day, **window) for day in days]
         busy = any(conflicts(probe, {key: getattr(row, key) for key in SLOT_FIELDS}) for probe in probes for row in remaining)
-        (unavailable if busy else available).append(dict(id=str(teacher.id), name=teacher.full_name))
-    return dict(available=available, unavailable=unavailable, applies_to_days=days, **window)
+        qualified = (teacher.id, subject_id) in qualifications and can_teach_class(teacher, class_id)
+        if qualified:
+            (unavailable if busy else available).append(dict(id=str(teacher.id), name=teacher.full_name))
+        assignments = [row for row in remaining if row.teacher_id == teacher.id and any(overlaps(slot_values(row), probe) for probe in probes)]
+        can_swap, reason = False, ''
+        if assignments and current_teacher != teacher.id:
+            try:
+                swap_proposal(SimpleNamespace(class_id=class_id, section_id=section_id, subject_id=subject_id, weekday=weekday), teacher.id, edited, remaining, by_id, qualifications, plans)
+                can_swap = True
+            except HTTPException as exc:
+                reason = exc.detail
+        if not qualified and not reason:
+            reason = 'Not eligible for the selected subject or class'
+        table.append(dict(id=str(teacher.id), name=teacher.full_name, status='CURRENT' if current_teacher == teacher.id else 'AVAILABLE' if qualified and not busy else 'BUSY' if assignments else 'INELIGIBLE',
+            can_assign=qualified and not busy, can_swap=can_swap, reason=reason,
+            assignments=[dict(id=str(row.id), class_name=classes.get(row.class_id, '-'), section_name=sections.get(row.section_id), subject_name=subjects.get(row.subject_id, '-'), weekday=row.weekday, start_minute=row.start_minute, end_minute=row.end_minute) for row in (edited if current_teacher == teacher.id else assignments)]))
+    order = {'CURRENT': 0, 'AVAILABLE': 1, 'BUSY': 2, 'INELIGIBLE': 3}
+    table.sort(key=lambda row: (order[row['status']], row['name']))
+    return dict(available=available, unavailable=unavailable, teachers=table, current_teacher_id=str(current_teacher) if current_teacher else None, current_slot_id=str(source.id) if source else None, applies_to_days=days, **window)
+
+
+@router.put('/cell/swap')
+async def swap_cell(payload: CellSwap, db: DbSession, user: SchoolAdmin):
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    days, _, edited, remaining = await cell_context(payload, db, user)
+    source = next((row for row in edited if row.weekday == payload.weekday), None)
+    if not source or source.id != payload.source_slot_id or source.teacher_id != payload.expected_teacher_id:
+        raise HTTPException(409, 'The source lesson changed. Reopen the cell before swapping.')
+    teachers = {teacher.id: teacher for teacher in (await db.scalars(select(Teacher).where(Teacher.school_id == user.school_id))).all()}
+    qualifications = set((await db.execute(select(teacher_subjects.c.teacher_id, teacher_subjects.c.subject_id).join(Teacher, Teacher.id == teacher_subjects.c.teacher_id).where(Teacher.school_id == user.school_id))).all())
+    plans = {(plan.class_id, plan.section_id): plan for plan in (await db.scalars(select(TimetablePlan).where(TimetablePlan.school_id == user.school_id, TimetablePlan.academic_session_id == payload.academic_session_id))).all()}
+    changes = swap_proposal(payload, payload.teacher_id, edited, remaining, teachers, qualifications, plans)
+    if not any(row.id == payload.target_slot_id and row.teacher_id == payload.teacher_id for row, _, _ in changes):
+        raise HTTPException(409, 'The other lesson changed. Reopen the cell before swapping.')
+    for row, teacher_id, subject_id in changes:
+        row.teacher_id, row.subject_id = teacher_id, subject_id
+    await db.commit()
+    return {'updated_days': days, 'lessons_updated': len(changes)}
 
 
 @router.put('/cell')
@@ -143,10 +193,10 @@ async def update_cell(payload: CellUpdate, db: DbSession, user: SchoolAdmin):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     days, window, edited, remaining = await cell_context(payload, db, user)
     if payload.subject_id:
-        qualified = await db.scalar(select(Teacher.id).join(teacher_subjects, teacher_subjects.c.teacher_id == Teacher.id)
+        qualified = await db.scalar(select(Teacher).join(teacher_subjects, teacher_subjects.c.teacher_id == Teacher.id)
             .join(Subject, Subject.id == teacher_subjects.c.subject_id).where(Teacher.school_id == user.school_id, Subject.school_id == user.school_id,
                 Teacher.id == payload.teacher_id, Subject.id == payload.subject_id))
-        if not qualified:
+        if not qualified or not can_teach_class(qualified, payload.class_id):
             raise HTTPException(400, 'Select a teacher assigned to this subject in your school')
         probes = [dict(class_id=payload.class_id, section_id=payload.section_id, teacher_id=payload.teacher_id, subject_id=payload.subject_id, weekday=day, **window) for day in days]
         if any(conflicts(probe, {key: getattr(row, key) for key in SLOT_FIELDS}) for probe in probes for row in remaining):

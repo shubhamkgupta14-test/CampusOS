@@ -1,6 +1,7 @@
 import uuid
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from app.modules.users.profile_schemas import TeacherProfileFields
 
 
 class TeacherCreate(BaseModel):
@@ -11,6 +12,8 @@ class TeacherCreate(BaseModel):
     subject_ids: list[uuid.UUID] = []
     assigned_class_id: uuid.UUID | None = None
     assigned_section_id: uuid.UUID | None = None
+    eligible_class_ids: list[uuid.UUID] | None = None
+    profile: TeacherProfileFields | None = None
 
     @model_validator(mode="after")
     def assignment_is_complete(self):
@@ -29,3 +32,4 @@ class TeacherRead(BaseModel):
     assigned_class_id: uuid.UUID | None
     assigned_section_id: uuid.UUID | None
     subject_ids: list[uuid.UUID] = []
+    eligible_class_ids: list[uuid.UUID] | None = None

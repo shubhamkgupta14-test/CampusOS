@@ -6,6 +6,8 @@ from app.core.human_id import valid_human_id
 from app.modules.admissions.profile_schemas import EnrollmentProfile
 from app.modules.timetable.service import conflicts
 from itertools import combinations
+from app.modules.users.profile_schemas import TeacherProfileFields
+from app.modules.users.eligibility import can_teach_class
 
 def test_annual_sessions_class_sections_and_capacity():
     plan = build_academic_plan(today=date(2026, 12, 27))
@@ -91,3 +93,18 @@ def test_seed_timetables_have_qualified_teachers_and_no_conflicts():
     _, repeat_plans, repeat_slots = student_records_fixture(plan, today=date(2026, 12, 28))
     assert [item.id for item in plans] == [item.id for item in repeat_plans]
     assert [item.id for item in slots] == [item.id for item in repeat_slots]
+
+
+def test_updated_seed_has_multiple_schools_teacher_experience_and_class_eligibility():
+    plan = build_academic_plan(today=date(2026, 12, 28))
+    assert all(len(student.profile_data['previous_schools']) == 2 for student in plan.students)
+    for teacher in plan.teachers:
+        profile = TeacherProfileFields.model_validate(teacher.profile_data)
+        assert profile.joining_date and profile.qualifications and len(profile.experience) == 2
+        if teacher.assigned_class_id:
+            assert teacher.eligible_class_ids == [str(teacher.assigned_class_id)]
+        else:
+            assert set(teacher.eligible_class_ids) == {str(item.id) for item in plan.classes}
+    _, _, slots = student_records_fixture(plan, today=date(2026, 12, 28))
+    teachers = {teacher.id: teacher for teacher in plan.teachers}
+    assert all(can_teach_class(teachers[slot.teacher_id], slot.class_id) for slot in slots)

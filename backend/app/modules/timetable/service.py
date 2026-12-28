@@ -36,7 +36,7 @@ def generate_schedule(payload, existing, teacher_options=None):
         occupied[slot['weekday']].append(slot)
     candidates = []
     for load in loads:
-        teachers = [load.teacher_id] if load.teacher_id else (teacher_options or {}).get(load.subject_id, [])
+        teachers = [load.teacher_id] if load.teacher_id else (teacher_options or {}).get((load.subject_id, load.class_id), (teacher_options or {}).get(load.subject_id, []))
         if not teachers:
             raise ValueError('No qualified teacher is available for one or more subjects. Assign teachers to subjects first.')
         options = []

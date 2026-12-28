@@ -7,7 +7,7 @@ from app.modules.fees.models import FeeComponent, FeePayment, FeePaymentAllocati
 from app.modules.auth.models import Role, User
 from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
 from app.modules.root.models import Bundle, Module, School, SchoolModule
-from app.modules.users.models import Teacher
+from app.modules.users.models import Teacher, TeacherDocument
 from app.modules.timetable.models import TimetableSlot, TimetablePlan
 from app.modules.documents.models import StudentDocument
 
@@ -18,4 +18,5 @@ __all__ = [
     "TimetableSlot",
     "TimetablePlan",
     "StudentDocument",
+    "TeacherDocument",
 ]

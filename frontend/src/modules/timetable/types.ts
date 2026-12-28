@@ -1,5 +1,5 @@
 export type Lookup = { id: string; name: string; class_id?: string; is_active?: boolean; end_date?: string }
-export type Teacher = { id: string; full_name: string; subject_ids: string[] }
+export type Teacher = { id: string; full_name: string; subject_ids: string[]; eligible_class_ids?: string[] | null }
 export type Scope = { class_id: string; section_id: string | null; label: string }
 export type Slot = { id: string; class_id: string; section_id: string | null; class_name: string; section_name: string | null; subject_id: string; subject_name: string; teacher_name: string; teacher_id: string; weekday: number; period_number: number; start_minute: number; end_minute: number }
 export type Plan = { class_id: string; section_id: string | null; weekdays: number[]; periods_per_day: number; start_minute: number; period_duration: number; schedule_mode?: 'DAILY' | 'WEEKLY'; lunch_after_period?: number | null; lunch_duration?: number }
