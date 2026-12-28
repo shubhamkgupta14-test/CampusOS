@@ -22,14 +22,37 @@ beforeEach(() => { mocks.api.mockReset() })
 afterEach(cleanup)
 
 describe('specialized paginated lists', () => {
+  it('shows the previous calendar day without applying its status to today', async () => {
+    mocks.api.mockImplementation((path: string) => Promise.resolve(
+      path === '/school/setup/sessions' ? [session] : path === '/school/setup/classes' ? [{ id: 'class-five', name: '5' }] : path === '/school/students' ? students.slice(0, 2) : path.endsWith('attendance_date=2026-12-31') ? [{ student_id: 'student-1', status: 'ABSENT' }] : path.endsWith('attendance_date=2027-01-01') ? [{ student_id: 'student-1', status: 'LATE' }] : [],
+    ))
+    render(<AttendancePage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }))
+    await screen.findByRole('option', { name: session.name })
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2027-01-01' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'class-five' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Show results' }))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save attendance' }) as HTMLButtonElement).disabled).toBe(false))
+    const first = screen.getByText('Student 01').parentElement!
+    expect(within(first).getByText('ABSENT')).toBeTruthy()
+    expect(within(first).getByRole('button', { name: 'Late' }).className).toContain('bg-[var(--color-primary)]')
+    expect(within(screen.getByText('Student 02').parentElement!).getByText('-')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save attendance' }))
+    await waitFor(() => expect(mocks.api.mock.calls.some(([path, options]) => path === '/school/attendance' && options?.method === 'POST')).toBe(true))
+    const save = mocks.api.mock.calls.find(([path, options]) => path === '/school/attendance' && options?.method === 'POST')!
+    expect(JSON.parse(save[1].body).entries[0].status).toBe('LATE')
+  })
   it('preserves attendance choices across pages and saves the full class roster', async () => {
     mocks.api.mockImplementation((path: string) => Promise.resolve(
       path === '/school/setup/sessions' ? [session] : path === '/school/setup/classes' ? [{ id: 'class-five', name: '5' }] : path === '/school/students' ? students : [],
     ))
     render(<AttendancePage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }))
     await screen.findByRole('option', { name: session.name })
+    expect((screen.getByRole('combobox', { name: 'Active session' }) as HTMLSelectElement).value).toBe(session.id)
     fireEvent.change(screen.getByRole('combobox', { name: 'Active session' }), { target: { value: session.id } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'class-five' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Show results' }))
     await screen.findByText('1–10 of 26 records')
     fireEvent.click(within(screen.getByText('Student 01').parentElement!).getByRole('button', { name: 'Absent' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))

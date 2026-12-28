@@ -33,7 +33,7 @@ describe('authenticated school branding', () => {
     mocks.user = admin
     view.rerender(<View />)
     await waitFor(() => expect(primary()).toBe(themes.emerald.primary))
-    expect(screen.getAllByText(school.name)).toHaveLength(2)
+    expect(screen.getAllByText(school.name)).toHaveLength(1)
     expect(document.title).toBe(`Dashboard | ${school.name}`)
     expect(mocks.api).toHaveBeenCalledTimes(1)
     view.unmount()
@@ -61,7 +61,7 @@ describe('authenticated school branding', () => {
     await screen.findByText('Changes saved')
     expect(primary()).toBe(themes.royal_indigo.primary)
     expect(document.title).toBe('Settings | RDHS Academy')
-    expect(screen.getAllByText('RDHS Academy')).toHaveLength(2)
+    expect(screen.getAllByText('RDHS Academy')).toHaveLength(1)
     expect(mocks.api).toHaveBeenCalledTimes(2)
     expect(mocks.api).toHaveBeenLastCalledWith('/school/settings', { method: 'PATCH', body: JSON.stringify({ name: 'RDHS Academy', theme_preset: 'royal_indigo' }), suppressToast: true })
     view.unmount()

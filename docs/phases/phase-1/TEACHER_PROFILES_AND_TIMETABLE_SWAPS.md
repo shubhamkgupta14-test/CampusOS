@@ -25,7 +25,7 @@
 
 ## Timetable teacher table and swaps
 
-- Subject remains selectable; there is no available-teacher dropdown. The modal orders rows as: currently assigned teacher, qualified/eligible idle teachers, teachers assigned elsewhere at overlapping times, then other ineligible teachers.
+- Subject remains selectable; there is no available-teacher dropdown. The modal includes only teachers qualified for the selected subject and eligible for the selected class, ordered as currently assigned teacher, idle teachers, then teachers assigned elsewhere at overlapping times. Ineligible teachers are excluded.
 - Rows show assignment status, class/section, subject and time. Idle teachers have an Assign icon. Assigned-elsewhere teachers have a Swap icon, enabled only when a safe two-way exchange is possible. Disabled rows explain the blocking reason.
 - A swap requires a currently assigned source teacher. Both lessons keep their own time/class and the other lesson keeps its subject; the source uses the subject selected in the editor. The two teachers must each qualify for the destination subject/class.
 - Clock intervals must match exactly. Partial overlaps, additional conflicting lessons, incomplete repeating patterns, or patterns that affect different days reject the swap. Daily-repeating swaps exchange the same two cells across all affected weekdays; weekly swaps affect the selected day.
@@ -36,7 +36,7 @@
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/school/teachers/{teacher_id}` | Teacher profile, experience, eligibility and current day-wise lessons |
+| GET | `/school/teachers/{teacher_id}` | Teacher profile, experience, eligibility and current Days ? Time lessons |
 | POST / PUT | `/school/teachers` / `/school/teachers/{teacher_id}` | Save profile and teaching eligibility with existing identity/subject fields |
 | GET / POST | `/school/teachers/{teacher_id}/documents` | List/generate teacher document snapshots |
 | GET | `/school/teachers/{teacher_id}/documents/{document_id}` | Read an owned printable document |

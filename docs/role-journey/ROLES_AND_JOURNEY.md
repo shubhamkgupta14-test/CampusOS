@@ -25,6 +25,8 @@
 
 ## 2. End-to-End User Journey (Phase 1 Scope)
 
+Global Admin sees a school overview with incomplete setup guidance, monthly/annual fees, today's attendance, academic dates and recorded top results. List filters/sorting are in a shared right-side panel; search and pagination remain on the page. See [dashboard and list controls](../phases/phase-1/DASHBOARD_AND_LIST_CONTROLS.md).
+
 The office extension adds two-step final enrollment, a full student record page (Overview, Documents, Academic History, Fees, Assessment Results), same-school sibling matching and session/assessment results. Administrators generate and reprint student ID cards, report cards and bonafide certificates. School-wide timetables support lunch, daily/weekly patterns, a teacher assignment table, validated teacher swaps, cell edits and printing. Teacher records open an individual page with employment history, teaching-class eligibility, day-wise schedule and generated documents. Student history supports multiple previous schools with years. See [teacher profiles and timetable swaps](../phases/phase-1/TEACHER_PROFILES_AND_TIMETABLE_SWAPS.md). See [student profiles and timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md) for endpoints, validation and scope.
 ```text
 [1] ROOT (/root/login)

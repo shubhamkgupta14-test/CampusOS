@@ -2,6 +2,8 @@
 
 This extension is included in the current school-office build. Student, parent and teacher portals and the full Growth examination/timetable suite remain separate work.
 
+Current dashboard, filter-panel, attendance and teacher-grid behavior is described in [dashboard and list controls](DASHBOARD_AND_LIST_CONTROLS.md).
+
 Teacher profiles, teaching-class eligibility and safe teacher swaps are described in [teacher profiles and timetable swaps](TEACHER_PROFILES_AND_TIMETABLE_SWAPS.md).
 
 ## Student pages

@@ -72,7 +72,7 @@ async def main():
                 return (await client.get('/api/v1/school/timetable/available-teachers', params={key: value for key, value in {**coordinate, 'subject_id': subject_ids[0]}.items() if value is not None})).json()
             table = await options()
             assert table['teachers'][0]['status'] == 'CURRENT'
-            assert not next(item for item in table['teachers'] if item['id'] == teacher_ids[1])['can_swap']
+            assert teacher_ids[1] not in {item['id'] for item in table['teachers']}
             assert (await client.put('/api/v1/school/timetable/cell', json={**coordinate, 'subject_id': subject_ids[0], 'teacher_id': teacher_ids[1]})).status_code == 400
             swap = dict(**coordinate, subject_id=subject_ids[0], teacher_id=teacher_ids[1], expected_teacher_id=teacher_ids[0], source_slot_id=source['id'], target_slot_id=target['id'])
             assert (await client.put('/api/v1/school/timetable/cell/swap', json=swap)).status_code == 409

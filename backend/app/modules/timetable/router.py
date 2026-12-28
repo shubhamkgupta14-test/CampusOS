@@ -149,6 +149,8 @@ async def available_teachers(db: DbSession, user: SchoolAdmin, academic_session_
         probes = [dict(class_id=class_id, section_id=section_id, teacher_id=teacher.id, weekday=day, **window) for day in days]
         busy = any(conflicts(probe, {key: getattr(row, key) for key in SLOT_FIELDS}) for probe in probes for row in remaining)
         qualified = (teacher.id, subject_id) in qualifications and can_teach_class(teacher, class_id)
+        if not qualified:
+            continue
         if qualified:
             (unavailable if busy else available).append(dict(id=str(teacher.id), name=teacher.full_name))
         assignments = [row for row in remaining if row.teacher_id == teacher.id and any(overlaps(slot_values(row), probe) for probe in probes)]
@@ -159,8 +161,6 @@ async def available_teachers(db: DbSession, user: SchoolAdmin, academic_session_
                 can_swap = True
             except HTTPException as exc:
                 reason = exc.detail
-        if not qualified and not reason:
-            reason = 'Not eligible for the selected subject or class'
         table.append(dict(id=str(teacher.id), name=teacher.full_name, status='CURRENT' if current_teacher == teacher.id else 'AVAILABLE' if qualified and not busy else 'BUSY' if assignments else 'INELIGIBLE',
             can_assign=qualified and not busy, can_swap=can_swap, reason=reason,
             assignments=[dict(id=str(row.id), class_name=classes.get(row.class_id, '-'), section_name=sections.get(row.section_id), subject_name=subjects.get(row.subject_id, '-'), weekday=row.weekday, start_minute=row.start_minute, end_minute=row.end_minute) for row in (edited if current_teacher == teacher.id else assignments)]))

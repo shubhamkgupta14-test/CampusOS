@@ -36,10 +36,10 @@ describe('individual teacher pages', () => {
     expect(screen.getByText('Previous School One')).toBeTruthy()
     expect(screen.getByText('Previous School Two')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Teaching & Schedule' }))
-    expect(screen.getByRole('heading', { name: /Monday/ })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: /Tuesday/ })).toBeTruthy()
-    expect(screen.getByText('5 / A')).toBeTruthy()
-    expect(screen.getByText('6 / B')).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: 'Monday' })).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: 'Tuesday' })).toBeTruthy()
+    expect(screen.getByText('Class 5 / A')).toBeTruthy()
+    expect(screen.getByText('Class 6 / B')).toBeTruthy()
   })
 
   it('creates a teacher with explicit teaching classes and multiple previous jobs', async () => {

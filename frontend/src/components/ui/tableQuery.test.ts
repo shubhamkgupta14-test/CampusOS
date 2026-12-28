@@ -7,6 +7,10 @@ const rows = [
 ]
 const filters = [{ key: 'class', value: (row: typeof rows[number]) => row.class }, { key: 'section', value: (row: typeof rows[number]) => row.section }, { key: 'subject', value: (row: typeof rows[number]) => row.subjects }]
 describe('list search, filters and sorting', () => {
+ it('combines multiple choices within each filter and intersects separate filters', () => {
+  expect(queryRows(rows, '', (r) => r.name, filters, { class: ['5', '6'], subject: ['Science'] })).toEqual([rows[0], rows[2]])
+  expect(queryRows(rows, '', (r) => r.name, filters, { class: [], subject: ['Math', 'Science'] })).toEqual(rows)
+ })
  it('combines case-insensitive multi-word search with exact filters', () => {
   expect(queryRows(rows, ' STUDENT  10 ', (r) => r.name, filters, { class: '5', section: 'A' })).toEqual([rows[0]])
  })
