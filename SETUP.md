@@ -317,6 +317,7 @@ Teacher profiles and swaps verification:
 
 ```powershell
 python -m scripts.verify_teacher_profiles_swaps
+python -m scripts.verify_attendance
 ```
 
 ## Troubleshooting migration errors

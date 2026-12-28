@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
@@ -17,7 +18,7 @@ async def list_attendance(
     user: SchoolAdmin,
     academic_session_id: uuid.UUID,
     class_id: uuid.UUID,
-    attendance_date: str,
+    attendance_date: date,
     section_id: uuid.UUID | None = None,
 ):
     return (await db.scalars(select(StudentAttendance).where(

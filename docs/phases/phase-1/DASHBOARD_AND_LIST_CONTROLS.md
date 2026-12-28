@@ -5,7 +5,7 @@
 `GET /api/v1/school/dashboard` requires Global Admin and scopes all queries to the authenticated school. No new tables or migrations are required.
 
 - Counts show active-session students, teachers, classes, sections, subjects and open admissions.
-- Setup progress is shown only while a setup step is incomplete.
+- While any setup step is incomplete, show only the top summary widgets and setup progress. Hide fee/attendance charts, the calendar and result lists until setup is complete; then hide progress and show these analytics.
 - Monthly fees show the current calendar month's tuition charges, paid allocations and remaining due within the active academic session. Annual fees show all charges and collections in the active academic session, including Other components. Earlier-session debt is not duplicated into these charts.
 - Attendance includes today's recorded Present, Late, Absent and Half-day counts, with Unmarked kept separate. Only active enrolled students in the active session are counted.
 - The academic event calendar displays actual session start/end dates, with month navigation, date selection and upcoming dates. Custom event creation is not included.
@@ -24,6 +24,7 @@
 
 ## Attendance and timetable
 
+- Attendance GET validates `attendance_date` as a date before binding the PostgreSQL query; invalid dates return 422. This prevents comparing the date column against text. No migration is required.
 - Attendance defaults to the active, unexpired session. Its context summary stays visible while controls are closed.
 - Yesterday's column reads the calendar day preceding the selected attendance date in the same session/class/section. A missing record displays `-`; it never implies Absent.
 - Current and previous-day fetches are separate requests for distinct dates. Stale scope responses are ignored. Mark/save controls stay disabled until current-scope records load, preventing a failed load from overwriting recorded attendance with defaults.
@@ -40,7 +41,7 @@
 
 ## Verification
 
-From backend: `python -m pytest -q` and `python -m ruff check app tests scripts`.
+From backend: `python -m pytest -q`, `python -m ruff check app tests scripts`, and `python -m scripts.verify_attendance`. The attendance verifier uses an isolated transaction, checks reads/all four statuses/repeat saves/optional sections/invalid dates/tenant isolation, then rolls everything back.
 
 From frontend: `npm test`, `npm run build`, `npm run lint`.
 
