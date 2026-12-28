@@ -18,6 +18,7 @@ class StudentEnrollment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('sections.id', ondelete='RESTRICT'), nullable=True, index=True)
     roll_no: Mapped[int] = mapped_column(Integer)
     status: Mapped[StudentStatus] = mapped_column(Enum(StudentStatus), default=StudentStatus.ACTIVE)
+    remarks: Mapped[str] = mapped_column(String(1000), default='', server_default='')
 
 class PromotionAction(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = 'student_promotion_actions'

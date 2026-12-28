@@ -151,7 +151,7 @@ async def remove(resource: str, item_id: uuid.UUID, db: DbSession, user: SchoolA
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
-        raise HTTPException(409, 'This record is in use by students or attendance. Reassign or remove those references before deleting it.') from exc
+        raise HTTPException(409, 'This record is in use by student records, attendance, fees or timetables. Remove those references before deleting it.') from exc
     return Response(status_code=204)
 
 

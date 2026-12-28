@@ -271,6 +271,20 @@ To remove local database and Redis data as well:
 docker compose down -v
 ```
 
+## 12. Student profiles and timetable
+
+```powershell
+Set-Location backend
+python -m alembic upgrade head
+python -m scripts.verify_student_records_timetable
+```
+
+- Students: click a student row to open the full profile page.
+- Admissions: complete placement, then required family and emergency details.
+- Timetable: assign subjects to teachers first, then use Add timetable.
+- Documents: placeholder options only.
+- Verification uses temporary synthetic schools and removes them afterwards.
+
 ## Troubleshooting migration errors
 
 - `No module named alembic`: run the command from `backend`, or use `.venv\Scripts\python.exe` as shown above.

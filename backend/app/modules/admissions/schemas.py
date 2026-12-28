@@ -10,8 +10,8 @@ class StudentCreate(BaseModel):
     enrollment_id: uuid.UUID | None = None
     admission_no: str | None = Field(default=None, max_length=40)
     full_name: str = Field(min_length=2, max_length=160)
-    gender: Gender
-    dob: date
+    gender: Gender | None = None
+    dob: date | None = None
     guardian_name: str = Field(min_length=2, max_length=160)
     guardian_phone: str = Field(min_length=5, max_length=30)
     academic_session_id: uuid.UUID

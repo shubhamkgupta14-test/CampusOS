@@ -9,7 +9,7 @@ from app.core.deps import DbSession, SchoolAdmin
 from app.core.human_id import make_human_id
 from app.modules.root.models import School
 from app.modules.admissions.models import AdmissionApplication, Student
-from app.modules.admissions.schemas import StudentCreate
+from app.modules.admissions.profile_schemas import EnrollmentRequest
 from app.modules.admissions.router import validate_placement
 from app.modules.admissions.router import PLACEMENT_FIELDS
 from app.modules.enrollments.models import StudentEnrollment
@@ -64,7 +64,7 @@ async def transition(item_id: uuid.UUID, payload: Transition, db: DbSession, use
     await db.commit()
     return item
 @router.post('/{item_id}/enroll', response_model=ApplicationRead)
-async def enroll(item_id: uuid.UUID, payload: StudentCreate, db: DbSession, user: SchoolAdmin):
+async def enroll(item_id: uuid.UUID, payload: EnrollmentRequest, db: DbSession, user: SchoolAdmin):
     item = await get_application(item_id, db, user)
     if item.status != 'APPROVED' or item.student_id:
         raise HTTPException(409, 'Only an approved, unenrolled application can be enrolled')
@@ -73,14 +73,17 @@ async def enroll(item_id: uuid.UUID, payload: StudentCreate, db: DbSession, user
     if not session.is_active or session.end_date < date.today():
         raise HTTPException(400, 'Choose an active, unexpired academic session')
     school = await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    if await db.scalar(select(Student.id).where(Student.school_id == user.school_id, Student.profile_data['aadhaar'].as_string() == payload.profile.aadhaar)):
+        raise HTTPException(409, 'A student with this Aadhaar is already enrolled in this school')
     ids = (await db.scalars(select(Student.admission_no).where(Student.school_id == user.school_id))).all()
     sequence = max([int(value.split('-')[-2]) for value in ids if len(value.split('-')) >= 5 and value.split('-')[-2].isdigit()] or [0]) + 1
     values = payload.model_dump()
     next_roll = (await db.scalar(select(func.max(StudentEnrollment.roll_no)).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == payload.academic_session_id, StudentEnrollment.class_id == payload.class_id, StudentEnrollment.section_id == payload.section_id)) or 0) + 1
     if await db.scalar(select(StudentEnrollment.id).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == payload.academic_session_id, StudentEnrollment.class_id == payload.class_id, StudentEnrollment.section_id == payload.section_id, StudentEnrollment.roll_no == payload.roll_no)):
         raise HTTPException(409, f'Roll number is already used. Next available roll number: {next_roll}')
-    values = {key: value for key, value in values.items() if key not in PLACEMENT_FIELDS | {'enrollment_id'}}
-    values.update(admission_id=item.id, full_name=item.full_name, guardian_name=item.guardian_name, guardian_phone=item.guardian_phone, admission_no=make_human_id(school.school_code, 'S', datetime.now(UTC).year, sequence))
+    values = {key: value for key, value in values.items() if key not in PLACEMENT_FIELDS | {'enrollment_id', 'profile'}}
+    values['profile_data'] = payload.profile.model_dump(mode='json')
+    values.update(admission_id=item.id, admission_no=make_human_id(school.school_code, 'S', datetime.now(UTC).year, sequence))
     student = Student(school_id=user.school_id, **values)
     db.add(student)
     await db.flush()

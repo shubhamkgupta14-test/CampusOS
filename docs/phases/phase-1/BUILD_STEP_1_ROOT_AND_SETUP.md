@@ -4,6 +4,8 @@ Current student storage: permanent identity is in `students`; session/class/sect
 
 **Goal:** Deliver a complete, testable end-to-end flow from **Root** creating a school to **Global Admin** setting up the session, classes, sections, subjects, teachers, and student admissions (operated by Global Admin—no teacher/student/parent portals yet).
 
+Current SIS extension: student rows open `/students/{student_id}`, final enrollment collects grouped family/emergency details, and student session results/remarks and office timetable generation are implemented. [Student profiles and timetable](STUDENT_PROFILES_AND_TIMETABLE.md) defines the current schema/endpoints and supersedes the earlier student-detail-modal specifications below.
+
 ## 1. Backend Scope (FastAPI + PostgreSQL + Redis)
 - **Core Infrastructure:**
   - `backend/app/core/config.py`: Reads `backend/.env` with zero hardcoded ports. Forces `DEV_FIXED_PASSWORD_ENABLED=false`, `DEV_AUTO_PREFILL_PASSWORD=false`, `FORCE_FIRST_LOGIN_PASSWORD_SET=true`, and `SHOW_ROOT_LOGIN_LINK_ON_SCHOOL_LOGIN=false` whenever `APP_ENV != "development"`.

@@ -24,6 +24,8 @@
 15. **Store / Asset Manager** (`INVENTORY`)
 
 ## 2. End-to-End User Journey (Phase 1 Scope)
+
+The office extension adds a two-step final enrollment with student/parent Aadhaar and emergency contact, a full student record page (Info, Documents, Academic Details, Fees Details, Marks Record), same-school sibling matching, session results/remarks and a current-session timetable generator. See [student profiles and timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md) for endpoints, validation and scope.
 ```text
 [1] ROOT (/root/login)
      └─▶ Create School Tenant (generates school_code)

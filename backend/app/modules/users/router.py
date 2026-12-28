@@ -3,6 +3,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import delete, func, insert, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.deps import DbSession, SchoolAdmin
 from app.modules.core_setup.models import Section, Subject
@@ -79,5 +80,9 @@ async def edit_teacher(teacher_id: uuid.UUID, payload: TeacherCreate, db: DbSess
 @router.delete("/{teacher_id}", status_code=204)
 async def remove_teacher(teacher_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
     await db.delete(await teacher_or_404(db, teacher_id, user.school_id))
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, 'This teacher has scheduled periods. Remove those timetable periods before deleting the teacher.') from exc
     return Response(status_code=204)

@@ -7,7 +7,7 @@ import { useTheme } from './ThemeProvider'
 const schoolNav = [
   ['/dashboard', 'Dashboard', LayoutDashboard], ['/sessions', 'Sessions', CalendarDays], ['/classes', 'Classes', School],
   ['/sessions/rollover', 'Promotion / Rollover', GraduationCap], ['/subjects', 'Subjects', BookOpen], ['/teachers', 'Teachers', Users],
-  ['/admissions', 'Admissions', GraduationCap], ['/attendance', 'Attendance', ClipboardCheck], ['/fees', 'Fees', Wallet], ['/students', 'Students', Users], ['/settings', 'Settings', Settings],
+  ['/admissions', 'Admissions', GraduationCap], ['/attendance', 'Attendance', ClipboardCheck], ['/fees', 'Fees', Wallet], ['/students', 'Students', Users], ['/timetable', 'Timetable', CalendarDays], ['/settings', 'Settings', Settings],
 ] as const
 const rootNav = [['/root/dashboard', 'Dashboard', LayoutDashboard], ['/root/schools', 'Schools', School], ['/root/schools/manage', 'Lifecycle', ShieldCheck]] as const
 
@@ -34,7 +34,7 @@ export function AppShell({ root = false }: { root?: boolean }) {
   return <div className="min-h-screen md:pl-[240px]">
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col text-white md:flex" style={{ background: 'var(--color-sidebar-bg)' }}>
       <div className="flex h-14 items-center gap-2 border-b border-white/10 px-5 font-semibold" title={schoolName}><Palette size={18} className="shrink-0" /><span className="truncate">{schoolName}</span></div>
-      <nav className="flex-1 space-y-1 p-3">{links.map(([to, label, Icon]) => <NavLink end={to !== '/fees'} key={to} to={to} className={({ isActive }) => `flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition ${isActive ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}><Icon size={17} />{label}</NavLink>)}</nav>
+      <nav className="flex-1 space-y-1 p-3">{links.map(([to, label, Icon]) => <NavLink end={!['/fees', '/students'].includes(to)} key={to} to={to} className={({ isActive }) => `flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition ${isActive ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}><Icon size={17} />{label}</NavLink>)}</nav>
     </aside>
     <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-5">
       <div className="min-w-0" title={root ? 'Root Console' : schoolName}><div className="truncate text-sm font-medium text-slate-800">{root ? 'Root Console' : schoolName}</div><div className="truncate text-[11px] text-slate-500">{pageTitle}</div></div>

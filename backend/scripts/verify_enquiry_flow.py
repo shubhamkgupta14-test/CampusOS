@@ -12,6 +12,7 @@ from app.modules.core_setup.models import SchoolClass, AcademicSession
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.applications import ApplicationCreate, Transition, create_application, transition, enroll
 from app.modules.admissions.schemas import StudentCreate
+from app.modules.admissions.profile_schemas import EnrollmentRequest
 from app.modules.admissions.router import remove_student, edit_student, student_read, PLACEMENT_FIELDS
 from app.modules.enrollments.models import StudentEnrollment
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
@@ -34,7 +35,12 @@ async def main():
             await transition(application.id, Transition(status='APPLIED'), db, user)
             await transition(application.id, Transition(status='APPROVED'), db, user)
             payload = StudentCreate(full_name='Test Student', gender='OTHER', dob=date(2015, 1, 1), guardian_name='Test Guardian', guardian_phone='1234567890', academic_session_id=session.id, class_id=school_class.id, section_id=None, roll_no=1)
-            result = await enroll(application.id, payload, db, user)
+            enrollment_payload = EnrollmentRequest(**payload.model_dump(), profile={
+                'aadhaar': '900000000001', 'father_name': 'Synthetic Father', 'father_aadhaar': '900000000002',
+                'mother_name': 'Synthetic Mother', 'mother_aadhaar': '900000000003',
+                'emergency_contact_name': 'Synthetic Contact', 'emergency_contact_phone': '9999999999',
+            })
+            result = await enroll(application.id, enrollment_payload, db, user)
             student = await db.get(Student, result.student_id)
             assert result.status == 'ENROLLED' and student.admission_id == application.id
             enrollment = await db.scalar(select(StudentEnrollment).where(StudentEnrollment.student_id == student.id))
@@ -54,7 +60,7 @@ async def main():
             except HTTPException as exc:
                 assert exc.status_code == 409
             try:
-                await enroll(application.id, payload, db, user)
+                await enroll(application.id, enrollment_payload, db, user)
                 raise AssertionError('Duplicate enrollment succeeded')
             except HTTPException as exc:
                 assert exc.status_code == 409

@@ -20,6 +20,8 @@ When Root creates a school, they select a **Bundle** (`BASIC`, `GROWTH`, or `FUL
 | Inventory & Asset Management | `INVENTORY` | +₹3,000–₹5,000/yr |
 
 ## 3. Mapping Bundles to Development Phases
+
+Current office extension: Basic school administrators also have the expanded SIS profile/session-result records and a manual teaching-load timetable generator under Core Setup. This explicitly requested school-office scope is available without portals; the broader Growth timetable/examination suite retains its separate scope. See [student profiles and office timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md).
 - **Phase 1 (Current Target — Commercial `BASIC` Bundle):**
   - **Build Step 1:** Root (complete lifecycle: create, bundle, theme, invite, disable, delete) + Global Admin + Sessions + Classes/Sections + Subjects + Teachers + Student Admission (no teacher/student/parent portals yet).
   - **Build Step 2:** Office Attendance and enrollment/session rollover.
