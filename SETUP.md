@@ -137,6 +137,11 @@ From `backend`, with migrations applied and `APP_ENV=development`:
 - 12 teachers, 6 subjects, 68 admissions, weekday attendance and recorded prior-year promotions/pass-outs.
 - Fee structures: tuition ₹150/₹200/₹250 per month for Classes 5/6/7, plus Exam, Books and Sports.
 - 48 sample fee receipts. Current register: 6 fully paid, 18 partial, 12 unpaid; includes previous dues.
+- 48 complete synthetic student/family profiles; 12 families with 4 siblings each across classes and session history.
+- Dummy 12-digit Aadhaar values are test placeholders, not issued government IDs. Includes address, blood group, emergency contact and previous education.
+- Academic remarks and subject results for completed half-yearly/annual assessments only; 648 results as of December 2026.
+- 6 current class/section timetable plans; 108 conflict-checked periods. Monday–Friday, 6 periods/day, 09:00 start, 40 minutes/period, with free periods visible.
+- Documents remain empty with the three placeholder options.
 - To test another rollover, create a newer session such as `2027-28` first.
 
 Preview without database writes:
@@ -146,6 +151,14 @@ Preview without database writes:
 ```
 
 Without `--replace-seeded`, an existing target demo school is skipped.
+
+Verify the updated seed without retaining test data:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.verify_academic_seed
+```
+
+This uses a temporary school inside a transaction that is always rolled back. To apply the refreshed sample dataset, run the `--replace-seeded` command above explicitly; it resets marked demo schools, including manual additions inside those schools.
 
 #### Older monthly dataset (optional alternative)
 

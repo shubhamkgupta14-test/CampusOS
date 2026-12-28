@@ -1,8 +1,11 @@
 from collections import Counter
 from datetime import date
 from decimal import Decimal
-from app.seed_academic_demo import build_academic_plan, fee_fixture
+from app.seed_academic_demo import build_academic_plan, fee_fixture, student_records_fixture
 from app.core.human_id import valid_human_id
+from app.modules.admissions.profile_schemas import EnrollmentProfile
+from app.modules.timetable.service import conflicts
+from itertools import combinations
 
 def test_annual_sessions_class_sections_and_capacity():
     plan = build_academic_plan(today=date(2026, 12, 27))
@@ -33,3 +36,58 @@ def test_fixture_references_and_fees_are_complete():
     assert {c.amount for c in components if c.kind == 'MONTHLY'} == {Decimal('150'), Decimal('200'), Decimal('250')}
     assert any(r.tuition_amount == Decimal('500') for r in requests)
     assert all(a.attendance_date <= date(2026, 12, 27) for a in plan.attendance)
+
+
+def test_student_profiles_have_valid_synthetic_identifiers_and_cross_class_siblings():
+    plan = build_academic_plan(today=date(2026, 12, 28))
+    families = Counter()
+    for student in plan.students:
+        profile = EnrollmentProfile.model_validate(student.profile_data)
+        assert profile.aadhaar.startswith('000001')
+        assert student.guardian_name == profile.father_name
+        assert profile.address and profile.blood_group and profile.previous_school_name and profile.previous_marks
+        families[(profile.father_aadhaar, profile.mother_aadhaar)] += 1
+    assert len({student.profile_data['aadhaar'] for student in plan.students}) == 48
+    assert len(families) == 12 and set(families.values()) == {4}
+    active_session = next(session for session in plan.sessions if session.is_active)
+    by_id = {student.id: student for student in plan.students}
+    current_family_classes = {}
+    for enrollment in plan.enrollments:
+        if enrollment.academic_session_id == active_session.id:
+            family = by_id[enrollment.student_id].profile_data['father_aadhaar']
+            current_family_classes.setdefault(family, set()).add(enrollment.class_id)
+    assert all(len(classes) == 3 for classes in current_family_classes.values())
+    assert all(enrollment.remarks for enrollment in plan.enrollments)
+
+
+def test_subject_results_match_enrollment_history_and_do_not_include_future_exams():
+    plan = build_academic_plan(today=date(2026, 12, 28))
+    results, _, _ = student_records_fixture(plan, today=date(2026, 12, 28))
+    assert len(results) == 648 and len({result.id for result in results}) == 648
+    enrollments = {enrollment.id: enrollment for enrollment in plan.enrollments}
+    current_session = next(session for session in plan.sessions if session.is_active)
+    for result in results:
+        assert result.enrollment_id in enrollments
+        assert result.subject_id in {subject.id for subject in plan.subjects}
+        assert 0 <= result.marks_obtained <= result.maximum_marks == 100
+        if enrollments[result.enrollment_id].academic_session_id == current_session.id:
+            assert result.assessment_name == 'Half-yearly examination'
+    earlier_results, _, _ = student_records_fixture(plan, today=date(2026, 11, 1))
+    assert len(earlier_results) == 432
+    assert all(enrollments[result.enrollment_id].academic_session_id != current_session.id for result in earlier_results)
+
+
+def test_seed_timetables_have_qualified_teachers_and_no_conflicts():
+    plan = build_academic_plan(today=date(2026, 12, 28))
+    _, plans, slots = student_records_fixture(plan, today=date(2026, 12, 28))
+    assert len(plans) == 6 and len(slots) == 108
+    assert len({slot.id for slot in slots}) == 108
+    assert set(Counter((slot.class_id, slot.section_id) for slot in slots).values()) == {18}
+    qualified = {(link['teacher_id'], link['subject_id']) for link in plan.subject_links}
+    assert all((slot.teacher_id, slot.subject_id) in qualified for slot in slots)
+    values = [{key: getattr(slot, key) for key in ['weekday', 'class_id', 'section_id', 'teacher_id', 'start_minute', 'end_minute']} for slot in slots]
+    assert not any(conflicts(first, second) for first, second in combinations(values, 2))
+    assert all(item.configuration == dict(weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_minute=540, period_duration=40) for item in plans)
+    _, repeat_plans, repeat_slots = student_records_fixture(plan, today=date(2026, 12, 28))
+    assert [item.id for item in plans] == [item.id for item in repeat_plans]
+    assert [item.id for item in slots] == [item.id for item in repeat_slots]

@@ -58,6 +58,8 @@ Enrollment now accepts a required `profile` object alongside existing placement 
 
 ## Apply and verify
 
+The annual RDHS sample seed now includes complete synthetic profiles, 12 sibling families, session remarks/results and six conflict-checked timetable plans. Run `python -m app.seed_academic_demo --preview` to inspect counts without writes. `python -m scripts.verify_academic_seed` checks actual persistence in an isolated transaction and always rolls it back. To rebuild marked demo schools explicitly, use `python -m app.seed_academic_demo --replace-seeded`; that command replaces their existing demo data. Base `python -m app.seed` remains the Root/catalog seed, and the older monthly seed is unchanged.
+
 From `backend`:
 
 ```powershell

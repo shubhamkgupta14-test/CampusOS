@@ -8,23 +8,53 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 from decimal import Decimal
 from sqlalchemy import select, delete, text, func
-from app.seed_demo import DemoPlan, build_plan, persist_plan
+from app.seed_demo import DemoPlan, build_plan, persist_plan, FIRST_NAMES, LAST_NAMES
 from app.modules.auth.models import Role, User
 from app.modules.users.models import Teacher
 from app.modules.root.models import School, Bundle
 from app.modules.core_setup.models import AcademicSession
-from app.modules.admissions.models import StudentStatus
+from app.modules.admissions.models import StudentStatus, StudentResult
+from app.modules.admissions.profile_schemas import EnrollmentProfile
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
 from app.modules.fees.models import FeeComponent, FeePayment
 from app.modules.fees.schemas import CollectionInput
 from app.modules.fees.service import collect
 from app.core.human_id import make_human_id
+from app.modules.timetable.models import TimetablePlan, TimetableSlot
+from app.modules.timetable.schemas import TimetableGenerate
+from app.modules.timetable.service import generate_schedule
 
 DEFAULT_CODE = 'RDHS'
 SCHOOL_NAME = 'R D H S School'
 EMAIL_DOMAIN = 'rdhs.com'
 ADMIN_EMAIL = f'demo.admin@{EMAIL_DOMAIN}'
+
+
+def student_profile_fixture(index, first_class):
+    """Twelve synthetic families with four children across classes/sessions.
+
+    The leading-zero identifiers are fictional 12-digit test values, not issued
+    Aadhaar numbers. No personal data or documents are fetched from any source.
+    """
+    family = index % 12
+    surname = LAST_NAMES[family]
+    return EnrollmentProfile(
+        aadhaar=f'000001{index + 1:06d}',
+        father_name=f'{FIRST_NAMES[(family * 2 + 3) % len(FIRST_NAMES)]} {surname}',
+        father_aadhaar=f'000002{family + 1:06d}',
+        mother_name=f'{FIRST_NAMES[(family * 2 + 4) % len(FIRST_NAMES)]} {surname}',
+        mother_aadhaar=f'000003{family + 1:06d}',
+        address=f'Demo residence {family + 1}, Sample Road, Demo Nagar',
+        blood_group=['A+', 'B+', 'O+', 'AB+', 'A-', 'B-', 'O-', 'AB-'][index % 8],
+        emergency_contact_name=f'Family contact {surname}',
+        emergency_contact_phone=f'999000{family + 1:04d}',
+        previous_school_name=f'Sample Primary School {family % 3 + 1}',
+        previous_school_address=f'Sample school lane {family % 3 + 1}, Demo Nagar',
+        previous_class=str(int(first_class) - 1),
+        previous_marks=f'{65 + index % 26}% overall',
+    ).model_dump(mode='json')
+
 
 def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
     today = today or date.today()
@@ -34,7 +64,7 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
         return uuid.uuid5(namespace, value)
     school = base.school
     school.name = SCHOOL_NAME
-    school.theme_config['demo_seed'] = {'version': 2, 'kind': 'academic', 'year': year}
+    school.theme_config['demo_seed'] = {'version': 3, 'kind': 'academic', 'year': year}
     sessions = [AcademicSession(id=identifier(f'session/{start_year}'), school_id=school.id, name=f'{start_year}-{str(start_year + 1)[-2:]}', start_date=date(start_year, 7, 1), end_date=date(start_year + 1, 6, 30), is_active=start_year == year) for start_year in [year - 1, year]]
     classes = base.classes[:3]
     sections = [s for s in base.sections if s.class_id in {c.id for c in classes}]
@@ -64,17 +94,24 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
             target_class = classes[0]
             enrollment_groups[(sessions[1].id, target_class.id, section_by_group[(target_class.id, section_name)])].append(student)
             applications[student.id].target_class_id = target_class.id
+        first_class = classes[source_index].name if index < 36 else classes[0].name
+        student.profile_data = student_profile_fixture(index, first_class)
+        student.guardian_name = student.profile_data['father_name']
+        student.guardian_phone = student.profile_data['emergency_contact_phone']
+        applications[student.id].guardian_name = student.guardian_name
+        applications[student.id].guardian_phone = student.guardian_phone
     enrollments = []
     enrollment_map = {}
     for (session_id, class_id, section_id), members in enrollment_groups.items():
         for roll, student in enumerate(sorted(members, key=lambda s: (s.full_name.casefold(), str(s.id))), 1):
-            enrollment = StudentEnrollment(id=identifier(f'enrollment/{session_id}/{student.id}'), school_id=school.id, student_id=student.id, academic_session_id=session_id, class_id=class_id, section_id=section_id, roll_no=roll, status=StudentStatus.ACTIVE)
+            enrollment = StudentEnrollment(id=identifier(f'enrollment/{session_id}/{student.id}'), school_id=school.id, student_id=student.id, academic_session_id=session_id, class_id=class_id, section_id=section_id, roll_no=roll, status=StudentStatus.ACTIVE, remarks='Current session: attendance and learning progress reviewed by the class teacher.' if session_id == sessions[1].id else '')
             enrollments.append(enrollment)
             enrollment_map[(student.id, session_id)] = enrollment
     promotions = []
     for student in students[:36]:
         source = enrollment_map[(student.id, sessions[0].id)]
         target = enrollment_map.get((student.id, sessions[1].id))
+        source.remarks = f'Completed the session and promoted to {sessions[1].name}.' if target else 'Completed Class 7 and passed out of this school.'
         promotions.append(PromotionAction(id=identifier(f'rollover/{student.id}'), school_id=school.id, batch_id=identifier('rollover/batch'), source_enrollment_id=source.id, to_session_id=sessions[1].id, target_enrollment_id=target.id if target else None, action='PROMOTE' if target else 'PASS_OUT'))
     leads = [a for a in base.admissions if a.status != 'ENROLLED']
     for index, app in enumerate(leads):
@@ -96,6 +133,34 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
                     attendance.append(StudentAttendance(id=identifier(f'attendance/{enrollment.student_id}/{day}'), school_id=school.id, student_id=enrollment.student_id, academic_session_id=session.id, class_id=enrollment.class_id, section_id=enrollment.section_id, attendance_date=day, status=status))
             day += timedelta(days=1)
     return DemoPlan(school, sessions, classes, sections, base.subjects, teachers, [link for link in base.subject_links if link['teacher_id'] in teacher_ids], admissions, students, links, enrollments, promotions, attendance)
+
+
+def student_records_fixture(plan, today=None):
+    """Build subject results and actual conflict-checked schedules without DB access."""
+    today = today or date.today()
+    student_indexes = {student.id: index for index, student in enumerate(plan.students)}
+    sessions = {session.id: session for session in plan.sessions}
+    results = []
+    for enrollment in plan.enrollments:
+        session = sessions[enrollment.academic_session_id]
+        assessments = [('Half-yearly examination', date(session.start_date.year, 12, 15)), ('Annual examination', date(session.end_date.year, 6, 15))]
+        for assessment_index, (assessment, assessed_on) in enumerate(assessments):
+            if assessed_on > min(today, session.end_date):
+                continue
+            for subject_index, subject in enumerate(plan.subjects):
+                score = 45 + (student_indexes[enrollment.student_id] * 7 + subject_index * 9 + session.start_date.year * 5 + assessment_index * 3) % 54
+                remark = 'Excellent progress.' if score >= 85 else 'Steady progress.' if score >= 60 else 'Additional practice recommended.'
+                results.append(StudentResult(id=uuid.uuid5(plan.school.id, f'result/{enrollment.id}/{subject.id}/{assessment}'), school_id=plan.school.id, enrollment_id=enrollment.id, subject_id=subject.id, assessment_name=assessment, marks_obtained=Decimal(score), maximum_marks=Decimal(100), remarks=remark))
+    session = next(item for item in plan.sessions if item.is_active)
+    subject_links = {(link['teacher_id'], link['subject_id']) for link in plan.subject_links}
+    teachers = {subject.id: next(teacher for teacher in plan.teachers if teacher.assigned_class_id is None and (teacher.id, subject.id) in subject_links) for subject in plan.subjects}
+    requirements = [dict(class_id=section.class_id, section_id=section.id, subject_id=subject.id, teacher_id=teachers[subject.id].id, periods_per_week=3) for section in plan.sections for subject in plan.subjects]
+    payload = TimetableGenerate(academic_session_id=session.id, weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_time='09:00', period_duration=40, requirements=requirements)
+    generated = generate_schedule(payload, [])
+    slots = [TimetableSlot(id=uuid.uuid5(plan.school.id, f'timetable/{session.id}/{slot["class_id"]}/{slot["section_id"]}/{slot["weekday"]}/{slot["period_number"]}'), school_id=plan.school.id, academic_session_id=session.id, **slot) for slot in generated]
+    plans = [TimetablePlan(id=uuid.uuid5(plan.school.id, f'timetable-plan/{session.id}/{section.id}'), school_id=plan.school.id, academic_session_id=session.id, class_id=section.class_id, section_id=section.id, configuration=dict(weekdays=payload.weekdays, periods_per_day=payload.periods_per_day, start_minute=540, period_duration=payload.period_duration)) for section in plan.sections]
+    return results, plans, slots
+
 
 def fee_fixture(plan):
     components = []
@@ -161,6 +226,8 @@ async def seed_academic(plan, replace_seeded=False):
                     await db.flush()
                 password = settings.dev_fixed_password if settings.dev_fixed_password_enabled else secrets.token_urlsafe(18)
                 admin = await persist_plan(db, plan, bundle, role, password, admin_email=ADMIN_EMAIL)
+                results, timetable_plans, timetable_slots = student_records_fixture(plan)
+                db.add_all([*results, *timetable_plans, *timetable_slots])
                 components, requests = fee_fixture(plan)
                 db.add_all(components)
                 await db.flush()
@@ -171,6 +238,10 @@ async def seed_academic(plan, replace_seeded=False):
                 payment_count = await db.scalar(select(func.count()).select_from(FeePayment).where(FeePayment.school_id == plan.school.id))
                 if actual != 72 or payment_count != len(requests):
                     raise RuntimeError('Enrollment verification failed; replacement rolled back')
+                for model, expected in [(StudentResult, len(results)), (TimetablePlan, len(timetable_plans)), (TimetableSlot, len(timetable_slots))]:
+                    count = await db.scalar(select(func.count()).select_from(model).where(model.school_id == plan.school.id))
+                    if count != expected:
+                        raise RuntimeError('Student record/timetable verification failed; replacement rolled back')
             for old_id, _ in removed:
                 try:
                     await clear_school_cache(str(old_id))
@@ -180,7 +251,8 @@ async def seed_academic(plan, replace_seeded=False):
             print(f'Seeded {plan.school.school_code}; admin {ADMIN_EMAIL}')
             print('Password: backend/.env DEV_FIXED_PASSWORD' if settings.dev_fixed_password_enabled else f'Generated demo password: {password}')
             print(f'{plan.counts()}, fee_components: {len(components)}, fee_payments: {len(requests)}')
-            print('2026-27 active; 6 students per class/section/session. Root and non-demo schools preserved.')
+            print(f'Student results: {len(results)}; family groups: 12; timetable plans: {len(timetable_plans)}; scheduled periods: {len(timetable_slots)}. Documents remain empty.')
+            print(f'{next(session.name for session in plan.sessions if session.is_active)} active; 6 students per class/section/session. Root and non-demo schools preserved.')
     finally:
         await engine.dispose()
 
@@ -226,7 +298,9 @@ def main():
     plan = build_academic_plan(args.year, args.school_code)
     if args.preview:
         components, requests = fee_fixture(plan)
+        results, plans, slots = student_records_fixture(plan)
         print(plan.counts(), f'fee_components: {len(components)}, fee_payments: {len(requests)}')
+        print(f'Complete student profiles: {len(plan.students)}; family groups: 12; subject results: {len(results)}; timetable plans: {len(plans)}; scheduled periods: {len(slots)}; documents: 0')
         print('Preview only: no database writes.')
     elif args.update_identity:
         asyncio.run(update_identity())
