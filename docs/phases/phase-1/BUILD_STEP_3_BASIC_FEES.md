@@ -66,3 +66,5 @@ python -m scripts.verify_fees
 ```
 
 The verification script uses isolated tenants and removes them afterwards. It checks FIFO/partials, Other allocations, prior debt settlement, total conservation, overpayment/invalid-component rejection, concurrent idempotency, duplicate request handling, structure/session/student protection, receipt snapshot preservation and tenant isolation. No demo seed runs automatically.
+
+Fee structures page: class/session group headers replace repeated Session/Class columns; Type uses the shared compact badge. Page and class-header Print buttons reuse FeeStructureModal with optional `sessionId` and `initialClassId`, supporting historical sessions as well as the active session. Admissions retains its active-session default.

@@ -15,9 +15,9 @@ function formattedDate(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export function FeeStructureModal({ sessions, classes, onClose }: { sessions: Session[]; classes: ClassOption[]; onClose: () => void }) {
-  const active = sessions.find((s) => s.is_active && (s.end_date ?? '') >= new Date().toLocaleDateString('en-CA'))
-  const [classId, setClassId] = useState('')
+export function FeeStructureModal({ sessions, classes, sessionId, initialClassId = '', onClose }: { sessions: Session[]; classes: ClassOption[]; sessionId?: string; initialClassId?: string; onClose: () => void }) {
+  const active = sessionId ? sessions.find(session => session.id === sessionId) : sessions.find((s) => s.is_active && (s.end_date ?? '') >= new Date().toLocaleDateString('en-CA'))
+  const [classId, setClassId] = useState(initialClassId)
   const [components, setComponents] = useState<Component[]>([])
   const [school, setSchool] = useState<School | null>(null)
   const [loading, setLoading] = useState(false)
@@ -43,7 +43,7 @@ export function FeeStructureModal({ sessions, classes, onClose }: { sessions: Se
 
   return <Modal open title="Fees structure" size="lg" onClose={onClose}>
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:hidden">
-      <label className="text-xs font-medium text-slate-600">Active session
+      <label className="text-xs font-medium text-slate-600">{sessionId ? 'Academic session' : 'Active session'}
         <select disabled value={active?.id ?? ''} className="mt-1 h-9 w-full rounded-lg border bg-slate-50 px-3 text-sm">
           <option value={active?.id ?? ''}>{active?.name ?? 'No active session'}</option>
         </select>
