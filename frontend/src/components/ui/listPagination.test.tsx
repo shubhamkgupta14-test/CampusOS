@@ -34,10 +34,10 @@ describe('specialized paginated lists', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'class-five' } })
     fireEvent.click(screen.getByRole('button', { name: 'Show results' }))
     await waitFor(() => expect((screen.getByRole('button', { name: 'Save attendance' }) as HTMLButtonElement).disabled).toBe(false))
-    const first = screen.getByText('Student 01').parentElement!
-    expect(within(first).getByText('ABSENT')).toBeTruthy()
-    expect(within(first).getByRole('button', { name: 'Late' }).className).toContain('bg-[var(--color-primary)]')
-    expect(within(screen.getByText('Student 02').parentElement!).getByText('-')).toBeTruthy()
+    const first = screen.getByText('Student 01').closest('tr')!
+    expect(screen.getByRole('columnheader', { name: /Today.*1/ })).toBeTruthy()
+    expect(within(first).getByRole('button', { name: 'Student 01: LATE' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(screen.getByText('Student 02').closest('tr')!).getAllByRole('button').every(button => button.getAttribute('aria-pressed') === 'false')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Save attendance' }))
     await waitFor(() => expect(mocks.api.mock.calls.some(([path, options]) => path === '/school/attendance' && options?.method === 'POST')).toBe(true))
     const save = mocks.api.mock.calls.find(([path, options]) => path === '/school/attendance' && options?.method === 'POST')!
@@ -55,12 +55,12 @@ describe('specialized paginated lists', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'class-five' } })
     fireEvent.click(screen.getByRole('button', { name: 'Show results' }))
     await screen.findByText('1–10 of 26 records')
-    fireEvent.click(within(screen.getByText('Student 01').parentElement!).getByRole('button', { name: 'Absent' }))
+    fireEvent.click(within(screen.getByText('Student 01').closest('tr')!).getByRole('button', { name: 'Student 01: ABSENT' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     expect(screen.queryByText('Student 01')).toBeNull()
-    fireEvent.click(within(screen.getByText('Student 11').parentElement!).getByRole('button', { name: 'Late' }))
+    fireEvent.click(within(screen.getByText('Student 11').closest('tr')!).getByRole('button', { name: 'Student 11: LATE' }))
     fireEvent.click(screen.getByRole('button', { name: 'First page' }))
-    expect(within(screen.getByText('Student 01').parentElement!).getByRole('button', { name: 'Absent' }).className).toContain('bg-[var(--color-primary)]')
+    expect(within(screen.getByText('Student 01').closest('tr')!).getByRole('button', { name: 'Student 01: ABSENT' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Save attendance' }))
     await waitFor(() => expect(mocks.api.mock.calls.some(([path, options]) => path === '/school/attendance' && options?.method === 'POST')).toBe(true))
     const save = mocks.api.mock.calls.find(([path, options]) => path === '/school/attendance' && options?.method === 'POST')!

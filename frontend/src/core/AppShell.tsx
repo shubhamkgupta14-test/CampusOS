@@ -1,3 +1,4 @@
+import { Badge } from '../components/ui/Badge'
 import { can, pageResource, roleLabel as labelRole } from './permissions'
 import { Wallet, BookOpen, ClipboardCheck, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard, LogOut, School, Settings, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -6,7 +7,7 @@ import { useAuth } from './AuthContext'
 import { useTheme } from './ThemeProvider'
 
 const schoolNav = [
-  ['/dashboard', 'Dashboard', LayoutDashboard], ['/sessions', 'Sessions', CalendarDays], ['/classes', 'Classes', School],
+  ['/events', 'Events & Holidays', CalendarDays], ['/dashboard', 'Dashboard', LayoutDashboard], ['/sessions', 'Sessions', CalendarDays], ['/classes', 'Classes', School],
   ['/sessions/rollover', 'Promotion / Rollover', GraduationCap], ['/subjects', 'Subjects', BookOpen], ['/teachers', 'Teachers', Users],
   ['/admissions', 'Admissions', GraduationCap], ['/attendance', 'Attendance', ClipboardCheck], ['/fees', 'Fees', Wallet], ['/students', 'Students', Users], ['/timetable', 'Timetable', CalendarDays], ['/settings', 'Settings', Settings],
 ] as const
@@ -14,8 +15,9 @@ const rootNav = [['/root/dashboard', 'Dashboard', LayoutDashboard], ['/root/scho
 
 export function AppShell({ root = false }: { root?: boolean }) {
   const { user, logout } = useAuth(); const links = root ? rootNav : schoolNav.filter(([path]) => can(user?.role, pageResource(path)))
-  const { school } = useTheme()
   const { pathname } = useLocation()
+  const { school } = useTheme()
+  const activeSession = school?.active_session_name
   const schoolName = root ? 'CampusOS' : school?.name || 'School'
   const pageTitle = pathname.endsWith('/profile') ? 'Profile' : pathname === '/fees/structures' ? 'Fee structures' : [...links].sort((a, b) => b[0].length - a[0].length).find(([to]) => pathname === to || pathname.startsWith(`${to}/`))?.[1] || 'Dashboard'
   useEffect(() => {
@@ -39,7 +41,7 @@ export function AppShell({ root = false }: { root?: boolean }) {
     </aside>
     <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-5">
       <div className="min-w-0 truncate text-sm font-semibold text-slate-800">{pageTitle}</div>
-      <div ref={profileRef} className="relative shrink-0"><button onClick={() => setProfileOpen(!profileOpen)} aria-label="Open profile menu" aria-expanded={profileOpen} aria-haspopup="menu" className="flex items-center gap-2 rounded-lg px-1 py-1"><span className="hidden text-right leading-tight sm:block"><span className="block text-xs font-medium text-slate-800">{user?.full_name}</span><span className="mt-0.5 block text-[10px] text-slate-500">{roleLabel}</span></span><span className="relative flex h-9 w-9 items-center justify-center rounded-full border border-transparent text-xs font-semibold text-white shadow-sm ring-2 ring-slate-100 transition hover:border-slate-200 hover:brightness-95 hover:shadow-md" style={{ background: 'var(--color-primary)' }}>{initials}</span><ChevronDown size={16} className={`text-slate-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`} /></button>{profileOpen && <div role="menu" className="absolute right-0 top-12 z-50 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"><button role="menuitem" onClick={() => { setProfileOpen(false); navigate(root ? '/root/profile' : '/profile') }} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"><UserRound size={16} className="text-slate-500" />Profile</button><button role="menuitem" onClick={() => { setProfileOpen(false); logout() }} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm text-slate-700 transition hover:bg-red-50 hover:text-red-600"><LogOut size={16} />Logout</button></div>}</div>
+      {!root && activeSession && <div className="ml-auto"><Badge tone="info">Session {activeSession}</Badge></div>}<div ref={profileRef} className="relative shrink-0"><button onClick={() => setProfileOpen(!profileOpen)} aria-label="Open profile menu" aria-expanded={profileOpen} aria-haspopup="menu" className="flex items-center gap-2 rounded-lg px-1 py-1"><span className="hidden text-right leading-tight sm:block"><span className="block text-xs font-medium text-slate-800">{user?.full_name}</span><span className="mt-0.5 block text-[10px] text-slate-500">{roleLabel}</span></span><span className="relative flex h-9 w-9 items-center justify-center rounded-full border border-transparent text-xs font-semibold text-white shadow-sm ring-2 ring-slate-100 transition hover:border-slate-200 hover:brightness-95 hover:shadow-md" style={{ background: 'var(--color-primary)' }}>{initials}</span><ChevronDown size={16} className={`text-slate-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`} /></button>{profileOpen && <div role="menu" className="absolute right-0 top-12 z-50 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"><button role="menuitem" onClick={() => { setProfileOpen(false); navigate(root ? '/root/profile' : '/profile') }} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm text-slate-700 transition hover:bg-slate-50"><UserRound size={16} className="text-slate-500" />Profile</button><button role="menuitem" onClick={() => { setProfileOpen(false); logout() }} className="flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm text-slate-700 transition hover:bg-red-50 hover:text-red-600"><LogOut size={16} />Logout</button></div>}</div>
     </header>
     <main className="p-4 md:p-5"><Outlet /></main>
   </div>

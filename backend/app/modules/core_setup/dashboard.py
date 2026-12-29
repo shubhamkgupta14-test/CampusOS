@@ -1,3 +1,4 @@
+from app.modules.events.models import SchoolEvent
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -60,6 +61,9 @@ async def dashboard(db: DbSession, user: SchoolAccess):
     fees_enabled = allowed(role, 'fees') and bool(await db.scalar(select(SchoolModule.school_id).where(SchoolModule.school_id == sid, SchoolModule.module_code == 'FEES_BASIC')))
     fees = fee_summary(await ledgers(db, sid) if fees_enabled and active else [], active.id if active else None, today.strftime('%Y-%m'))
     events = sorted([dict(date=value.isoformat(), title=f'{session.name} · {label}') for session in sessions for value, label in [(session.start_date, 'Session begins'), (session.end_date, 'Session ends')]], key=lambda event: event['date'])
+    calendar_entries = (await db.scalars(select(SchoolEvent).where(SchoolEvent.school_id == sid))).all()
+    events.extend(dict(date=entry.start_date.isoformat(), title=entry.title + (' (Holiday)' if entry.is_holiday else '')) for entry in calendar_entries)
+    events.sort(key=lambda event: event['date'])
     summary = dict(today=today.isoformat(), active_session=dict(id=str(active.id), name=active.name) if active else None,
                 counts=counts, setup=[bool(active), counts['classes'] > 0, counts['subjects'] > 0, counts['teachers'] > 0, await count(Student) > 0],
                 fees=fees, fees_enabled=fees_enabled, attendance=attendance, top_students=top_students, events=events)

@@ -1,3 +1,4 @@
+from app.modules.events.router import router as events_router
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -35,6 +36,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="CampusOS API", version="0.1.0", lifespan=lifespan)
+app.include_router(events_router, prefix='/api/v1')
 app.include_router(applications_router, prefix='/api/v1')
 app.include_router(enrollments_router, prefix='/api/v1')
 app.include_router(enrollment_tools_router, prefix='/api/v1')

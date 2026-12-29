@@ -7,17 +7,17 @@ There are exactly six school roles in Basic. Root (`ROOT`, no school ID) is a se
 | School role | Write access | Read access |
 | --- | --- | --- |
 | `GLOBAL_ADMIN` | Entire school, Settings/theme, creation/editing/deactivation/assignment of the five staff roles | All school modules |
-| `CLASS_TEACHER` | Attendance mark/update only | Dashboard, Sessions, Classes/Sections, Subjects, Students roster, Attendance, Timetable |
+| `CLASS_TEACHER` | Attendance mark/update only | Dashboard, Sessions, Classes/Sections, Subjects, student information/academic history/results, Attendance, Timetable, Events |
 | `OFFICE_CLERK` | Admissions; permanent student and teacher information | Dashboard, Sessions, Classes/Sections, Subjects, Admissions, student/teacher information and document history |
-| `FEE_COLLECTOR` | Fee collection/payments/receipts only | Dashboard, Sessions, Classes/Sections, fee structures, Fee Register and student lookup through fees |
-| `ACADEMIC_CONTROLLER` | Sessions, Classes/Sections, Subjects, Timetable, Promotion/Rollover, academic remarks and Exams/Marks when enabled | Dashboard, Teachers, Students, Attendance and academic records |
-| `VIEWER` | None | All Basic modules except Settings/user management |
+| `FEE_COLLECTOR` | Fee collection/payments/receipts only | Dashboard, Sessions, Classes/Sections, fee structures, Fee Register, Students information and academic placement history, Events |
+| `ACADEMIC_CONTROLLER` | Events/Holidays, Sessions, Classes/Sections, Subjects, Timetable, Promotion/Rollover, academic remarks and Exams/Marks when enabled | Dashboard, Teachers, Students, Attendance and academic records |
+| `VIEWER` | None | All Basic modules except Settings/user management and Promotion/Rollover |
 
 All roles use `/login` with school code, email and password, the same shell and the normal environment-dependent MFA flow. Basic staff access does not enable the broader Growth student/parent/teacher portals. Teacher records are distinct from login accounts.
 
 Global Admin opens Settings -> Users to manage the five fixed staff accounts. Basic permits **one user per staff role**, including inactive accounts. The UI displays 0/1 or 1/1 and disables occupied Create slots. Roles are fixed after account creation; changing a role returns 409 `ROLE_IMMUTABLE`. Creation and account-update APIs enforce the slot limit transactionally and return `409` with `detail.code = ROLE_LIMIT_REACHED`. Deactivated accounts retain their slots; edit or reactivate them; roles cannot be reassigned. Only Global Admin can use these management endpoints. They do not allow assignment of Root, Global Admin, custom roles or arbitrary permissions, or editing an existing administrator account.
 
-Class Teachers cannot access Fees, Admissions, Teachers, Promotion or Settings. Office Clerks cannot access Fees, Attendance, Timetable, Promotion or Settings. Fee Collectors cannot edit fee structures or access Admissions, Teachers, Attendance, Timetable, Subjects, Promotion, Settings or the general student profile/roster API. Academic Controllers cannot access Fees, Admissions or Settings. Viewer has no school mutation controls or write APIs. Personal account identity is admin-managed; each user can maintain their own password/MFA without access to other users or role assignment.
+Class Teachers cannot access Fees, Admissions, Teachers, Promotion or Settings. Office Clerks cannot access Fees, Attendance, Timetable, Promotion or Settings. Fee Collectors cannot edit fee structures or access Admissions, Teachers, Attendance, Timetable, Subjects, Promotion, Settings or assessment results. Academic Controllers cannot access Fees, Admissions or Settings. Viewer has no school mutation controls or write APIs. Personal account identity is admin-managed; each user can maintain their own password/MFA without access to other users or role assignment.
 
 All school routes check permissions in FastAPI dependencies and retain tenant scoping. Unauthorized modules/writes return 403. Current role membership and deactivation are checked against current database state on every request. Staff branding comes from a separate read-only endpoint; Settings stays blocked and hidden. See [Basic RBAC](../phases/phase-1/BASIC_RBAC.md) for exact endpoints, boundary rules and verification.
 
@@ -58,3 +58,12 @@ The office extension adds two-step final enrollment, a full student record page 
      └─▶ [Build Step 3] Office configures fees, collects tuition/Other fees, and prints receipts via Fees
      └─▶ [Later build] Certificates and notices
 ```
+
+## Staff access refinements and calendar
+
+- Class Teacher reads student Overview (Aadhaar masked), Academic History and Assessment Results; no fees, documents or profile mutations.
+- Fee Collector reads Students, Overview and Academic History plus fee history/collection. Assessment results and documents remain hidden.
+- Viewer reads saved student/teacher documents and fee structures from Fees and Admissions; Promotion/Rollover is hidden and forbidden.
+- All staff can read Events & Holidays. Global Admin and Academic Controller create, edit and delete school calendar entries. Holidays close attendance; ordinary events highlight attendance dates without closing them.
+- Aadhaar is masked in API responses for roles other than Global Admin and Office Clerk. These read-only roles never receive an unmask control. Teacher Aadhaar is optional and validates exactly 12 digits when provided.
+- Staff roles remain immutable after creation. Sessions remain readable for context; Promotion/Rollover is limited to Global Admin and Academic Controller.

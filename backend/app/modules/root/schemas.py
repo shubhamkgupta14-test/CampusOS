@@ -24,6 +24,7 @@ class SchoolCreate(BaseModel):
 
 
 class SchoolRead(BaseModel):
+    active_session_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     school_code: str

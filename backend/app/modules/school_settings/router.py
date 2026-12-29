@@ -1,4 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
+from datetime import date
+from sqlalchemy import select
+from app.modules.core_setup.models import AcademicSession
 
 from app.core.deps import DbSession, SchoolAdmin
 from app.modules.root.models import School
@@ -13,6 +16,7 @@ async def own_school(db: DbSession, school_id) -> School:
     school = await db.get(School, school_id)
     if not school:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "School not found")
+    school.active_session_name = await db.scalar(select(AcademicSession.name).where(AcademicSession.school_id == school_id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today()).limit(1))
     return school
 
 

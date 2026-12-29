@@ -21,6 +21,7 @@ class EmploymentHistory(BaseModel):
 
 class TeacherProfileFields(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra='forbid')
+    aadhaar: str = Field(default='', pattern=r'^(?:[0-9]{12})?$')
     dob: date | None = None
     gender: Literal['MALE', 'FEMALE', 'OTHER'] | None = None
     joining_date: date | None = None

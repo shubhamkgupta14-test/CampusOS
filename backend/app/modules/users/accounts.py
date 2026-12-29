@@ -1,5 +1,6 @@
 """Global Admin management of the five fixed Basic staff accounts."""
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -11,7 +12,7 @@ from app.core.permissions import STAFF_ROLES
 from app.core.security import hash_password
 from app.modules.auth.models import Role, User, user_roles
 from app.modules.root.models import School, SchoolModule
-from app.modules.core_setup.models import SchoolClass, Section, Subject
+from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
 from app.modules.users.models import Teacher
 
 router = APIRouter(prefix='/users', tags=['School user management'])
@@ -114,7 +115,8 @@ async def branding(db: DbSession, user: SchoolAccess):
     if not school:
         raise HTTPException(404, 'School not found')
     modules = list((await db.scalars(select(SchoolModule.module_code).where(SchoolModule.school_id == user.school_id))).all())
-    return dict(id=str(school.id), school_code=school.school_code, name=school.name, bundle_code=school.bundle_code, module_codes=modules, theme_config={key: value for key, value in school.theme_config.items() if key in {'preset', 'logo_url'}})
+    active = await db.scalar(select(AcademicSession.name).where(AcademicSession.school_id == user.school_id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today()).limit(1))
+    return dict(active_session_name=active, id=str(school.id), school_code=school.school_code, name=school.name, bundle_code=school.bundle_code, module_codes=modules, theme_config={key: value for key, value in school.theme_config.items() if key in {'preset', 'logo_url'}})
 
 
 @school_router.get('/lookups')

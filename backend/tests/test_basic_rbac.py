@@ -14,11 +14,11 @@ from app.modules.users.accounts import check_slot
 
 READ = {
     'GLOBAL_ADMIN': {'dashboard','sessions','classes','subjects','students','student_profile','teachers','admissions','attendance','timetable','promotion','fees','fee_structures','documents','settings','users'},
-    'CLASS_TEACHER': {'dashboard','sessions','classes','subjects','students','attendance','timetable'},
+    'CLASS_TEACHER': {'student_profile','dashboard','sessions','classes','subjects','students','attendance','timetable'},
     'OFFICE_CLERK': {'dashboard','sessions','classes','subjects','students','student_profile','teachers','admissions','documents'},
-    'FEE_COLLECTOR': {'dashboard','sessions','classes','fees','fee_structures'},
+    'FEE_COLLECTOR': {'students','student_profile','dashboard','sessions','classes','fees','fee_structures'},
     'ACADEMIC_CONTROLLER': {'dashboard','sessions','classes','subjects','students','student_profile','teachers','attendance','timetable','promotion','documents'},
-    'VIEWER': {'dashboard','sessions','classes','subjects','students','student_profile','teachers','admissions','attendance','timetable','promotion','fees','fee_structures','documents'},
+    'VIEWER': {'dashboard','sessions','classes','subjects','students','student_profile','teachers','admissions','attendance','timetable','fees','fee_structures','documents'},
 }
 WRITE = {'GLOBAL_ADMIN': {'sessions','classes','subjects','students','student_profile','teacher_profile','teachers','admissions','attendance','timetable','promotion','fee_structures','fee_collection','documents','settings','users','student_academics'},
          'CLASS_TEACHER': {'attendance'}, 'OFFICE_CLERK': {'admissions','student_profile','teacher_profile'}, 'FEE_COLLECTOR': {'fee_collection'},

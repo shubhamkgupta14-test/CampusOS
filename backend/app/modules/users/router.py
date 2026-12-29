@@ -61,7 +61,7 @@ async def teacher_details(teacher_id: uuid.UUID, db: DbSession, user: SchoolAcce
         .outerjoin(Section, Section.id == TimetableSlot.section_id).join(Subject, Subject.id == TimetableSlot.subject_id)
         .where(TimetableSlot.school_id == user.school_id, TimetableSlot.teacher_id == teacher.id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today())
         .order_by(TimetableSlot.weekday, TimetableSlot.start_minute))).all()
-    data.update(profile=teacher.profile_data, schedule=[dict(id=str(slot.id), session_name=session, class_name=school_class, section_name=section,
+    data.update(profile={key: ('********' + value[-4:] if key == 'aadhaar' and value and getattr(user, 'role', 'GLOBAL_ADMIN') not in {'GLOBAL_ADMIN', 'OFFICE_CLERK'} else value) for key, value in teacher.profile_data.items()}, schedule=[dict(id=str(slot.id), session_name=session, class_name=school_class, section_name=section,
         subject_name=subject, weekday=slot.weekday, period_number=slot.period_number, start_minute=slot.start_minute, end_minute=slot.end_minute) for slot, session, school_class, section, subject in schedule] if getattr(user, 'role', 'GLOBAL_ADMIN') != 'OFFICE_CLERK' else [])
     return data
 

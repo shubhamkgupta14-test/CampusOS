@@ -29,7 +29,7 @@ export function FeeStructureModal({ sessions, classes, onClose }: { sessions: Se
     setLoading(true)
     void Promise.all([
       api<Component[]>(`/school/fees/components?academic_session_id=${active.id}`),
-      api<School>('/school/settings'),
+      api<School>('/school/branding'),
     ]).then(([fees, details]) => {
       if (!cancelled) { setComponents(fees); setSchool(details); setFailed(false) }
     }).catch(() => { if (!cancelled) setFailed(true) }).finally(() => { if (!cancelled) setLoading(false) })

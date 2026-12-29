@@ -11,7 +11,7 @@ export const themes = {
   slate_dark: { name: 'Slate Dark', primary: '#3B82F6', accent: '#38BDF8', sidebar: '#09090B' },
 } as const
 export type ThemeKey = keyof typeof themes
-export type SchoolBranding = { id: string; name: string; school_code: string; bundle_code?: string; module_codes?: string[]; theme_config: Record<string, unknown> & { preset?: ThemeKey } }
+export type SchoolBranding = { active_session_name?: string | null; id: string; name: string; school_code: string; bundle_code?: string; module_codes?: string[]; theme_config: Record<string, unknown> & { preset?: ThemeKey } }
 type BrandingState = { schoolId: string | null; school: SchoolBranding | null; theme: ThemeKey; loading: boolean }
 type ThemeValue = { theme: ThemeKey; school: SchoolBranding | null; schoolLoading: boolean; applySchool: (school: SchoolBranding) => void }
 const Context = createContext<ThemeValue>({ theme: 'ocean_blue', school: null, schoolLoading: false, applySchool: () => undefined })
@@ -21,6 +21,8 @@ function savedTheme(school: SchoolBranding): ThemeKey {
 }
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
+  const [sessionRevision, setSessionRevision] = useState(0)
+  useEffect(() => { const refresh = () => setSessionRevision(value => value + 1); window.addEventListener('campusos:session-changed', refresh); return () => window.removeEventListener('campusos:session-changed', refresh) }, [])
   const schoolId = user && user.role !== 'ROOT' ? user.school_id : null
   const [branding, setBranding] = useState<BrandingState>({ schoolId: null, school: null, theme: 'ocean_blue', loading: false })
   const current = branding.schoolId === schoolId
@@ -43,7 +45,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       })
     }
     return () => { cancelled = true; controller.abort() }
-  }, [user, schoolId])
+  }, [user, schoolId, sessionRevision])
   return <Context.Provider value={{ theme, school, schoolLoading, applySchool }}>{children}</Context.Provider>
 }
 export const useTheme = () => useContext(Context)

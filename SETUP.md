@@ -1,6 +1,8 @@
 # CampusOS Setup
 
 
+Calendar update: run `python -m alembic upgrade head` from `backend` before starting the updated app. This adds school events and holidays.
+
 ## Basic staff users
 
 1. From `backend`, run `python -m alembic upgrade head`.

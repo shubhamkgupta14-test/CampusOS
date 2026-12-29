@@ -1,5 +1,6 @@
 """Import every model once so Alembic and metadata see all vertical slices."""
 
+from app.modules.events.models import SchoolEvent
 from app.modules.admissions.models import Student, AdmissionApplication, StudentResult
 from app.modules.attendance.models import StudentAttendance
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction, ClassMonitor
@@ -12,6 +13,7 @@ from app.modules.timetable.models import TimetableSlot, TimetablePlan
 from app.modules.documents.models import StudentDocument
 
 __all__ = [
+    "SchoolEvent",
     "AcademicSession", "Bundle", "Module", "Role", "School", "SchoolClass", "SchoolModule",
     "Section", "Student", "AdmissionApplication", "StudentAttendance", "StudentEnrollment", "PromotionAction", "ClassMonitor", "Subject", "Teacher", "User", "FeeComponent", "FeePayment", "FeePaymentAllocation",
     "StudentResult",

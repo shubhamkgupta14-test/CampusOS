@@ -46,7 +46,9 @@ async def verify_login_mfa(payload: MfaLoginRequest, db: DbSession, request: Req
 
 @router.post("/logout", status_code=204)
 async def logout(response: Response) -> Response:
-    response.delete_cookie(key=get_settings().session_cookie_name, path="/")
+    response.status_code = 204
+    settings = get_settings()
+    response.delete_cookie(key=settings.session_cookie_name, path="/", secure=settings.cookie_secure, samesite=settings.cookie_samesite, httponly=True)
     return response
 
 

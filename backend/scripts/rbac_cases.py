@@ -5,25 +5,27 @@ ACADEMIC = ADMIN | {'ACADEMIC_CONTROLLER'}
 OFFICE = ADMIN | {'OFFICE_CLERK'}
 FEES = ADMIN | {'FEE_COLLECTOR','VIEWER'}
 READ_CASES = [
+    ('/school/events', ALL),
     ('/school/dashboard', ALL), ('/school/branding', ALL), ('/school/lookups', ALL),
     ('/school/settings', ADMIN), ('/users', ADMIN),
     ('/school/setup/sessions', ALL), ('/school/setup/classes', ALL), ('/school/setup/sections', ALL),
     ('/school/setup/sessions/{session}/details', ALL), ('/school/setup/classes/{class}/details', ALL),
     ('/school/setup/subjects', ALL-{'FEE_COLLECTOR'}),
-    ('/school/students', ALL-{'FEE_COLLECTOR'}),
-    ('/school/students/{student}', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
+    ('/school/students', ALL),
+    ('/school/students/{student}', ALL),
     ('/school/teachers', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
     ('/school/teachers/{teacher}', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
     ('/school/admissions', OFFICE|{'VIEWER'}),
     ('/school/attendance', ACADEMIC|{'CLASS_TEACHER','VIEWER'}),
     ('/school/timetable', ACADEMIC|{'CLASS_TEACHER','VIEWER'}),
     ('/school/timetable/plans', ACADEMIC|{'CLASS_TEACHER','VIEWER'}),
-    ('/school/enrollments/roster', ACADEMIC|{'VIEWER'}),
+    ('/school/enrollments/roster', ACADEMIC),
     ('/school/fees/components', FEES), ('/school/fees/register', FEES), ('/school/fees/lookup', FEES),
     ('/school/students/{student}/documents', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
     ('/school/teachers/{teacher}/documents', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
 ]
 WRITE_CASES = [
+    ('POST','/school/events',ACADEMIC), ('PUT','/school/events/{subject}',ACADEMIC), ('DELETE','/school/events/{subject}',ACADEMIC),
     ('PATCH','/profile',ADMIN),
     ('PATCH','/school/settings',ADMIN), ('PATCH','/school/theme',ADMIN),
     ('POST','/users',ADMIN), ('PUT','/users/{admin}',ADMIN),

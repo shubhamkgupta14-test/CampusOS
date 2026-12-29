@@ -110,3 +110,7 @@ Use the shared `<Badge/>` / `<StatusBadge/>` for status labels in tables, profil
 ### Login background
 
 Root and school login share `frontend/image.png`, imported as `loginBackground` in `frontend/src/modules/auth/LoginPages.tsx`. Vite bundles the imported image. To replace it with PNG, JPG/JPEG, WebP, AVIF or SVG, add the file under `frontend/` and update the import with the exact filename and extension. The background uses centered `cover` sizing and a 35% dark Slate gradient overlay; the white login form stays fully opaque. Adjust both gradient alpha values together to change the overlay strength.
+
+### Calendar, attendance register and staff details
+
+Attendance uses a horizontally scrollable month-to-date register with sticky student names, descending date columns, P/A/L/H semantic badges and a legend. Sundays and school holidays are gray; ordinary event columns are blue and remain markable. The selected date is the first column, followed by earlier dates down to the first of that month. The active session appears in the shared header from school branding. Fee structures are class cards containing component tables, applicable to every section; read-only roles retain view/print access. Quick links use elevated colored cards. See the latest staff access refinements in ROLES_AND_JOURNEY.md for student tabs and Aadhaar visibility.

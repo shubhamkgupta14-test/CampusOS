@@ -74,3 +74,7 @@ python -m ruff check app tests scripts
 The verifier creates isolated schools, exercises all six roles against real PostgreSQL/API routes, and removes the schools afterwards. It covers permitted reads and writes, forbidden routes, shared login, concurrent creation and rejected role-change slot claims, inactive slots, immutable roles, stale tokens, deactivation, escalation attempts, Exams gating, scoped dashboards and tenant isolation. Existing school data is not reseeded.
 
 From `frontend`: `npm test`, `npm run build`, `npm run lint`. Role tests cover all six sidebars/dashboards, direct Settings denial, read-only actions, fee history, staff slots and the absence of Global Admin from assignable roles.
+
+## Current staff access refinements
+
+Class Teacher can read student profiles and assessment results; Fee Collector can read the student roster, profile information and academic placement history in addition to fees. Their mutation permissions remain unchanged. Read-only staff receive masked Aadhaar in profile API responses. Viewer can read documents and fee structures, but cannot access promotion. All school staff read events; only Global Admin/Academic Controller manage events and holidays. These refinements supersede older roster/profile restrictions above. See ROLES_AND_JOURNEY.md for the current matrix.

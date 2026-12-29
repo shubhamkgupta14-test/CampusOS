@@ -56,7 +56,7 @@ async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: School
         .join(StudentEnrollment, StudentEnrollment.id == StudentResult.enrollment_id)
         .where(StudentResult.school_id == user.school_id, StudentEnrollment.student_id == student.id, StudentEnrollment.school_id == user.school_id)
         .order_by(StudentResult.assessment_name, Subject.name))).all()
-    if getattr(user, 'role', 'GLOBAL_ADMIN') == 'OFFICE_CLERK':
+    if getattr(user, 'role', 'GLOBAL_ADMIN') in {'OFFICE_CLERK', 'FEE_COLLECTOR'}:
         scores = []
     enrollments = []
     for enrollment, session, school_class, section in history:
@@ -74,7 +74,7 @@ async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: School
             percentage=str(round(obtained / maximum * 100, 2)) if maximum else None))
     return dict(id=str(student.id), admission_no=student.admission_no, full_name=student.full_name,
         gender=student.gender, dob=student.dob, guardian_name=student.guardian_name, guardian_phone=student.guardian_phone,
-        profile=student.profile_data, profile_complete=all(student.profile_data.get(key) for key in REQUIRED_PROFILE),
+        profile={key: ('********' + value[-4:] if key.endswith('aadhaar') and value and getattr(user, 'role', 'GLOBAL_ADMIN') not in {'GLOBAL_ADMIN', 'OFFICE_CLERK'} else value) for key, value in student.profile_data.items()}, profile_complete=all(student.profile_data.get(key) for key in REQUIRED_PROFILE),
         enrollments=enrollments, siblings=await sibling_records(db, student))
 
 

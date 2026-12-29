@@ -40,7 +40,7 @@ async def main():
             db.add(Subject(id=ids['subject'], school_id=ids['school'], name='Math', code='MATH'))
             await db.flush()
             db.add(Section(id=ids['section'], school_id=ids['school'], class_id=ids['class'], name='A'))
-            db.add(Student(id=ids['student'], school_id=ids['school'], admission_no='RBAC-S-0001', full_name='Test Student', guardian_name='Test Guardian', guardian_phone='9000000000'))
+            db.add(Student(id=ids['student'], school_id=ids['school'], admission_no='RBAC-S-0001', full_name='Test Student', profile_data={'aadhaar':'123456789012','father_aadhaar':'234567890123'}, guardian_name='Test Guardian', guardian_phone='9000000000'))
             await db.flush()
             db.add(StudentEnrollment(id=ids['enrollment'], school_id=ids['school'], student_id=ids['student'], academic_session_id=ids['session'], class_id=ids['class'], section_id=ids['section'], roll_no=1))
             db.add(Teacher(id=ids['teacher'], school_id=ids['school'], employee_code='RBAC-T-0001', full_name='Test Teacher', eligible_class_ids=[str(ids['class'])]))
@@ -84,6 +84,9 @@ async def main():
                 for path, permitted in READ_CASES:
                     response = await client.get('/api/v1'+path.format(**ids), headers=credentials, params=query)
                     assert response.status_code == (200 if role in permitted else 403), (role,path,response.status_code,response.text[:400])
+                    if path == '/school/students/{student}' and response.status_code == 200:
+                        expected = '123456789012' if role in {'GLOBAL_ADMIN','OFFICE_CLERK'} else '********9012'
+                        assert response.json()['profile']['aadhaar'] == expected, (role, 'Aadhaar privacy')
                 for method, path, permitted in WRITE_CASES:
                     if role not in permitted:
                         response = await client.request(method, '/api/v1'+path.format(**ids), headers=credentials, json={})
@@ -110,6 +113,16 @@ async def main():
                 assert (await create(role)).status_code==403
             spoofed=token(accounts['CLASS_TEACHER']['id'],'GLOBAL_ADMIN')
             assert (await client.get('/api/v1/users',headers=spoofed)).status_code==401
+            event_data = dict(title='Calendar verification', start_date=today.isoformat(), end_date=today.isoformat(), is_holiday=True)
+            event = await client.post('/api/v1/school/events', headers=headers['ACADEMIC_CONTROLLER'], json=event_data)
+            assert event.status_code == 201, event.text
+            holiday_attempt = await client.post('/api/v1/school/attendance', headers=headers['CLASS_TEACHER'], json={**{key:query[key] for key in ['academic_session_id','class_id','section_id','attendance_date']}, 'entries':[dict(student_id=str(ids['student']), status='PRESENT')]})
+            assert holiday_attempt.status_code == 409
+            edited_event = await client.put('/api/v1/school/events/'+event.json()['id'], headers=admin, json={**event_data, 'is_holiday':False})
+            assert edited_event.status_code == 200
+            assert (await client.delete('/api/v1/school/events/'+event.json()['id'], headers=admin)).status_code == 204
+            logout = await client.post('/api/v1/auth/logout')
+            assert logout.status_code == 204 and logout.content == b'' and 'Max-Age=0' in logout.headers['set-cookie']
             attendance={key:query[key] for key in ['academic_session_id','class_id','section_id','attendance_date']}
             assert (await client.post('/api/v1/school/attendance',headers=headers['CLASS_TEACHER'],json={**attendance,'entries':[dict(student_id=str(ids['student']),status='PRESENT')]})).status_code==200
             assert (await client.post('/api/v1/school/admissions',headers=headers['OFFICE_CLERK'],json=dict(student_name='New Enquiry',target_class_id=str(ids['class']),guardian_name='Guardian',guardian_phone='9000000000'))).status_code==201

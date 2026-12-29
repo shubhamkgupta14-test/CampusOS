@@ -1,19 +1,19 @@
 """Fixed school permissions. Unknown roles/resources fail closed."""
 STAFF_ROLES = ('CLASS_TEACHER', 'OFFICE_CLERK', 'FEE_COLLECTOR', 'ACADEMIC_CONTROLLER', 'VIEWER')
 SCHOOL_ROLES = ('GLOBAL_ADMIN', *STAFF_ROLES)
-RESOURCES = {'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'student_academics', 'teachers', 'teacher_profile', 'admissions', 'attendance', 'timetable', 'promotion', 'fees', 'fee_structures', 'fee_collection', 'documents', 'settings', 'users', 'branding', 'lookups'}
+RESOURCES = {'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'student_academics', 'teachers', 'teacher_profile', 'admissions', 'attendance', 'timetable', 'promotion', 'fees', 'fee_structures', 'fee_collection', 'documents', 'settings', 'users', 'branding', 'lookups', 'events'}
 READ = {
-    'CLASS_TEACHER': {'dashboard', 'sessions', 'classes', 'subjects', 'students', 'attendance', 'timetable', 'branding', 'lookups'},
-    'OFFICE_CLERK': {'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'teachers', 'teacher_profile', 'admissions', 'documents', 'branding', 'lookups'},
-    'FEE_COLLECTOR': {'dashboard', 'sessions', 'classes', 'fees', 'fee_structures', 'fee_collection', 'branding', 'lookups'},
-    'ACADEMIC_CONTROLLER': {'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'student_academics', 'teachers', 'teacher_profile', 'attendance', 'timetable', 'promotion', 'documents', 'branding', 'lookups'},
-    'VIEWER': RESOURCES - {'settings', 'users'},
+    'CLASS_TEACHER': {'student_profile', 'student_academics', 'dashboard', 'sessions', 'classes', 'subjects', 'students', 'attendance', 'timetable', 'branding', 'lookups', 'events'},
+    'OFFICE_CLERK': {'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'teachers', 'teacher_profile', 'admissions', 'documents', 'branding', 'lookups', 'events'},
+    'FEE_COLLECTOR': {'students', 'student_profile', 'dashboard', 'sessions', 'classes', 'fees', 'fee_structures', 'fee_collection', 'branding', 'lookups', 'events'},
+    'ACADEMIC_CONTROLLER': {'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'student_academics', 'teachers', 'teacher_profile', 'attendance', 'timetable', 'promotion', 'documents', 'branding', 'lookups', 'events'},
+    'VIEWER': RESOURCES - {'settings', 'users', 'promotion'},
 }
 WRITE = {
     'CLASS_TEACHER': {'attendance'},
     'OFFICE_CLERK': {'admissions', 'student_profile', 'teacher_profile'},
     'FEE_COLLECTOR': {'fee_collection'},
-    'ACADEMIC_CONTROLLER': {'sessions', 'classes', 'subjects', 'timetable', 'promotion', 'student_academics'},
+    'ACADEMIC_CONTROLLER': {'events', 'sessions', 'classes', 'subjects', 'timetable', 'promotion', 'student_academics'},
     'VIEWER': set(),
 }
 

@@ -39,12 +39,12 @@ describe('Basic RBAC shared shell', () => {
   mocks.role = role; view(<AppShell />)
   await screen.findByRole('button', { name: 'Open profile menu' })
   const expected: Record<string, string[]> = {
-   GLOBAL_ADMIN: ['Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable','Settings'],
-   CLASS_TEACHER: ['Dashboard','Sessions','Classes','Subjects','Attendance','Students','Timetable'],
-   OFFICE_CLERK: ['Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Students'],
-   FEE_COLLECTOR: ['Dashboard','Sessions','Classes','Fees'],
-   ACADEMIC_CONTROLLER: ['Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Attendance','Students','Timetable'],
-   VIEWER: ['Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable'],
+   GLOBAL_ADMIN: ['Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable','Settings'],
+   CLASS_TEACHER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Attendance','Students','Timetable'],
+   OFFICE_CLERK: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Students'],
+   FEE_COLLECTOR: ['Events & Holidays','Dashboard','Sessions','Classes','Fees','Students'],
+   ACADEMIC_CONTROLLER: ['Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Attendance','Students','Timetable'],
+   VIEWER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable'],
   }
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(expected[role])
  })
