@@ -4,10 +4,10 @@ import secrets
 
 import pyotp
 import qrcode
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import CurrentUserDep, DbSession
+from app.core.deps import CurrentUserDep, DbSession, require_role
 from app.core.security import hash_password, verify_password
 from app.modules.auth.models import User
 from app.modules.profile.schemas import (
@@ -61,7 +61,7 @@ async def read_profile(db: DbSession, current: CurrentUserDep) -> ProfileRead:
     return profile_response(await get_user(db, current), current.role)
 
 
-@router.patch("", response_model=ProfileRead)
+@router.patch("", response_model=ProfileRead, dependencies=[Depends(require_role('ROOT', 'GLOBAL_ADMIN'))])
 async def update_profile(payload: ProfileUpdate, db: DbSession, current: CurrentUserDep) -> ProfileRead:
     user = await get_user(db, current)
     user.full_name = payload.full_name.strip()

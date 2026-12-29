@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.modules.root.models import School
 from app.modules.admissions.roll_numbers import ensure_unique_roll
 
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.schemas import StudentCreate, StudentRead
 from app.modules.core_setup.models import AcademicSession, Section, SchoolClass
@@ -49,7 +49,7 @@ async def validate_placement(payload: StudentCreate, db: DbSession, school_id: u
 
 
 @router.get("", response_model=list[StudentRead])
-async def list_students(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID | None = None):
+async def list_students(db: DbSession, user: SchoolAccess, academic_session_id: uuid.UUID | None = None):
     query = select(Student, StudentEnrollment, AcademicSession).join(StudentEnrollment, StudentEnrollment.student_id == Student.id).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(Student.school_id == user.school_id, StudentEnrollment.school_id == user.school_id)
     if academic_session_id:
         query = query.where(StudentEnrollment.academic_session_id == academic_session_id)
@@ -58,7 +58,7 @@ async def list_students(db: DbSession, user: SchoolAdmin, academic_session_id: u
 
 
 @router.get('/{student_id}/enrollments', response_model=list[StudentRead])
-async def enrollment_history(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def enrollment_history(student_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     student = await student_or_404(db, student_id, user.school_id)
     rows = (await db.execute(select(StudentEnrollment, AcademicSession).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.student_id == student_id).order_by(AcademicSession.start_date.desc()))).all()
     outcomes = dict((await db.execute(select(PromotionAction.source_enrollment_id, PromotionAction.action).where(PromotionAction.school_id == user.school_id, PromotionAction.source_enrollment_id.in_([row.id for row, _ in rows])))).all())
@@ -66,12 +66,12 @@ async def enrollment_history(student_id: uuid.UUID, db: DbSession, user: SchoolA
 
 
 @router.post("", response_model=StudentRead, status_code=201)
-async def admit_student(payload: StudentCreate, db: DbSession, user: SchoolAdmin):
+async def admit_student(payload: StudentCreate, db: DbSession, user: SchoolAccess):
     raise HTTPException(status.HTTP_409_CONFLICT, "Enroll an approved application through Admissions to create a student")
 
 
 @router.put("/{student_id}", response_model=StudentRead)
-async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSession, user: SchoolAdmin):
+async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     student = await student_or_404(db, student_id, user.school_id)
     enrollment = await db.scalar(select(StudentEnrollment).where(StudentEnrollment.student_id == student_id, StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == payload.academic_session_id).with_for_update())
@@ -102,7 +102,7 @@ async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSess
 
 
 @router.delete("/{student_id}", status_code=204)
-async def remove_student(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def remove_student(student_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     student = await student_or_404(db, student_id, user.school_id)
     if await db.scalar(select(FeePayment.id).where(FeePayment.school_id == user.school_id, FeePayment.student_id == student.id).limit(1)):

@@ -1,3 +1,4 @@
+from app.core.permissions import SCHOOL_ROLES
 from fastapi import HTTPException, Request, status
 import pyotp
 import jwt
@@ -68,11 +69,12 @@ async def authenticate_school(
         await record_failure(key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
     roles = {role.code for role in user.roles}
-    if "GLOBAL_ADMIN" not in roles:
+    role = next((code for code in SCHOOL_ROLES if code in roles), None)
+    if not role or (role != "GLOBAL_ADMIN" and school.bundle_code != "BASIC"):
         await record_failure(key)
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "School administrator access required")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "School access required")
     await clear_failures(key)
-    return issue_token(user, "GLOBAL_ADMIN")
+    return issue_token(user, role)
 
 
 async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest, request: Request) -> TokenResponse:
@@ -85,6 +87,12 @@ async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest, request: 
     user = await db.get(User, claims["sub"])
     if not user or not user.is_active or not user.mfa_enabled:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA verification is unavailable")
+    if claims.get("role") not in {role.code for role in user.roles}:
+        raise HTTPException(401, "Role is no longer assigned")
+    if user.school_id:
+        school = await db.get(School, user.school_id)
+        if not school or school.status != SchoolStatus.ACTIVE:
+            raise HTTPException(403, "School access is disabled")
     key = attempt_key("mfa", str(user.id), request_ip(request))
     await ensure_allowed(key)
     valid = bool(user.mfa_secret and payload.otp and pyotp.TOTP(user.mfa_secret).verify(payload.otp, valid_window=1))

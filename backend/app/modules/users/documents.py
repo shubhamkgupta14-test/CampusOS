@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, select
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.documents.router import require_documents
 from app.modules.root.models import School
 from app.modules.users.models import TeacherDocument
@@ -23,14 +23,14 @@ def document_read(item):
 
 
 @router.get('/{teacher_id}/documents')
-async def list_documents(teacher_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def list_documents(teacher_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await teacher_or_404(db, teacher_id, user.school_id)
     items = (await db.scalars(select(TeacherDocument).where(TeacherDocument.school_id == user.school_id, TeacherDocument.teacher_id == teacher_id).order_by(TeacherDocument.created_at.desc()))).all()
     return [dict(id=str(item.id), kind=item.kind, document_no=item.document_no, created_at=item.created_at) for item in items]
 
 
 @router.get('/{teacher_id}/documents/{document_id}')
-async def get_document(teacher_id: uuid.UUID, document_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def get_document(teacher_id: uuid.UUID, document_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     item = await db.scalar(select(TeacherDocument).where(TeacherDocument.school_id == user.school_id, TeacherDocument.teacher_id == teacher_id, TeacherDocument.id == document_id))
     if not item:
         raise HTTPException(404, 'Teacher document not found')
@@ -38,7 +38,7 @@ async def get_document(teacher_id: uuid.UUID, document_id: uuid.UUID, db: DbSess
 
 
 @router.post('/{teacher_id}/documents', status_code=201)
-async def generate_document(teacher_id: uuid.UUID, payload: TeacherDocumentInput, db: DbSession, user: SchoolAdmin):
+async def generate_document(teacher_id: uuid.UUID, payload: TeacherDocumentInput, db: DbSession, user: SchoolAccess):
     school = await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     existing = await db.scalar(select(TeacherDocument).where(TeacherDocument.school_id == user.school_id, TeacherDocument.request_id == payload.request_id))
     if existing:

@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.enrollments.models import StudentEnrollment
 from app.modules.attendance.models import StudentAttendance
 from app.modules.attendance.schemas import AttendanceRead, AttendanceSave
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/school/attendance", tags=["Attendance"])
 @router.get("", response_model=list[AttendanceRead])
 async def list_attendance(
     db: DbSession,
-    user: SchoolAdmin,
+    user: SchoolAccess,
     academic_session_id: uuid.UUID,
     class_id: uuid.UUID,
     attendance_date: date,
@@ -31,7 +31,7 @@ async def list_attendance(
 
 
 @router.post("", response_model=list[AttendanceRead])
-async def save_attendance(payload: AttendanceSave, db: DbSession, user: SchoolAdmin):
+async def save_attendance(payload: AttendanceSave, db: DbSession, user: SchoolAccess):
     student_ids = [entry.student_id for entry in payload.entries]
     valid_ids = set((await db.scalars(select(StudentEnrollment.student_id).where(
         StudentEnrollment.school_id == user.school_id, StudentEnrollment.student_id.in_(student_ids), StudentEnrollment.academic_session_id == payload.academic_session_id,

@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.admissions.models import Student, StudentStatus
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction, ClassMonitor
 from app.modules.enrollments.router import validate_group, require_current_session
@@ -31,7 +31,7 @@ def group_conditions(model, payload, school_id):
     return [model.school_id == school_id, model.academic_session_id == payload.academic_session_id, model.class_id == payload.class_id, model.section_id == payload.section_id]
 
 @router.post('/rearrange-rolls')
-async def rearrange_rolls(payload: RearrangeRequest, db: DbSession, user: SchoolAdmin):
+async def rearrange_rolls(payload: RearrangeRequest, db: DbSession, user: SchoolAccess):
     try:
         await check_group(payload, db, user, lock=True)
         records = (await db.execute(select(StudentEnrollment, Student).join(Student, Student.id == StudentEnrollment.student_id).where(*group_conditions(StudentEnrollment, payload, user.school_id), Student.school_id == user.school_id).with_for_update())).all()
@@ -59,14 +59,14 @@ async def rearrange_rolls(payload: RearrangeRequest, db: DbSession, user: School
         raise
 
 @router.get('/monitor')
-async def get_monitor(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID, class_id: uuid.UUID, section_id: uuid.UUID | None = None):
+async def get_monitor(db: DbSession, user: SchoolAccess, academic_session_id: uuid.UUID, class_id: uuid.UUID, section_id: uuid.UUID | None = None):
     payload = GroupRequest(academic_session_id=academic_session_id, class_id=class_id, section_id=section_id)
     await check_group(payload, db, user)
     monitor = await db.scalar(select(ClassMonitor).where(*group_conditions(ClassMonitor, payload, user.school_id)))
     return {'enrollment_id': monitor.enrollment_id if monitor else None}
 
 @router.post('/monitor')
-async def assign_monitor(payload: MonitorRequest, db: DbSession, user: SchoolAdmin):
+async def assign_monitor(payload: MonitorRequest, db: DbSession, user: SchoolAccess):
     try:
         await check_group(payload, db, user, lock=True)
         monitor = await db.scalar(select(ClassMonitor).where(*group_conditions(ClassMonitor, payload, user.school_id)).with_for_update())

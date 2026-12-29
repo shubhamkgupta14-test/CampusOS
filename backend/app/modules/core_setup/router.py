@@ -14,7 +14,8 @@ from app.modules.root.models import School
 from app.modules.users.models import Teacher, teacher_subjects
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
+from app.core.permissions import allowed
 from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
 from app.modules.core_setup.schemas import (
     ClassCreate, ClassRead, SectionCreate, SectionRead, SessionCreate, SessionRead, SubjectCreate, SubjectRead,
@@ -51,17 +52,17 @@ async def update_item(db: AsyncSession, item: Any, payload: BaseModel):
 
 
 @router.get("/sessions", response_model=list[SessionRead])
-async def sessions(db: DbSession, user: SchoolAdmin):
+async def sessions(db: DbSession, user: SchoolAccess):
     return (await db.scalars(select(AcademicSession).where(AcademicSession.school_id == user.school_id).order_by(AcademicSession.start_date.desc()))).all()
 
 
 @router.post("/sessions", response_model=SessionRead, status_code=201)
-async def add_session(payload: SessionCreate, db: DbSession, user: SchoolAdmin):
+async def add_session(payload: SessionCreate, db: DbSession, user: SchoolAccess):
     return await create_item(db, AcademicSession, payload, user.school_id)
 
 
 @router.put("/sessions/{item_id}", response_model=SessionRead)
-async def edit_session(item_id: uuid.UUID, payload: SessionCreate, db: DbSession, user: SchoolAdmin):
+async def edit_session(item_id: uuid.UUID, payload: SessionCreate, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     item = await tenant_item(db, AcademicSession, item_id, user.school_id)
     if (item.start_date != payload.start_date or item.end_date != payload.end_date) and await db.scalar(select(FeePayment.id).join(StudentEnrollment, StudentEnrollment.id == FeePayment.enrollment_id).where(FeePayment.school_id == user.school_id, StudentEnrollment.academic_session_id == item_id).limit(1)):
@@ -70,7 +71,7 @@ async def edit_session(item_id: uuid.UUID, payload: SessionCreate, db: DbSession
 
 
 @router.post("/sessions/{item_id}/activate", response_model=SessionRead)
-async def activate_session(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def activate_session(item_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     item = await tenant_item(db, AcademicSession, item_id, user.school_id)
     if item.end_date < date.today():
         raise HTTPException(400, 'An expired academic session cannot be activated')
@@ -82,56 +83,56 @@ async def activate_session(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin)
 
 
 @router.get("/classes", response_model=list[ClassRead])
-async def classes(db: DbSession, user: SchoolAdmin):
+async def classes(db: DbSession, user: SchoolAccess):
     return (await db.scalars(select(SchoolClass).where(SchoolClass.school_id == user.school_id).order_by(SchoolClass.name))).all()
 
 
 @router.post("/classes", response_model=ClassRead, status_code=201)
-async def add_class(payload: ClassCreate, db: DbSession, user: SchoolAdmin):
+async def add_class(payload: ClassCreate, db: DbSession, user: SchoolAccess):
     return await create_item(db, SchoolClass, payload, user.school_id)
 
 
 @router.put("/classes/{item_id}", response_model=ClassRead)
-async def edit_class(item_id: uuid.UUID, payload: ClassCreate, db: DbSession, user: SchoolAdmin):
+async def edit_class(item_id: uuid.UUID, payload: ClassCreate, db: DbSession, user: SchoolAccess):
     return await update_item(db, await tenant_item(db, SchoolClass, item_id, user.school_id), payload)
 
 
 @router.get("/sections", response_model=list[SectionRead])
-async def sections(db: DbSession, user: SchoolAdmin):
+async def sections(db: DbSession, user: SchoolAccess):
     return (await db.scalars(select(Section).where(Section.school_id == user.school_id).order_by(Section.name))).all()
 
 
 @router.post("/sections", response_model=SectionRead, status_code=201)
-async def add_section(payload: SectionCreate, db: DbSession, user: SchoolAdmin):
+async def add_section(payload: SectionCreate, db: DbSession, user: SchoolAccess):
     await ensure_class(db, payload.class_id, user.school_id)
     return await create_item(db, Section, payload, user.school_id)
 
 
 @router.put("/sections/{item_id}", response_model=SectionRead)
-async def edit_section(item_id: uuid.UUID, payload: SectionCreate, db: DbSession, user: SchoolAdmin):
+async def edit_section(item_id: uuid.UUID, payload: SectionCreate, db: DbSession, user: SchoolAccess):
     await ensure_class(db, payload.class_id, user.school_id)
     return await update_item(db, await tenant_item(db, Section, item_id, user.school_id), payload)
 
 
 @router.get("/subjects", response_model=list[SubjectRead])
-async def subjects(db: DbSession, user: SchoolAdmin):
+async def subjects(db: DbSession, user: SchoolAccess):
     return (await db.scalars(select(Subject).where(Subject.school_id == user.school_id).order_by(Subject.name))).all()
 
 
 @router.post("/subjects", response_model=SubjectRead, status_code=201)
-async def add_subject(payload: SubjectCreate, db: DbSession, user: SchoolAdmin):
+async def add_subject(payload: SubjectCreate, db: DbSession, user: SchoolAccess):
     payload.code = payload.code.upper()
     return await create_item(db, Subject, payload, user.school_id)
 
 
 @router.put("/subjects/{item_id}", response_model=SubjectRead)
-async def edit_subject(item_id: uuid.UUID, payload: SubjectCreate, db: DbSession, user: SchoolAdmin):
+async def edit_subject(item_id: uuid.UUID, payload: SubjectCreate, db: DbSession, user: SchoolAccess):
     payload.code = payload.code.upper()
     return await update_item(db, await tenant_item(db, Subject, item_id, user.school_id), payload)
 
 
 @router.delete("/{resource}/{item_id}", status_code=204)
-async def remove(resource: str, item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, keep_class: bool = False):
+async def remove(resource: str, item_id: uuid.UUID, db: DbSession, user: SchoolAccess, keep_class: bool = False):
     models = {"sessions": AcademicSession, "classes": SchoolClass, "sections": Section, "subjects": Subject}
     model = models.get(resource)
     if not model:
@@ -156,7 +157,7 @@ async def remove(resource: str, item_id: uuid.UUID, db: DbSession, user: SchoolA
 
 
 @router.get('/sessions/{item_id}/details')
-async def session_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def session_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await tenant_item(db, AcademicSession, item_id, user.school_id)
     students = list((await db.scalars(select(StudentEnrollment).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == item_id))).all())
     class_ids = {s.class_id for s in students}
@@ -167,7 +168,7 @@ async def session_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
 
 
 @router.get('/classes/{item_id}/details')
-async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, section_id: uuid.UUID | None = None):
+async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess, section_id: uuid.UUID | None = None):
     from app.modules.timetable.models import TimetableSlot
     await tenant_item(db, SchoolClass, item_id, user.school_id)
     if section_id:
@@ -196,4 +197,6 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin, se
         entry['period'].append(f'{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][slot.weekday]} P{slot.period_number}')
     for entry in teaching.values():
         entry['period'] = ', '.join(dict.fromkeys(entry['period']))
-    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor, teachers=assignments, timetable_assignments=list(teaching.values()))
+    role = getattr(user, 'role', 'GLOBAL_ADMIN')
+    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor,
+        teachers=assignments if allowed(role, 'subjects') else [], timetable_assignments=list(teaching.values()) if allowed(role, 'timetable') else [])

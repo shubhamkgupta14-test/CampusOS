@@ -12,6 +12,8 @@ from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.modules.auth.models import User
 from app.modules.auth.schemas import AuthenticatedUser
+from app.core.permissions import SCHOOL_ROLES, allowed, request_resource
+from app.modules.root.models import School, SchoolStatus
 
 bearer = HTTPBearer(auto_error=False)
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -42,6 +44,12 @@ async def get_current_user(
     role = payload.get("role")
     if role not in {item.code for item in user.roles}:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Role is no longer assigned")
+    if user.school_id:
+        school = await db.get(School, user.school_id)
+        if not school or school.status != SchoolStatus.ACTIVE:
+            raise HTTPException(403, 'School access is disabled')
+        if role != 'GLOBAL_ADMIN' and (school.bundle_code != 'BASIC' or role not in SCHOOL_ROLES):
+            raise HTTPException(403, 'This school role is unavailable')
     return AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name, bool(payload.get("mfa_setup_required")))
 
 
@@ -59,3 +67,17 @@ def require_role(*allowed: str):
 
 RootUser = Annotated[AuthenticatedUser, Depends(require_role("ROOT"))]
 SchoolAdmin = Annotated[AuthenticatedUser, Depends(require_role("GLOBAL_ADMIN"))]
+
+
+async def require_school_access(request: Request, user: CurrentUserDep, db: DbSession):
+    resource = request_resource(request.url.path, request.method)
+    if not user.school_id or not allowed(user.role, resource, request.method not in {'GET', 'HEAD', 'OPTIONS'}):
+        raise HTTPException(403, 'Insufficient permissions')
+    if resource == 'student_academics' and '/results' in request.url.path and request.method not in {'GET', 'HEAD'} and user.role == 'ACADEMIC_CONTROLLER':
+        from app.modules.root.models import SchoolModule
+        if not await db.scalar(select(SchoolModule.school_id).where(SchoolModule.school_id == user.school_id, SchoolModule.module_code == 'EXAMS')):
+            raise HTTPException(403, 'Exams is not enabled for this school')
+    return user
+
+
+SchoolAccess = Annotated[AuthenticatedUser, Depends(require_school_access)]

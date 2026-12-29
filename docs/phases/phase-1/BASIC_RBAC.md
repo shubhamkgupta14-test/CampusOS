@@ -1,0 +1,74 @@
+# Basic role-based access
+
+Applies to `bundle_code == 'BASIC'`. Root is a separate platform role. School staff use the existing `/login`, cookie/token authentication, environment rules and MFA flow. Teacher records and staff login accounts are separate entities.
+
+## Fixed roles
+
+| Role | Write | Read |
+| --- | --- | --- |
+| GLOBAL_ADMIN | All school operations, Settings/theme and staff accounts | All school modules |
+| CLASS_TEACHER | Attendance mark/update | Dashboard, Sessions, Classes/Sections, Subjects, Students roster, Attendance, Timetable |
+| OFFICE_CLERK | Admissions and student/teacher information | Dashboard, Sessions, Classes/Sections, Subjects, Admissions, student/teacher profiles and document history |
+| FEE_COLLECTOR | Fee collection, payments, receipts | Dashboard, Sessions, Classes/Sections, fee structures, Fee Register and fee student lookup/history |
+| ACADEMIC_CONTROLLER | Sessions, Classes/Sections, Subjects, Timetable, Promotion/Rollover, academic remarks; assessment results when EXAMS is enabled | Dashboard, academic setup, Teachers, Students, Attendance and document history |
+| VIEWER | None | Every Basic module except Settings and user management |
+
+All unspecified access is denied. No custom roles, permission grants or Global Admin assignments exist in the staff management API. The existing Root school-creation/invitation flow remains the way to establish the school administrator.
+
+Office clerks update permanent student information through `PATCH /school/students/{id}/profile`; they cannot delete students, change existing placement through the legacy student PUT endpoint, modify marks or perform rollover. Admissions enrollment still creates placement atomically. Teacher information edits cannot change employee IDs, subject qualification, eligible classes or class-teacher assignments. New teacher information records may be created without teaching assignments.
+
+Viewer and other read-only users can view existing document snapshots/receipts, but cannot generate new documents, edit fee structures or collect payments. Fee preview POST requires collection permission even though it does not persist a payment. Personal account information is managed by Global Admin; each user retains access to their own password/MFA security maintenance. Those self-service security endpoints cannot assign roles or target other users.
+
+## Enforcement
+
+- Every school feature route uses the `SchoolAccess` FastAPI dependency. It maps the actual path/method to the fixed permission matrix; unknown scopes fail closed. Settings/theme and account management retain explicit Global Admin dependencies.
+- Authentication checks active user, current database role membership, active school and Basic eligibility for staff roles on every request. Role changes and deactivation invalidate access with old role tokens immediately. MFA challenges also recheck account/role/school state.
+- All records and queries retain school scoping. A role never changes the tenant used by a query.
+- Read-only roster access does not grant access to full student family profiles. Fee Collectors use fee lookup, not the general student roster/profile endpoint. Clerk teacher profiles omit timetable lessons; clerk student profiles omit assessment results.
+- The Academic Controller assessment-results write permission additionally requires the school's `EXAMS` module. The corresponding UI actions use the same feature gate.
+- Staff cannot read any `/school/settings` or theme management endpoints. `GET /school/branding` supplies only name/code/theme/logo and enabled module codes for the shared shell.
+
+## Settings -> Users
+
+Migration `20261228_0016` inserts the five fixed staff roles. It does not create accounts or alter school data. The base seed also maintains the role catalog.
+
+Endpoints under `/api/v1`, Global Admin only:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/users` | Staff accounts and per-role slots (`used`, `limit`) |
+| POST | `/users` | Create one staff account with full name, email, fixed role and temporary password |
+| PUT | `/users/{id}` | Change name/email/role/activity or optionally set a new temporary password |
+
+Account payloads reject extra fields. Passwords are hashed and are never returned. Global Admin/Root accounts cannot be changed through these staff endpoints, including by another Global Admin. Foreign-school account IDs return 404.
+
+Basic allows at most one account per non-admin role, including inactive accounts. Creation and role updates acquire the same school-row transaction lock before checking occupancy. Concurrent requests cannot claim the same role. A conflict returns HTTP 409 with `detail.code = ROLE_LIMIT_REACHED` and a readable `detail.message`. A forbidden role assignment returns 403.
+
+The Users tab shows five slot cards with 0/1 or 1/1, disables Create for occupied roles and disables occupied destination roles when editing. Existing accounts can be deactivated/reactivated or reassigned to a free role. Changing identity/role/activity requires Save confirmation. Staff never see Settings or these controls.
+
+## Shared shell and dashboards
+
+Navigation and direct page entry use the permission map. Read-only pages omit create/edit/delete controls in tables, detail modals, profile tabs and forms. Read-only fee history omits payment inputs. Attendance readers see recorded statuses instead of editable pills.
+
+- Global Admin/Viewer: school overview, active session, students, teachers, attendance and fee totals. Existing incomplete-setup behavior remains: summary widgets and progress only until setup completes.
+- Class Teacher: today's recorded/unmarked attendance, last-seven-day absent-record count and class/section quick-mark links.
+- Office Clerk: enquiry/application/approved counts, recent admissions and New Enquiry / View Students links.
+- Fee Collector: today's collected amount, session collected/due and a Collect Fees modal shortcut.
+- Academic Controller: active session and class/section/subject counts with timetable/rollover links.
+
+Staff dashboard responses omit unauthorized module details; hiding a widget is not the security boundary.
+
+## Apply and test
+
+From `backend`:
+
+```powershell
+python -m alembic upgrade head
+python -m pytest -q
+python -m scripts.verify_basic_rbac
+python -m ruff check app tests scripts
+```
+
+The verifier creates isolated schools, exercises all six roles against real PostgreSQL/API routes, and removes the schools afterwards. It covers permitted reads and writes, forbidden routes, shared login, concurrent create/update slot claims, inactive slots, role changes, stale tokens, deactivation, escalation attempts, Exams gating, scoped dashboards and tenant isolation. Existing school data is not reseeded.
+
+From `frontend`: `npm test`, `npm run build`, `npm run lint`. Role tests cover all six sidebars/dashboards, direct Settings denial, read-only actions, fee history, staff slots and the absence of Global Admin from assignable roles.

@@ -1,3 +1,5 @@
+import { usePermissions } from '../../core/permissions'
+import { RoleDashboard } from './RoleDashboard'
 import { Check, Users, GraduationCap, BookOpen, School, Trophy, Wallet, ClipboardCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
@@ -7,11 +9,14 @@ import { StatCard } from '../../components/ui/StatCard'
 import { currency } from '../fees/money'
 import { DonutChart, EventCalendar } from './DashboardWidgets'
 
-type Summary = { today: string; active_session: { id: string; name: string } | null; counts: { students: number; teachers: number; classes: number; sections: number; subjects: number; admissions: number }; setup: boolean[]; fees_enabled: boolean; fees: Record<'monthly' | 'annual', { collected: string; due: string }>; attendance: Record<string, number>; top_students: { id: string; name: string; class_name: string; percentage: number }[]; events: { date: string; title: string }[] }
+type Summary = { today: string; active_session: { id: string; name: string } | null; counts: { students: number; teachers: number; classes: number; sections: number; subjects: number; admissions: number }; setup: boolean[]; fees_enabled: boolean; recent_absent_count?: number; today_collected?: string; admission_counts?: Record<string, number>; recent_admissions?: { id: string; name: string; status: string }[]; groups?: { class_id: string; class_name: string; section_id: string | null; section_name: string | null }[]; fees: Record<'monthly' | 'annual', { collected: string; due: string }>; attendance: Record<string, number>; top_students: { id: string; name: string; class_name: string; percentage: number }[]; events: { date: string; title: string }[] }
 export function DashboardPage() {
+  const { role } = usePermissions()
+  const [refresh, setRefresh] = useState(0)
   const [data, setData] = useState<Summary | null>(null), [period, setPeriod] = useState<'monthly' | 'annual'>('monthly'), [failed, setFailed] = useState(false)
-  useEffect(() => { let cancelled = false; void api<Summary>('/school/dashboard').then((summary) => { if (!cancelled) setData(summary) }).catch(() => { if (!cancelled) setFailed(true) }); return () => { cancelled = true } }, [])
+  useEffect(() => { let cancelled = false; void api<Summary>('/school/dashboard').then((summary) => { if (!cancelled) setData(summary) }).catch(() => { if (!cancelled) setFailed(true) }); return () => { cancelled = true } }, [refresh, role])
   if (!data) return <><PageHeader title="Dashboard" description="Your school at a glance" /><p className="p-5 text-sm text-slate-500">{failed ? 'Dashboard could not be loaded. Refresh to try again.' : 'Loading school overview...'}</p></>
+  if (role && !['GLOBAL_ADMIN', 'VIEWER'].includes(role)) return <RoleDashboard role={role} data={data} onChanged={() => setRefresh((value) => value + 1)} />
   const labels = ['Session', 'Classes & sections', 'Subjects', 'Teachers', 'Enrollment'], paths = ['/sessions', '/classes', '/subjects', '/teachers', '/admissions'], current = data.setup.findIndex((done) => !done)
   const cards = [{ label: 'Enrolled students', value: data.counts.students, icon: GraduationCap, to: '/students' }, { label: 'Teachers', value: data.counts.teachers, icon: Users, to: '/teachers' }, { label: 'Classes', value: data.counts.classes, icon: School, to: '/classes' }, { label: 'Open admissions', value: data.counts.admissions, icon: BookOpen, to: '/admissions' }]
   const attendance = [{ label: 'Present', value: data.attendance.PRESENT, color: '#10b981' }, { label: 'Late', value: data.attendance.LATE, color: '#f59e0b' }, { label: 'Absent', value: data.attendance.ABSENT, color: '#f43f5e' }, { label: 'Half-day', value: data.attendance.HALFDAY, color: '#8b5cf6' }, { label: 'Unmarked', value: data.attendance.UNMARKED, color: '#cbd5e1' }]

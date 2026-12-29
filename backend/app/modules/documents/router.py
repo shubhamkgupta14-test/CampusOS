@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.root.models import School, SchoolModule, SchoolStatus
 from app.modules.admissions.models import Student, StudentResult
 from app.modules.enrollments.models import StudentEnrollment
@@ -13,7 +13,7 @@ from app.modules.core_setup.models import AcademicSession, SchoolClass, Section,
 from app.modules.documents.models import StudentDocument
 
 
-async def require_documents(db: DbSession, user: SchoolAdmin):
+async def require_documents(db: DbSession, user: SchoolAccess):
     if not await db.scalar(select(SchoolModule.school_id).join(School, School.id == SchoolModule.school_id).where(SchoolModule.school_id == user.school_id, SchoolModule.module_code == 'CERTIFICATES', School.status == SchoolStatus.ACTIVE)):
         raise HTTPException(403, 'Student documents are not enabled for this school')
 
@@ -40,7 +40,7 @@ def document_read(item):
 
 
 @router.get('/{student_id}/documents')
-async def list_documents(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def list_documents(student_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     if not await db.scalar(select(Student.id).where(Student.id == student_id, Student.school_id == user.school_id)):
         raise HTTPException(404, 'Student not found')
     rows = (await db.scalars(select(StudentDocument).where(StudentDocument.school_id == user.school_id, StudentDocument.student_id == student_id).order_by(StudentDocument.created_at.desc()))).all()
@@ -49,7 +49,7 @@ async def list_documents(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin
 
 
 @router.get('/{student_id}/documents/{document_id}')
-async def get_document(student_id: uuid.UUID, document_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def get_document(student_id: uuid.UUID, document_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     item = await db.scalar(select(StudentDocument).where(StudentDocument.id == document_id, StudentDocument.school_id == user.school_id, StudentDocument.student_id == student_id))
     if not item:
         raise HTTPException(404, 'Student document not found')
@@ -57,7 +57,7 @@ async def get_document(student_id: uuid.UUID, document_id: uuid.UUID, db: DbSess
 
 
 @router.post('/{student_id}/documents', status_code=201)
-async def generate_document(student_id: uuid.UUID, payload: DocumentInput, db: DbSession, user: SchoolAdmin):
+async def generate_document(student_id: uuid.UUID, payload: DocumentInput, db: DbSession, user: SchoolAccess):
     school = await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     data = payload.model_dump(mode='json')
     previous = await db.scalar(select(StudentDocument).where(StudentDocument.school_id == user.school_id, StudentDocument.request_id == payload.request_id))

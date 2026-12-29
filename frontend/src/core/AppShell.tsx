@@ -1,3 +1,4 @@
+import { can, pageResource, roleLabel as labelRole } from './permissions'
 import { Wallet, BookOpen, ClipboardCheck, CalendarDays, ChevronDown, GraduationCap, LayoutDashboard, LogOut, School, Settings, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
@@ -12,7 +13,7 @@ const schoolNav = [
 const rootNav = [['/root/dashboard', 'Dashboard', LayoutDashboard], ['/root/schools', 'Schools', School], ['/root/schools/manage', 'Lifecycle', ShieldCheck]] as const
 
 export function AppShell({ root = false }: { root?: boolean }) {
-  const { user, logout } = useAuth(); const links = root ? rootNav : schoolNav
+  const { user, logout } = useAuth(); const links = root ? rootNav : schoolNav.filter(([path]) => can(user?.role, pageResource(path)))
   const { school } = useTheme()
   const { pathname } = useLocation()
   const schoolName = root ? 'CampusOS' : school?.name || 'School'
@@ -30,7 +31,7 @@ export function AppShell({ root = false }: { root?: boolean }) {
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick)
   }, [profileOpen])
   const initials = user?.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'U'
-  const roleLabel = user?.role === 'ROOT' ? 'Platform owner' : 'Global admin'
+  const roleLabel = user?.role === 'ROOT' ? 'Platform owner' : labelRole(user?.role ?? '')
   return <div className="min-h-screen md:pl-[240px]">
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col text-white md:flex" style={{ background: 'var(--color-sidebar-bg)' }}>
       <div className="flex flex-col items-center gap-3 border-b border-white/10 px-4 py-5" title={schoolName}><div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/10">{typeof school?.theme_config.logo_url === 'string' && /^(https?:|data:image\/)/.test(school.theme_config.logo_url) ? <img src={school.theme_config.logo_url} alt={`${schoolName} logo`} className="h-full w-full object-contain" /> : <School size={32} className="text-white" />}</div><span className="text-center text-sm font-semibold leading-snug">{schoolName}</span></div>

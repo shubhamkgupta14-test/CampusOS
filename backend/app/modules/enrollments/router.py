@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.admissions.models import Student, StudentStatus
 from app.modules.admissions.router import student_read
 from app.modules.admissions.schemas import StudentRead
@@ -58,14 +58,14 @@ def require_current_session(session):
         raise HTTPException(400, 'Choose the current active, unexpired session')
 
 @router.get('/roster', response_model=list[RosterStudent])
-async def roster(db: DbSession, user: SchoolAdmin, session_id: uuid.UUID, class_id: uuid.UUID, section_id: uuid.UUID | None = None):
+async def roster(db: DbSession, user: SchoolAccess, session_id: uuid.UUID, class_id: uuid.UUID, section_id: uuid.UUID | None = None):
     session = await validate_group(db, user.school_id, session_id, class_id, section_id)
     require_current_session(session)
     query = select(Student, StudentEnrollment).join(StudentEnrollment, StudentEnrollment.student_id == Student.id).where(Student.school_id == user.school_id, StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == session_id, StudentEnrollment.class_id == class_id, StudentEnrollment.section_id == section_id, StudentEnrollment.status == StudentStatus.ACTIVE).order_by(func.lower(Student.full_name), Student.id)
     processed = dict((await db.execute(select(PromotionAction.source_enrollment_id, PromotionAction.action).where(PromotionAction.school_id == user.school_id))).all())
     return [RosterStudent(**student_read(student, enrollment).model_dump(), processed_action=processed.get(enrollment.id)) for student, enrollment in (await db.execute(query)).all()]
 
-async def apply_promotion(payload: PromotionRequest, db: DbSession, user: SchoolAdmin):
+async def apply_promotion(payload: PromotionRequest, db: DbSession, user: SchoolAccess):
     # The same school lock is used by admission enrollment and student edits.
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     source_session = await validate_group(db, user.school_id, payload.from_session_id, payload.from_class_id, payload.from_section_id)
@@ -121,7 +121,7 @@ async def apply_promotion(payload: PromotionRequest, db: DbSession, user: School
     return dict(batch_id=batch_id, processed=len(results), skipped=len(payload.entries) - len(results), results=results)
 
 @router.post('/promote')
-async def promote(payload: PromotionRequest, db: DbSession, user: SchoolAdmin):
+async def promote(payload: PromotionRequest, db: DbSession, user: SchoolAccess):
     try:
         return await apply_promotion(payload, db, user)
     except IntegrityError as exc:

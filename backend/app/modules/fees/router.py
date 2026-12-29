@@ -2,7 +2,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.root.models import School, SchoolModule, SchoolStatus
 from app.modules.admissions.models import Student
 from app.modules.core_setup.models import AcademicSession, SchoolClass
@@ -12,7 +12,7 @@ from app.modules.fees.schemas import ComponentInput, CollectionInput
 from app.modules.fees.calculations import money, session_months
 from app.modules.fees.service import ledgers, receipt, collect, allocation_preview
 
-async def require_fees(db: DbSession, user: SchoolAdmin):
+async def require_fees(db: DbSession, user: SchoolAccess):
     enabled = await db.scalar(select(SchoolModule.school_id).join(School, School.id == SchoolModule.school_id).where(SchoolModule.school_id == user.school_id, SchoolModule.module_code == 'FEES_BASIC', School.status == SchoolStatus.ACTIVE))
     if not enabled:
         raise HTTPException(403, 'Basic Fees is not enabled for this school')
@@ -36,7 +36,7 @@ def component_read(item, locked=False):
     return dict(id=str(item.id), academic_session_id=str(item.academic_session_id), class_id=str(item.class_id), name=item.name, kind=item.kind, amount=money(item.amount), locked=locked)
 
 @router.get('/components')
-async def components(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID | None = None):
+async def components(db: DbSession, user: SchoolAccess, academic_session_id: uuid.UUID | None = None):
     query = select(FeeComponent).where(FeeComponent.school_id == user.school_id)
     if academic_session_id:
         query = query.where(FeeComponent.academic_session_id == academic_session_id)
@@ -79,7 +79,7 @@ async def save_component(payload, db, user, item_id=None):
     return component_read(item)
 
 @router.post('/components', status_code=201)
-async def create_component(payload: ComponentInput, db: DbSession, user: SchoolAdmin):
+async def create_component(payload: ComponentInput, db: DbSession, user: SchoolAccess):
     try:
         return await save_component(payload, db, user)
     except IntegrityError as exc:
@@ -87,7 +87,7 @@ async def create_component(payload: ComponentInput, db: DbSession, user: SchoolA
         raise HTTPException(409, 'Only one monthly tuition component is allowed per class/session; names must be unique') from exc
 
 @router.put('/components/{item_id}')
-async def update_component(item_id: uuid.UUID, payload: ComponentInput, db: DbSession, user: SchoolAdmin):
+async def update_component(item_id: uuid.UUID, payload: ComponentInput, db: DbSession, user: SchoolAccess):
     try:
         return await save_component(payload, db, user, item_id)
     except IntegrityError as exc:
@@ -95,7 +95,7 @@ async def update_component(item_id: uuid.UUID, payload: ComponentInput, db: DbSe
         raise HTTPException(409, 'Only one monthly tuition component is allowed per class/session; names must be unique') from exc
 
 @router.delete('/components/{item_id}', status_code=204)
-async def delete_component(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def delete_component(item_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     item = await db.scalar(select(FeeComponent).where(FeeComponent.id == item_id, FeeComponent.school_id == user.school_id))
     if not item:
@@ -107,7 +107,7 @@ async def delete_component(item_id: uuid.UUID, db: DbSession, user: SchoolAdmin)
     return Response(status_code=204)
 
 @router.get('/register')
-async def register(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID):
+async def register(db: DbSession, user: SchoolAccess, academic_session_id: uuid.UUID):
     if not await db.scalar(select(AcademicSession.id).where(AcademicSession.id == academic_session_id, AcademicSession.school_id == user.school_id)):
         raise HTTPException(404, 'Session not found')
     return [row for row in await ledgers(db, user.school_id) if row['academic_session_id'] == str(academic_session_id)]
@@ -118,21 +118,21 @@ async def student_ledger(db, user, student):
     return {'student_id': str(student.id), 'admission_no': student.admission_no, 'name': student.full_name, 'history': history, 'payments': [{'id': str(p.id), 'receipt_no': p.receipt_no, 'paid_at': p.paid_at.isoformat(), 'amount': money(p.amount), 'session_name': p.snapshot['session_name']} for p in payments]}
 
 @router.get('/lookup')
-async def lookup(db: DbSession, user: SchoolAdmin, admission_no: str):
+async def lookup(db: DbSession, user: SchoolAccess, admission_no: str):
     student = await db.scalar(select(Student).where(Student.school_id == user.school_id, func.lower(Student.admission_no) == admission_no.strip().lower()))
     if not student:
         raise HTTPException(404, 'No enrolled student matches this ID')
     return await student_ledger(db, user, student)
 
 @router.get('/students/{student_id}')
-async def history(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def history(student_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     student = await db.scalar(select(Student).where(Student.school_id == user.school_id, Student.id == student_id))
     if not student:
         raise HTTPException(404, 'Student not found')
     return await student_ledger(db, user, student)
 
 @router.post('/preview')
-async def preview(payload: CollectionInput, db: DbSession, user: SchoolAdmin):
+async def preview(payload: CollectionInput, db: DbSession, user: SchoolAccess):
     enrollment = await db.scalar(select(StudentEnrollment).where(StudentEnrollment.id == payload.enrollment_id, StudentEnrollment.school_id == user.school_id))
     if not enrollment:
         raise HTTPException(404, 'Enrollment not found')
@@ -143,7 +143,7 @@ async def preview(payload: CollectionInput, db: DbSession, user: SchoolAdmin):
         raise HTTPException(400, str(exc)) from exc
 
 @router.post('/payments', status_code=201)
-async def payment(payload: CollectionInput, db: DbSession, user: SchoolAdmin):
+async def payment(payload: CollectionInput, db: DbSession, user: SchoolAccess):
     try:
         return await collect(db, user, payload)
     except IntegrityError as exc:
@@ -154,5 +154,5 @@ async def payment(payload: CollectionInput, db: DbSession, user: SchoolAdmin):
         raise
 
 @router.get('/receipts/{payment_id}')
-async def get_receipt(payment_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def get_receipt(payment_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     return await receipt(db, user.school_id, payment_id)

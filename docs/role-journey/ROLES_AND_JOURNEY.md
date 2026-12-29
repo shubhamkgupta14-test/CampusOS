@@ -1,27 +1,37 @@
 # Roles & End-to-End User Journey
 
-## 1. Roles Overview (15 Roles Total, Built Progressively)
+## 1. Current Basic roles
 
-### Phase 1 Roles (Active Now — No Student/Teacher/Parent Portals Yet)
-1. **Root (`ROOT`)** — Platform owner (`school_id = NULL`). Logs in at `/root/login`. Creates schools, picks bundle (`BASIC`/`GROWTH`/`FULL`) + theme, invites initial Global Admin, disables/reactivates schools, and deletes schools cleanly.
-2. **Global Admin (`GLOBAL_ADMIN`)** — School owner (single `school_id`). Logs in at `/login` with `school_code`. Overrides school theme/details, completes mandatory setup (Session → Classes/Sections → Subjects), adds teachers & students, and in Build Step 2 operates office attendance, basic fees, and certificates.
+There are exactly six school roles in Basic. Root (`ROOT`, no school ID) is a separate platform role that logs in at `/root/login`, creates schools/invites the initial Global Admin, controls bundles/themes and manages tenant lifecycle.
 
-### Phase 2 Roles (Connected School Portals)
-3. **Class Teacher / Subject Teacher** — Daily attendance, timetable, homework, marks entry.
-4. **Student** — Own timetable, attendance, homework, marks, fee status.
-5. **Parent / Guardian** — Linked child(ren) tracking, alerts, online fee payment.
-6. **Principal / Vice Principal** — Approvals, result publishing, dashboards.
-7. **IT Admin** — Account invites, resets, technical settings.
-8. **Registrar / Admission Officer** — Inquiries, applications, enrollments.
-9. **Accountant / Finance Officer** — Fee structures, invoicing, collections, dues.
-10. **HR / Receptionist** — Staff attendance, leaves, visitor logs.
+| School role | Write access | Read access |
+| --- | --- | --- |
+| `GLOBAL_ADMIN` | Entire school, Settings/theme, creation/editing/deactivation/assignment of the five staff roles | All school modules |
+| `CLASS_TEACHER` | Attendance mark/update only | Dashboard, Sessions, Classes/Sections, Subjects, Students roster, Attendance, Timetable |
+| `OFFICE_CLERK` | Admissions; permanent student and teacher information | Dashboard, Sessions, Classes/Sections, Subjects, Admissions, student/teacher information and document history |
+| `FEE_COLLECTOR` | Fee collection/payments/receipts only | Dashboard, Sessions, Classes/Sections, fee structures, Fee Register and student lookup through fees |
+| `ACADEMIC_CONTROLLER` | Sessions, Classes/Sections, Subjects, Timetable, Promotion/Rollover, academic remarks and Exams/Marks when enabled | Dashboard, Teachers, Students, Attendance and academic records |
+| `VIEWER` | None | All Basic modules except Settings/user management |
 
-### Phase 4 Roles (Add-On Modules)
-11. **Librarian** (`LIBRARY`)
-12. **Transport Manager** (`TRANSPORT`)
-13. **Hostel Warden** (`HOSTEL`)
-14. **Clinic Nurse / Doctor** (`CLINIC`)
-15. **Store / Asset Manager** (`INVENTORY`)
+All roles use `/login` with school code, email and password, the same shell and the normal environment-dependent MFA flow. Basic staff access does not enable the broader Growth student/parent/teacher portals. Teacher records are distinct from login accounts.
+
+Global Admin opens Settings -> Users to manage the five fixed staff accounts. Basic permits **one user per staff role**, including inactive accounts. The UI displays 0/1 or 1/1 and disables occupied Create slots. Both creation and role-update APIs enforce the limit transactionally and return `409` with `detail.code = ROLE_LIMIT_REACHED`. Deactivated accounts retain their slots; edit/reactivate them or reassign to a free role. Only Global Admin can use these management endpoints. They do not allow assignment of Root, Global Admin, custom roles or arbitrary permissions, or editing an existing administrator account.
+
+Class Teachers cannot access Fees, Admissions, Teachers, Promotion or Settings. Office Clerks cannot access Fees, Attendance, Timetable, Promotion or Settings. Fee Collectors cannot edit fee structures or access Admissions, Teachers, Attendance, Timetable, Subjects, Promotion, Settings or the general student profile/roster API. Academic Controllers cannot access Fees, Admissions or Settings. Viewer has no school mutation controls or write APIs. Personal account identity is admin-managed; each user can maintain their own password/MFA without access to other users or role assignment.
+
+All school routes check permissions in FastAPI dependencies and retain tenant scoping. Unauthorized modules/writes return 403. Role changes and deactivation are checked against current database state on every request. Staff branding comes from a separate read-only endpoint; Settings stays blocked and hidden. See [Basic RBAC](../phases/phase-1/BASIC_RBAC.md) for exact endpoints, boundary rules and verification.
+
+### Dashboards
+
+- Global Admin / Viewer: full school overview, students/teachers, active session, attendance and fee totals. During incomplete setup show only summary widgets and progress; after completion show analytics and hide progress.
+- Class Teacher: today's attendance/unmarked summary, class/section quick-mark shortcuts and recent absent records.
+- Office Clerk: pending enquiries/applications, recent admissions, New Enquiry and View Students.
+- Fee Collector: today's collection, session collected/due and Collect Fees.
+- Academic Controller: active session and class/section/subject counts, timetable and rollover shortcuts.
+
+### Future roles
+
+Growth portals and future roles (Student, Parent, Principal, IT Admin, Registrar, Accountant, HR) and add-on operators (Librarian, Transport Manager, Hostel Warden, Clinic Nurse, Store Manager) remain outside this Basic role catalog. They cannot inherit Global Admin permissions through a custom role.
 
 ## 2. End-to-End User Journey (Phase 1 Scope)
 

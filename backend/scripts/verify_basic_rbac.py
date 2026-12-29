@@ -1,0 +1,168 @@
+"""Real PostgreSQL/API checks for all Basic roles; isolated schools are removed."""
+import asyncio
+import calendar
+import uuid
+from datetime import date, timedelta
+
+import httpx
+from sqlalchemy import delete
+
+from app import models  # noqa: F401
+from app.core.db import SessionLocal, engine
+from app.core.security import create_access_token, hash_password, decode_access_token
+from app.main import app
+from app.modules.auth.models import User, Role
+from app.modules.root.models import School, SchoolModule
+from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
+from app.modules.admissions.models import Student
+from app.modules.enrollments.models import StudentEnrollment
+from app.modules.users.models import Teacher, teacher_subjects
+from app.modules.fees.models import FeeComponent
+from scripts.rbac_cases import READ_CASES, WRITE_CASES
+
+
+async def main():
+    ids = {key: uuid.uuid4() for key in ['school','foreign','admin','other_admin','session','class','section','subject','student','enrollment','teacher','next_session']}
+    code = f'RBAC-{ids["school"].hex[:10].upper()}'
+    password = 'Rbac-test-' + uuid.uuid4().hex
+    today = date.today()
+    try:
+        async with SessionLocal() as db:
+            admin_role = await db.get(Role, 'GLOBAL_ADMIN')
+            assert admin_role, 'Run the base seed and migrations first'
+            db.add_all([School(id=ids['school'], school_code=code, name='RBAC isolated school', bundle_code='BASIC'), School(id=ids['foreign'], school_code=code+'-OTHER', name='RBAC other school', bundle_code='BASIC')])
+            await db.flush()
+            db.add_all([User(id=ids['admin'], school_id=ids['school'], full_name='Test Admin', email='admin@example.com', password_hash=hash_password(password), must_set_password=False, roles=[admin_role]), User(id=ids['other_admin'], school_id=ids['foreign'], full_name='Other Admin', email='admin@example.com', password_hash=hash_password(password), roles=[admin_role])])
+            db.add_all([SchoolModule(school_id=ids['school'], module_code=module) for module in ['CORE_SETUP','ADMISSIONS','SIS','ATTENDANCE','FEES_BASIC','CERTIFICATES']])
+            db.add(AcademicSession(id=ids['session'], school_id=ids['school'], name='Test current', start_date=today.replace(day=1), end_date=today.replace(day=calendar.monthrange(today.year,today.month)[1]), is_active=True))
+            db.add(AcademicSession(id=ids['next_session'], school_id=ids['school'], name='Test next', start_date=today+timedelta(days=365), end_date=today+timedelta(days=395)))
+            db.add(SchoolClass(id=ids['class'], school_id=ids['school'], name='5'))
+            db.add(Subject(id=ids['subject'], school_id=ids['school'], name='Math', code='MATH'))
+            await db.flush()
+            db.add(Section(id=ids['section'], school_id=ids['school'], class_id=ids['class'], name='A'))
+            db.add(Student(id=ids['student'], school_id=ids['school'], admission_no='RBAC-S-0001', full_name='Test Student', guardian_name='Test Guardian', guardian_phone='9000000000'))
+            await db.flush()
+            db.add(StudentEnrollment(id=ids['enrollment'], school_id=ids['school'], student_id=ids['student'], academic_session_id=ids['session'], class_id=ids['class'], section_id=ids['section'], roll_no=1))
+            db.add(Teacher(id=ids['teacher'], school_id=ids['school'], employee_code='RBAC-T-0001', full_name='Test Teacher', eligible_class_ids=[str(ids['class'])]))
+            db.add(FeeComponent(school_id=ids['school'], academic_session_id=ids['session'], class_id=ids['class'], name='Tuition', kind='MONTHLY', amount=150))
+            await db.flush()
+            await db.execute(teacher_subjects.insert().values(teacher_id=ids['teacher'], subject_id=ids['subject']))
+            await db.commit()
+        def token(user_id, role, school_id=None):
+            return {'Authorization': 'Bearer ' + create_access_token(user_id=str(user_id), role=role, school_id=str(school_id or ids['school']))}
+        admin = token(ids['admin'], 'GLOBAL_ADMIN')
+        accounts = {}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url='http://testserver') as client:
+            async def create(role, suffix=''):
+                return await client.post('/api/v1/users', headers=admin, json=dict(full_name=role, email=f'{role.lower()}{suffix}@example.com', role=role, password=password))
+            results = await asyncio.gather(create('CLASS_TEACHER','one'), create('CLASS_TEACHER','two'))
+            assert sorted(result.status_code for result in results) == [201,409], [result.text for result in results]
+            conflict = next(result for result in results if result.status_code == 409)
+            assert conflict.json()['detail']['code'] == 'ROLE_LIMIT_REACHED'
+            accounts['CLASS_TEACHER'] = next(result.json() for result in results if result.status_code == 201)
+            # A successful reassignment invalidates the old role's live token.
+            initial = await create('FEE_COLLECTOR','moving')
+            assert initial.status_code == 201, initial.text
+            moving = initial.json()
+            stale = token(moving['id'], 'FEE_COLLECTOR')
+            moved = await client.put(f'/api/v1/users/{moving["id"]}', headers=admin, json={**{key:moving[key] for key in ['full_name','email','is_active']}, 'role':'VIEWER'})
+            assert moved.status_code == 200, moved.text
+            assert (await client.get('/api/v1/school/fees/components', headers=stale)).status_code == 401
+            accounts['VIEWER'] = moved.json()
+            # Both source accounts compete for the same empty destination role.
+            candidates = [accounts['CLASS_TEACHER'], accounts['VIEWER']]
+            async def reassign(candidate):
+                return await client.put(f'/api/v1/users/{candidate["id"]}', headers=admin, json={**{key:candidate[key] for key in ['full_name','email','is_active']}, 'role':'OFFICE_CLERK'})
+            updated = await asyncio.gather(*(reassign(candidate) for candidate in candidates))
+            assert sorted(response.status_code for response in updated) == [200,409], [response.text for response in updated]
+            assert next(response for response in updated if response.status_code==409).json()['detail']['code']=='ROLE_LIMIT_REACHED'
+            accounts = {row['role']:row for row in (await client.get('/api/v1/users', headers=admin)).json()['users']}
+            for role in ['CLASS_TEACHER','OFFICE_CLERK','FEE_COLLECTOR','ACADEMIC_CONTROLLER','VIEWER']:
+                if role in accounts:
+                    continue
+                response = await create(role)
+                assert response.status_code == 201, response.text
+                accounts[role] = response.json()
+            headers = {'GLOBAL_ADMIN':admin, **{role:token(account['id'],role) for role,account in accounts.items()}}
+            query = dict(academic_session_id=str(ids['session']), session_id=str(ids['session']), class_id=str(ids['class']), section_id=str(ids['section']), attendance_date=today.isoformat(), admission_no='RBAC-S-0001')
+            for role, credentials in headers.items():
+                for path, permitted in READ_CASES:
+                    response = await client.get('/api/v1'+path.format(**ids), headers=credentials, params=query)
+                    assert response.status_code == (200 if role in permitted else 403), (role,path,response.status_code,response.text[:400])
+                for method, path, permitted in WRITE_CASES:
+                    if role not in permitted:
+                        response = await client.request(method, '/api/v1'+path.format(**ids), headers=credentials, json={})
+                        assert response.status_code == 403, (role,method,path,response.status_code,response.text[:400])
+                login = await client.post('/api/v1/auth/login', json=dict(school_code=code, email='admin@example.com' if role == 'GLOBAL_ADMIN' else accounts[role]['email'], password=password))
+                assert login.status_code == 200, (role,login.text)
+                value=login.json()
+                issued=value.get('mfa_challenge_token') or value['access_token']
+                assert decode_access_token(issued)['role'] == role
+            slots=(await client.get('/api/v1/users',headers=admin)).json()['slots']
+            assert all(slot['used']==slot['limit']==1 for slot in slots)
+            viewer=accounts['VIEWER']
+            edit={key:viewer[key] for key in ['full_name','email','role','is_active']}
+            assert (await client.put(f'/api/v1/users/{viewer["id"]}',headers=admin,json={**edit,'role':'CLASS_TEACHER'})).status_code == 409
+            assert (await client.put(f'/api/v1/users/{viewer["id"]}',headers=admin,json={**edit,'role':'GLOBAL_ADMIN'})).status_code == 403
+            assert (await client.put(f'/api/v1/users/{ids["admin"]}',headers=admin,json=edit)).status_code == 403
+            assert (await client.put(f'/api/v1/users/{ids["other_admin"]}',headers=admin,json=edit)).status_code == 404
+            assert (await client.put(f'/api/v1/users/{viewer["id"]}',headers=admin,json={**edit,'is_active':False})).status_code == 200
+            assert (await client.get('/api/v1/school/dashboard',headers=headers['VIEWER'])).status_code == 401
+            duplicate=await create('VIEWER','duplicate')
+            assert duplicate.status_code==409 and duplicate.json()['detail']['code']=='ROLE_LIMIT_REACHED'
+            assert (await client.put(f'/api/v1/users/{viewer["id"]}',headers=admin,json=edit)).status_code==200
+            for role in ['GLOBAL_ADMIN','ROOT','CUSTOM_ADMIN']:
+                assert (await create(role)).status_code==403
+            spoofed=token(accounts['CLASS_TEACHER']['id'],'GLOBAL_ADMIN')
+            assert (await client.get('/api/v1/users',headers=spoofed)).status_code==401
+            attendance={key:query[key] for key in ['academic_session_id','class_id','section_id','attendance_date']}
+            assert (await client.post('/api/v1/school/attendance',headers=headers['CLASS_TEACHER'],json={**attendance,'entries':[dict(student_id=str(ids['student']),status='PRESENT')]})).status_code==200
+            assert (await client.post('/api/v1/school/admissions',headers=headers['OFFICE_CLERK'],json=dict(student_name='New Enquiry',target_class_id=str(ids['class']),guardian_name='Guardian',guardian_phone='9000000000'))).status_code==201
+            profile=dict(full_name='Updated Student',guardian_name='Guardian',guardian_phone='9000000000',profile={})
+            assert (await client.patch(f'/api/v1/school/students/{ids["student"]}/profile',headers=headers['OFFICE_CLERK'],json=profile)).status_code==200
+            teacher_info=dict(employee_code='RBAC-T-0001', full_name='Updated Teacher', subject_ids=[str(ids['subject'])], eligible_class_ids=[str(ids['class'])], profile={'designation':'Senior Teacher'})
+            assert (await client.put(f'/api/v1/school/teachers/{ids["teacher"]}',headers=headers['OFFICE_CLERK'],json=teacher_info)).status_code==200
+            assert (await client.put(f'/api/v1/school/teachers/{ids["teacher"]}',headers=headers['OFFICE_CLERK'],json={**teacher_info,'subject_ids':[]})).status_code==403
+            payment=await client.post('/api/v1/school/fees/payments',headers=headers['FEE_COLLECTOR'],json=dict(request_id=str(uuid.uuid4()),enrollment_id=str(ids['enrollment']),tuition_amount='50',mode='CASH'))
+            assert payment.status_code==201,payment.text
+            for role,credentials in headers.items():
+                receipt=await client.get(f'/api/v1/school/fees/receipts/{payment.json()["id"]}',headers=credentials)
+                assert receipt.status_code==(200 if role in {'GLOBAL_ADMIN','FEE_COLLECTOR','VIEWER'} else 403)
+            subject=await client.post('/api/v1/school/setup/subjects',headers=headers['ACADEMIC_CONTROLLER'],json=dict(name='Science',code='SCI'))
+            assert subject.status_code==201,subject.text
+            timetable=await client.post('/api/v1/school/timetable/generate-school',headers=headers['ACADEMIC_CONTROLLER'],json=dict(academic_session_id=str(ids['session']),weekdays=[0],periods_per_day=1,start_time='09:00',period_duration=40,requirements=[dict(class_id=str(ids['class']),section_id=str(ids['section']),subject_id=str(ids['subject']),teacher_id=str(ids['teacher']),periods_per_week=1)]))
+            assert timetable.status_code==201,timetable.text
+            assert (await client.get(f'/api/v1/school/teachers/{ids["teacher"]}',headers=headers['OFFICE_CLERK'])).json()['schedule']==[]
+            assert len((await client.get(f'/api/v1/school/teachers/{ids["teacher"]}',headers=headers['ACADEMIC_CONTROLLER'])).json()['schedule'])==1
+            for role in ['OFFICE_CLERK','FEE_COLLECTOR']:
+                detail=(await client.get(f'/api/v1/school/setup/classes/{ids["class"]}/details',headers=headers[role],params={'section_id':str(ids['section'])})).json()
+                assert detail['timetable_assignments']==[]
+                if role=='FEE_COLLECTOR':
+                    assert detail['teachers']==[]
+            rollover=await client.post('/api/v1/school/enrollments/promote',headers=headers['ACADEMIC_CONTROLLER'],json=dict(from_session_id=str(ids['session']),from_class_id=str(ids['class']),from_section_id=str(ids['section']),to_session_id=str(ids['next_session']),entries=[dict(enrollment_id=str(ids['enrollment']),action='DETAIN')]))
+            assert rollover.status_code==200,rollover.text
+            result=dict(enrollment_id=str(ids['enrollment']),subject_id=str(ids['subject']),assessment_name='Test',marks_obtained='80',maximum_marks='100')
+            assert (await client.post(f'/api/v1/school/students/{ids["student"]}/results',headers=headers['ACADEMIC_CONTROLLER'],json=result)).status_code==403
+            async with SessionLocal() as db:
+                db.add(SchoolModule(school_id=ids['school'],module_code='EXAMS'))
+                await db.commit()
+            assert (await client.post(f'/api/v1/school/students/{ids["student"]}/results',headers=headers['ACADEMIC_CONTROLLER'],json=result)).status_code==201
+            for role,credentials in headers.items():
+                dashboard=(await client.get('/api/v1/school/dashboard',headers=credentials)).json()
+                assert dashboard['role']==role
+                if role in {'CLASS_TEACHER','OFFICE_CLERK','ACADEMIC_CONTROLLER'}:
+                    assert dashboard['fees']['annual']=={'collected':'0.00','due':'0.00'}
+                if role=='FEE_COLLECTOR':
+                    assert dashboard['today_collected']=='50.00'
+            other=token(ids['other_admin'],'GLOBAL_ADMIN',ids['foreign'])
+            assert (await client.get(f'/api/v1/school/students/{ids["student"]}',headers=other)).status_code==404
+        print('PASS: all six roles, shared login, allowed reads/writes, forbidden APIs, role-slot races, role updates, deactivation, admin escalation, feature gating, scoped dashboards and tenant isolation.')
+    finally:
+        async with SessionLocal() as db:
+            await db.execute(delete(School).where(School.id.in_([ids['school'],ids['foreign']])))
+            await db.commit()
+        await engine.dispose()
+
+
+if __name__=='__main__':
+    asyncio.run(main())

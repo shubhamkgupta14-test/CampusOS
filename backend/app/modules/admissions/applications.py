@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select, func
 from app.modules.core_setup.models import SchoolClass, AcademicSession
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.core.human_id import make_human_id
 from app.modules.root.models import School
 from app.modules.admissions.models import AdmissionApplication, Student
@@ -34,10 +34,10 @@ class Transition(BaseModel):
     status: Literal['APPLIED', 'APPROVED', 'REJECTED']
     documents_checked: bool = False
 @router.get('', response_model=list[ApplicationRead])
-async def list_applications(db: DbSession, user: SchoolAdmin):
+async def list_applications(db: DbSession, user: SchoolAccess):
     return (await db.scalars(select(AdmissionApplication).where(AdmissionApplication.school_id == user.school_id).order_by(AdmissionApplication.created_at.desc()))).all()
 @router.post('', response_model=ApplicationRead, status_code=201)
-async def create_application(payload: ApplicationCreate, db: DbSession, user: SchoolAdmin):
+async def create_application(payload: ApplicationCreate, db: DbSession, user: SchoolAccess):
     target = await db.scalar(select(SchoolClass.id).where(SchoolClass.id == payload.target_class_id, SchoolClass.school_id == user.school_id))
     if not target:
         raise HTTPException(400, 'Invalid target class')
@@ -54,7 +54,7 @@ async def get_application(item_id, db, user):
         raise HTTPException(404, 'Application not found')
     return item
 @router.patch('/{item_id}', response_model=ApplicationRead)
-async def transition(item_id: uuid.UUID, payload: Transition, db: DbSession, user: SchoolAdmin):
+async def transition(item_id: uuid.UUID, payload: Transition, db: DbSession, user: SchoolAccess):
     item = await get_application(item_id, db, user)
     allowed = {'ENQUIRY': {'APPLIED', 'REJECTED'}, 'APPLIED': {'APPROVED', 'REJECTED'}, 'APPROVED': {'REJECTED'}}
     if payload.status not in allowed.get(item.status, set()):
@@ -64,7 +64,7 @@ async def transition(item_id: uuid.UUID, payload: Transition, db: DbSession, use
     await db.commit()
     return item
 @router.post('/{item_id}/enroll', response_model=ApplicationRead)
-async def enroll(item_id: uuid.UUID, payload: EnrollmentRequest, db: DbSession, user: SchoolAdmin):
+async def enroll(item_id: uuid.UUID, payload: EnrollmentRequest, db: DbSession, user: SchoolAccess):
     item = await get_application(item_id, db, user)
     if item.status != 'APPROVED' or item.student_id:
         raise HTTPException(409, 'Only an approved, unenrolled application can be enrolled')

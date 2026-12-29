@@ -10,6 +10,8 @@ When Root creates a school, they select a **Bundle** (`BASIC`, `GROWTH`, or `FUL
 | **Growth** *(Connected School)* | `GROWTH` | Growing schools (200–1,000 students) wanting portals & automation | ~₹10–₹15/student/month | Everything in **Basic** + `PORTALS` (Teacher, Student, Parent logins), `FEES_ONLINE` (payment gateway), `TIMETABLE`, `HOMEWORK`, `EXAMS`, `NOTIFICATIONS` |
 | **Full / Enterprise** | `FULL` | Large schools & multi-branch groups (500–2,000+ students) | ~₹15–₹25+/student/month | Everything in **Growth** + `LMS`, `HR_PAYROLL`, `ACCOUNTING`, `ANALYTICS`, `AUDIT_LOGS`, `MULTI_BRANCH` |
 
+Basic staff access: Global Admin plus Class Teacher, Office Clerk, Fee Collector, Academic Controller and Viewer use the shared school login with fixed module permissions. There is at most one account per staff role. This does not enable Growth self-service portals. See [Basic RBAC](../phases/phase-1/BASIC_RBAC.md).
+
 ## 2. Optional Plug-In Add-Ons (Toggled Separately by Root)
 | Add-On Module | Code | Indicative Pricing |
 | :--- | :--- | :--- |

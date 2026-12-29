@@ -1,5 +1,23 @@
 # CampusOS Setup
 
+
+## Basic staff users
+
+1. From `backend`, run `python -m alembic upgrade head`.
+2. Sign in as Global Admin for the Basic school.
+3. Open Settings -> Users.
+4. Create an available staff role with name, email and a temporary password.
+5. Use the same `/login` page for staff. Follow MFA when required.
+6. Use Edit to change role, deactivate/reactivate or set a new temporary password.
+7. A 1/1 slot cannot create another user. Inactive users keep their slots.
+
+Verify all six roles using isolated test schools:
+
+```powershell
+python -m scripts.verify_basic_rbac
+```
+
+This verification removes its temporary schools and does not reseed existing school data.
 ## Prerequisites
 
 - Docker Desktop

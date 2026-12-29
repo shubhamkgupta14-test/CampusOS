@@ -4,7 +4,7 @@ from typing import Annotated
 from types import SimpleNamespace
 from fastapi import APIRouter, HTTPException, Response, Query
 from sqlalchemy import select, delete
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.root.models import School, SchoolStatus
 from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
 from app.modules.users.models import Teacher, teacher_subjects
@@ -31,7 +31,7 @@ async def active_session(db, school_id, session_id):
 
 
 @router.get('')
-async def list_timetable(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID):
+async def list_timetable(db: DbSession, user: SchoolAccess, academic_session_id: uuid.UUID):
     await active_session(db, user.school_id, academic_session_id)
     rows = (await db.execute(select(TimetableSlot, SchoolClass.name, Section.name, Subject.name, Teacher.full_name)
         .join(SchoolClass, SchoolClass.id == TimetableSlot.class_id).outerjoin(Section, Section.id == TimetableSlot.section_id)
@@ -43,14 +43,14 @@ async def list_timetable(db: DbSession, user: SchoolAdmin, academic_session_id: 
 
 
 @router.get('/plans')
-async def list_plans(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID):
+async def list_plans(db: DbSession, user: SchoolAccess, academic_session_id: uuid.UUID):
     await active_session(db, user.school_id, academic_session_id)
     plans = (await db.scalars(select(TimetablePlan).where(TimetablePlan.school_id == user.school_id, TimetablePlan.academic_session_id == academic_session_id))).all()
     return [dict(class_id=str(plan.class_id), section_id=str(plan.section_id) if plan.section_id else None, **plan.configuration) for plan in plans]
 
 
 @router.post('/generate', status_code=201)
-async def generate(payload: TimetableGenerate, db: DbSession, user: SchoolAdmin, whole_school: bool = False):
+async def generate(payload: TimetableGenerate, db: DbSession, user: SchoolAccess, whole_school: bool = False):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     await active_session(db, user.school_id, payload.academic_session_id)
     for model, attr in [(SchoolClass, 'class_id'), (Subject, 'subject_id'), (Teacher, 'teacher_id')]:
@@ -107,7 +107,7 @@ async def generate(payload: TimetableGenerate, db: DbSession, user: SchoolAdmin,
 
 
 @router.post('/generate-school', status_code=201)
-async def generate_school(payload: TimetableGenerate, db: DbSession, user: SchoolAdmin):
+async def generate_school(payload: TimetableGenerate, db: DbSession, user: SchoolAccess):
     return await generate(payload, db, user, whole_school=True)
 
 
@@ -129,7 +129,7 @@ async def cell_context(payload, db, user):
 
 
 @router.get('/available-teachers')
-async def available_teachers(db: DbSession, user: SchoolAdmin, academic_session_id: uuid.UUID, class_id: uuid.UUID,
+async def available_teachers(db: DbSession, user: SchoolAccess, academic_session_id: uuid.UUID, class_id: uuid.UUID,
     weekday: Annotated[int, Query(ge=0, le=6)], period_number: Annotated[int, Query(ge=1, le=12)], subject_id: uuid.UUID, section_id: uuid.UUID | None = None):
     payload = CellCoordinate(academic_session_id=academic_session_id, class_id=class_id, section_id=section_id, weekday=weekday, period_number=period_number)
     days, window, edited, remaining = await cell_context(payload, db, user)
@@ -170,7 +170,7 @@ async def available_teachers(db: DbSession, user: SchoolAdmin, academic_session_
 
 
 @router.put('/cell/swap')
-async def swap_cell(payload: CellSwap, db: DbSession, user: SchoolAdmin):
+async def swap_cell(payload: CellSwap, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     days, _, edited, remaining = await cell_context(payload, db, user)
     source = next((row for row in edited if row.weekday == payload.weekday), None)
@@ -189,7 +189,7 @@ async def swap_cell(payload: CellSwap, db: DbSession, user: SchoolAdmin):
 
 
 @router.put('/cell')
-async def update_cell(payload: CellUpdate, db: DbSession, user: SchoolAdmin):
+async def update_cell(payload: CellUpdate, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     days, window, edited, remaining = await cell_context(payload, db, user)
     if payload.subject_id:
@@ -211,7 +211,7 @@ async def update_cell(payload: CellUpdate, db: DbSession, user: SchoolAdmin):
 
 
 @router.delete('/{slot_id}', status_code=204)
-async def delete_period(slot_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def delete_period(slot_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     slot = await db.scalar(select(TimetableSlot).where(TimetableSlot.id == slot_id, TimetableSlot.school_id == user.school_id))
     if not slot:

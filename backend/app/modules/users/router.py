@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.core_setup.models import Section, Subject, SchoolClass, AcademicSession
 from app.modules.users.models import Teacher, TeacherDocument, teacher_subjects
 from app.modules.timetable.models import TimetableSlot
@@ -47,13 +47,13 @@ async def teacher_read(db: DbSession, teacher: Teacher) -> TeacherRead:
 
 
 @router.get("", response_model=list[TeacherRead])
-async def list_teachers(db: DbSession, user: SchoolAdmin):
+async def list_teachers(db: DbSession, user: SchoolAccess):
     teachers = (await db.scalars(select(Teacher).where(Teacher.school_id == user.school_id).order_by(Teacher.full_name))).all()
     return [await teacher_read(db, item) for item in teachers]
 
 
 @router.get('/{teacher_id}')
-async def teacher_details(teacher_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def teacher_details(teacher_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     teacher = await teacher_or_404(db, teacher_id, user.school_id)
     data = (await teacher_read(db, teacher)).model_dump(mode='json')
     schedule = (await db.execute(select(TimetableSlot, AcademicSession.name, SchoolClass.name, Section.name, Subject.name)
@@ -62,16 +62,20 @@ async def teacher_details(teacher_id: uuid.UUID, db: DbSession, user: SchoolAdmi
         .where(TimetableSlot.school_id == user.school_id, TimetableSlot.teacher_id == teacher.id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today())
         .order_by(TimetableSlot.weekday, TimetableSlot.start_minute))).all()
     data.update(profile=teacher.profile_data, schedule=[dict(id=str(slot.id), session_name=session, class_name=school_class, section_name=section,
-        subject_name=subject, weekday=slot.weekday, period_number=slot.period_number, start_minute=slot.start_minute, end_minute=slot.end_minute) for slot, session, school_class, section, subject in schedule])
+        subject_name=subject, weekday=slot.weekday, period_number=slot.period_number, start_minute=slot.start_minute, end_minute=slot.end_minute) for slot, session, school_class, section, subject in schedule] if getattr(user, 'role', 'GLOBAL_ADMIN') != 'OFFICE_CLERK' else [])
     return data
 
 
 @router.post("", response_model=TeacherRead, status_code=201)
-async def add_teacher(payload: TeacherCreate, db: DbSession, user: SchoolAdmin):
+async def add_teacher(payload: TeacherCreate, db: DbSession, user: SchoolAccess):
     school = await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    if getattr(user, 'role', 'GLOBAL_ADMIN') == 'OFFICE_CLERK' and (payload.subject_ids or payload.assigned_class_id or payload.eligible_class_ids):
+        raise HTTPException(403, 'Office clerks can create teacher information, not teaching assignments')
     await validate_links(payload, db, user.school_id)
     data = payload.model_dump(exclude={"subject_ids", 'profile', 'eligible_class_ids'})
     data['eligible_class_ids'] = [str(value) for value in (payload.eligible_class_ids if payload.eligible_class_ids is not None else (await db.scalars(select(SchoolClass.id).where(SchoolClass.school_id == user.school_id))).all())]
+    if getattr(user, 'role', 'GLOBAL_ADMIN') == 'OFFICE_CLERK':
+        data['eligible_class_ids'] = []
     data['profile_data'] = payload.profile.model_dump(mode='json') if payload.profile else {}
     if not data.get("employee_code"):
         existing = (await db.scalars(select(Teacher.employee_code).where(Teacher.school_id == user.school_id))).all()
@@ -92,9 +96,13 @@ async def add_teacher(payload: TeacherCreate, db: DbSession, user: SchoolAdmin):
 
 
 @router.put("/{teacher_id}", response_model=TeacherRead)
-async def edit_teacher(teacher_id: uuid.UUID, payload: TeacherCreate, db: DbSession, user: SchoolAdmin):
+async def edit_teacher(teacher_id: uuid.UUID, payload: TeacherCreate, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     teacher = await teacher_or_404(db, teacher_id, user.school_id)
+    if getattr(user, 'role', 'GLOBAL_ADMIN') == 'OFFICE_CLERK':
+        existing_subjects = set((await db.scalars(select(teacher_subjects.c.subject_id).where(teacher_subjects.c.teacher_id == teacher.id))).all())
+        if set(payload.subject_ids) != existing_subjects or payload.assigned_class_id != teacher.assigned_class_id or payload.assigned_section_id != teacher.assigned_section_id or (payload.eligible_class_ids is not None and set(map(str, payload.eligible_class_ids)) != set(teacher.eligible_class_ids or [])) or (payload.employee_code is not None and payload.employee_code != teacher.employee_code):
+            raise HTTPException(403, 'Office clerks cannot change teaching assignments or employee IDs')
     await validate_links(payload, db, user.school_id)
     eligible = [str(value) for value in payload.eligible_class_ids] if payload.eligible_class_ids is not None else teacher.eligible_class_ids
     scheduled = (await db.scalars(select(TimetableSlot).join(AcademicSession, AcademicSession.id == TimetableSlot.academic_session_id).where(TimetableSlot.school_id == user.school_id, TimetableSlot.teacher_id == teacher.id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today()))).all()
@@ -103,6 +111,8 @@ async def edit_teacher(teacher_id: uuid.UUID, payload: TeacherCreate, db: DbSess
     if payload.assigned_class_id and eligible is not None and str(payload.assigned_class_id) not in eligible:
         raise HTTPException(400, 'The class-teacher assignment must be within eligible teaching classes')
     for key, value in payload.model_dump(exclude={"subject_ids", 'profile', 'eligible_class_ids'}).items():
+        if key == 'employee_code' and value is None:
+            continue
         setattr(teacher, key, value)
     teacher.eligible_class_ids = eligible
     if payload.profile is not None:
@@ -120,7 +130,7 @@ async def edit_teacher(teacher_id: uuid.UUID, payload: TeacherCreate, db: DbSess
 
 
 @router.delete("/{teacher_id}", status_code=204)
-async def remove_teacher(teacher_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def remove_teacher(teacher_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     if await db.scalar(select(TeacherDocument.id).where(TeacherDocument.school_id == user.school_id, TeacherDocument.teacher_id == teacher_id).limit(1)):
         raise HTTPException(409, 'This teacher has issued documents and cannot be permanently deleted')

@@ -1,3 +1,4 @@
+from app.core.permissions import STAFF_ROLES
 import asyncio
 
 from sqlalchemy import delete, insert, select
@@ -31,7 +32,7 @@ FULL = GROWTH | {"LMS", "HR_PAYROLL", "ACCOUNTING", "ANALYTICS", "AUDIT_LOGS", "
 async def seed() -> None:
     settings = get_settings()
     async with SessionLocal() as db:
-        for code, name in (("ROOT", "Platform Root"), ("GLOBAL_ADMIN", "Global Administrator")):
+        for code, name in (("ROOT", "Platform Root"), ("GLOBAL_ADMIN", "Global Administrator"), *((role, role.replace("_", " ").title()) for role in STAFF_ROLES)):
             if not await db.get(Role, code):
                 db.add(Role(code=code, name=name))
         for code, (name, is_add_on) in MODULES.items():

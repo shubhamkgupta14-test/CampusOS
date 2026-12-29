@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.deps import DbSession, SchoolAdmin
+from app.core.deps import DbSession, SchoolAccess
 from app.modules.admissions.models import Student, StudentResult
 from app.modules.admissions.profile_schemas import AcademicRemarks, EnrollmentProfile, ResultInput, StudentProfileUpdate
 from app.modules.admissions.router import display_status, student_or_404
@@ -47,7 +47,7 @@ async def sibling_records(db, student):
 
 
 @router.get('/{student_id}')
-async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     student = await student_or_404(db, student_id, user.school_id)
     history = await student_enrollments(db, user.school_id, student_id)
     outcomes = dict((await db.execute(select(PromotionAction.source_enrollment_id, PromotionAction.action)
@@ -56,6 +56,8 @@ async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: School
         .join(StudentEnrollment, StudentEnrollment.id == StudentResult.enrollment_id)
         .where(StudentResult.school_id == user.school_id, StudentEnrollment.student_id == student.id, StudentEnrollment.school_id == user.school_id)
         .order_by(StudentResult.assessment_name, Subject.name))).all()
+    if getattr(user, 'role', 'GLOBAL_ADMIN') == 'OFFICE_CLERK':
+        scores = []
     enrollments = []
     for enrollment, session, school_class, section in history:
         results = [dict(id=str(item.id), enrollment_id=str(item.enrollment_id), subject_id=str(item.subject_id), subject_name=name,
@@ -77,7 +79,7 @@ async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: School
 
 
 @router.patch('/{student_id}/profile')
-async def update_student_profile(student_id: uuid.UUID, payload: StudentProfileUpdate, db: DbSession, user: SchoolAdmin):
+async def update_student_profile(student_id: uuid.UUID, payload: StudentProfileUpdate, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     student = await student_or_404(db, student_id, user.school_id)
     if all(student.profile_data.get(key) for key in REQUIRED_PROFILE):
@@ -105,7 +107,7 @@ async def owned_enrollment(student_id, enrollment_id, db, user):
 
 
 @router.patch('/{student_id}/enrollments/{enrollment_id}/remarks', status_code=204)
-async def update_remarks(student_id: uuid.UUID, enrollment_id: uuid.UUID, payload: AcademicRemarks, db: DbSession, user: SchoolAdmin):
+async def update_remarks(student_id: uuid.UUID, enrollment_id: uuid.UUID, payload: AcademicRemarks, db: DbSession, user: SchoolAccess):
     enrollment = await owned_enrollment(student_id, enrollment_id, db, user)
     enrollment.remarks = payload.remarks
     await db.commit()
@@ -113,12 +115,12 @@ async def update_remarks(student_id: uuid.UUID, enrollment_id: uuid.UUID, payloa
 
 
 @router.post('/{student_id}/results', status_code=201)
-async def record_result(student_id: uuid.UUID, payload: ResultInput, db: DbSession, user: SchoolAdmin):
+async def record_result(student_id: uuid.UUID, payload: ResultInput, db: DbSession, user: SchoolAccess):
     return await save_result(student_id, payload, db, user)
 
 
 @router.put('/{student_id}/results/{result_id}')
-async def edit_result(student_id: uuid.UUID, result_id: uuid.UUID, payload: ResultInput, db: DbSession, user: SchoolAdmin):
+async def edit_result(student_id: uuid.UUID, result_id: uuid.UUID, payload: ResultInput, db: DbSession, user: SchoolAccess):
     return await save_result(student_id, payload, db, user, result_id)
 
 
@@ -150,7 +152,7 @@ async def owned_result(student_id, result_id, db, user):
 
 
 @router.delete('/{student_id}/results/{result_id}', status_code=204)
-async def delete_result(student_id: uuid.UUID, result_id: uuid.UUID, db: DbSession, user: SchoolAdmin):
+async def delete_result(student_id: uuid.UUID, result_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.delete(await owned_result(student_id, result_id, db, user))
     await db.commit()
     return Response(status_code=204)
