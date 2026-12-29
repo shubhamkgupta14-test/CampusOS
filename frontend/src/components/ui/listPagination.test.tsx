@@ -39,6 +39,8 @@ describe('specialized paginated lists', () => {
     expect(within(first).getByRole('button', { name: 'Student 01: LATE' }).getAttribute('aria-pressed')).toBe('true')
     expect(within(screen.getByText('Student 02').closest('tr')!).getAllByRole('button').every(button => button.getAttribute('aria-pressed') === 'false')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Save attendance' }))
+    expect(mocks.api.mock.calls.some(([path,options])=>path==='/school/attendance'&&options?.method==='POST')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm attendance' }))
     await waitFor(() => expect(mocks.api.mock.calls.some(([path, options]) => path === '/school/attendance' && options?.method === 'POST')).toBe(true))
     const save = mocks.api.mock.calls.find(([path, options]) => path === '/school/attendance' && options?.method === 'POST')!
     expect(JSON.parse(save[1].body).entries[0].status).toBe('LATE')
@@ -62,6 +64,8 @@ describe('specialized paginated lists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'First page' }))
     expect(within(screen.getByText('Student 01').closest('tr')!).getByRole('button', { name: 'Student 01: ABSENT' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Save attendance' }))
+    expect(mocks.api.mock.calls.some(([path,options])=>path==='/school/attendance'&&options?.method==='POST')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm attendance' }))
     await waitFor(() => expect(mocks.api.mock.calls.some(([path, options]) => path === '/school/attendance' && options?.method === 'POST')).toBe(true))
     const save = mocks.api.mock.calls.find(([path, options]) => path === '/school/attendance' && options?.method === 'POST')!
     const entries = JSON.parse(save[1].body).entries

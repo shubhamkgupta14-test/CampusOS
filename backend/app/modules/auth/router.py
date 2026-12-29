@@ -21,11 +21,27 @@ def set_session_cookie(response: Response, token: str) -> None:
     )
 
 
+async def log_sign_in(db, token):
+    from app.core.security import decode_access_token
+    from app.modules.auth.models import User
+    from app.modules.auth.schemas import AuthenticatedUser
+    from app.modules.root.models import School
+    from app.modules.audit.service import audit
+    import uuid
+    payload=decode_access_token(token.access_token)
+    account=await db.get(User,uuid.UUID(payload['sub']))
+    actor=AuthenticatedUser(account.id,account.school_id,payload['role'],account.email,account.full_name)
+    school=await db.get(School,account.school_id) if account.school_id else None
+    audit(db,actor,'Authentication','LOGIN',f'Signed in as {account.full_name}',school.school_code if school else 'Platform')
+    await db.commit()
+
+
 @router.post("/root/login", response_model=TokenResponse)
 async def root_login(payload: RootLoginRequest, db: DbSession, request: Request, response: Response) -> TokenResponse:
     token = await authenticate_root(db, payload.email, payload.password, request)
     if not token.mfa_required:
         set_session_cookie(response, token.access_token)
+        await log_sign_in(db, token)
     return token
 
 
@@ -34,6 +50,7 @@ async def school_login(payload: SchoolLoginRequest, db: DbSession, request: Requ
     token = await authenticate_school(db, payload.school_code, payload.email, payload.password, request)
     if not token.mfa_required:
         set_session_cookie(response, token.access_token)
+        await log_sign_in(db, token)
     return token
 
 
@@ -41,6 +58,7 @@ async def school_login(payload: SchoolLoginRequest, db: DbSession, request: Requ
 async def verify_login_mfa(payload: MfaLoginRequest, db: DbSession, request: Request, response: Response) -> TokenResponse:
     token = await verify_mfa_login(db, payload, request)
     set_session_cookie(response, token.access_token)
+    await log_sign_in(db, token)
     return token
 
 

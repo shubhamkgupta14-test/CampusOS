@@ -10,13 +10,15 @@ const read: Record<string, string[]> = {
  CLASS_TEACHER: ['student_profile', 'student_academics', 'events', 'dashboard', 'sessions', 'classes', 'subjects', 'students', 'attendance', 'timetable'],
  OFFICE_CLERK: ['events', 'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'teachers', 'teacher_profile', 'admissions', 'documents'],
  FEE_COLLECTOR: ['students', 'student_profile', 'events', 'dashboard', 'sessions', 'classes', 'fees', 'fee_structures', 'fee_collection'],
- ACADEMIC_CONTROLLER: ['events', 'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'student_academics', 'teachers', 'teacher_profile', 'attendance', 'timetable', 'promotion', 'documents'],
+ ACADEMIC_CONTROLLER: ['session_management', 'events', 'dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'student_academics', 'teachers', 'teacher_profile', 'attendance', 'timetable', 'promotion', 'documents'],
  VIEWER: ['dashboard', 'sessions', 'classes', 'subjects', 'students', 'student_profile', 'student_academics', 'teachers', 'teacher_profile', 'admissions', 'attendance', 'timetable', 'events', 'fees', 'fee_structures', 'fee_collection', 'documents'],
 }
-const write: Record<string, string[]> = { CLASS_TEACHER: ['attendance'], OFFICE_CLERK: ['admissions', 'student_profile', 'teacher_profile'], FEE_COLLECTOR: ['fee_collection'], ACADEMIC_CONTROLLER: ['events', 'sessions', 'classes', 'subjects', 'timetable', 'promotion', 'student_academics'], VIEWER: [] }
+const write: Record<string, string[]> = { CLASS_TEACHER: ['attendance'], OFFICE_CLERK: ['admissions', 'student_profile', 'teacher_profile'], FEE_COLLECTOR: ['fee_collection'], ACADEMIC_CONTROLLER: ['session_management', 'events', 'sessions', 'classes', 'subjects', 'timetable', 'promotion', 'student_academics'], VIEWER: [] }
 export function can(role: string | undefined, resource: string, editing = false) { if (resource === 'student_results') resource = 'student_academics'; return !!role && (role === 'GLOBAL_ADMIN' || (editing ? write : read)[role]?.includes(resource) === true) }
 export function usePermissions() { const { user } = useAuth(); const { school } = useTheme(); const role = user?.role; const examsEnabled = school?.module_codes?.includes('EXAMS') ?? false; const canRead = useCallback((resource: string) => can(role, resource), [role]); const canWrite = useCallback((resource: string) => can(role, resource, true) && (role !== 'ACADEMIC_CONTROLLER' || resource !== 'student_results' || examsEnabled), [role, examsEnabled]); return { role, canRead, canWrite } }
 export function pageResource(path: string) {
+ if (path === '/audit-logs' || path === '/data-explorer') return 'admin_tools'
+ if (path === '/sessions') return 'session_management'
  if (path.startsWith('/sessions/rollover')) return 'promotion'
  if (path.startsWith('/fees/structures')) return 'fee_structures'
  if (/^\/students\/[^/]+/.test(path)) return 'student_profile'

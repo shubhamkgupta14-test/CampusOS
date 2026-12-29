@@ -67,3 +67,9 @@ The office extension adds two-step final enrollment, a full student record page 
 - All staff can read Events & Holidays. Global Admin and Academic Controller create, edit and delete school calendar entries. Holidays close attendance; ordinary events highlight attendance dates without closing them.
 - Aadhaar is masked in API responses for roles other than Global Admin and Office Clerk. These read-only roles never receive an unmask control. Teacher Aadhaar is optional and validates exactly 12 digits when provided.
 - Staff roles remain immutable after creation. Sessions remain readable for context; Promotion/Rollover is limited to Global Admin and Academic Controller.
+
+## Administrator tools and teacher attendance
+
+Global Admin alone uses Global Search & Data Explorer to search twelve allowlisted school tables and make confirmed, validated quick edits. Root has no access to this operational editor. Root reads all-school Audit Logs with a School filter; Global Admin reads their own school's logs; staff cannot access audit logs. See [administrator tools and attendance](../phases/phase-1/ADMIN_TOOLS_AND_TEACHER_ATTENDANCE.md).
+
+Only Global Admin and Academic Controller see Sessions management. Other roles retain the session lookups required by their module filters. The grouped navigation separates Overview, Academic, Records, Operations and Administration. Student profiles offer monthly Attendance history for roles that can read Attendance. Teacher self-attendance requires an exact login-email link and is limited to today; Global Admin can mark the full teacher register. Teacher Aadhaar follows the same reveal permissions as student Aadhaar.

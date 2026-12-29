@@ -1,3 +1,4 @@
+import { StudentAttendanceTab } from '../attendance/StudentAttendanceTab'
 import { usePermissions } from '../../core/permissions'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -16,12 +17,12 @@ import { StudentFees } from './StudentFees'
 import { StudentInformationFields } from './StudentInformationFields'
 import { informationDraft, informationPayload, placementLabel, statusLabel, type InformationDraft, type StudentProfile } from './studentProfile'
 
-const tabs = [['info', 'Overview', UserRound], ['documents', 'Documents', FileText], ['academics', 'Academic History', GraduationCap], ['fees', 'Fees', Wallet], ['marks', 'Assessment Results', BookOpen]] as const
+const tabs = [['info', 'Overview', UserRound], ['documents', 'Documents', FileText], ['academics', 'Academic History', GraduationCap], ['fees', 'Fees', Wallet], ['attendance', 'Attendance', BookOpen], ['marks', 'Assessment Results', BookOpen]] as const
 export function StudentProfilePage() {
   const { canRead, canWrite } = usePermissions()
   const { studentId = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const availableTabs = tabs.filter(([key]) => key === 'info' || canRead(({ fees: 'fees', marks: 'student_academics', academics: 'student_profile', documents: 'documents' } as Record<string, string>)[key]))
+  const availableTabs = tabs.filter(([key]) => key === 'info' || canRead(({ attendance: 'attendance', fees: 'fees', marks: 'student_academics', academics: 'student_profile', documents: 'documents' } as Record<string, string>)[key]))
   const tab = availableTabs.some(([key]) => key === params.get('tab')) ? params.get('tab')! : 'info'
   const [student, setStudent] = useState<StudentProfile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -50,6 +51,7 @@ export function StudentProfilePage() {
     {tab === 'info' && (draft && canWrite('student_profile') ? <ConfirmForm confirm onSubmit={(event) => { event.preventDefault(); void save() }}><fieldset disabled={busy}><StudentInformationFields value={draft} onChange={setDraft} mandatory={student.profile_complete} /><div className="mt-4 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setDraft(null)}>Cancel</Button><Button disabled={busy}>{busy ? 'Saving...' : 'Save student details'}</Button></div></fieldset></ConfirmForm> : <StudentInfo key={student.id} student={student} />)}
     {tab === 'documents' && <StudentDocuments key={student.id} student={student} />}
     {tab === 'academics' && <StudentAcademic studentId={student.id} records={student.enrollments} onChanged={reload} />}
+    {tab === 'attendance' && canRead('attendance') && <StudentAttendanceTab studentId={student.id} />}
     {tab === 'marks' && canRead('student_academics') && <StudentMarks studentId={student.id} records={student.enrollments} onChanged={reload} />}
     {tab === 'fees' && canRead('fees') && <StudentFees studentId={student.id} admissionNo={student.admission_no} activeSession={student.enrollments.find((record) => record.is_active)?.academic_session_id ?? ''} />}
   </>

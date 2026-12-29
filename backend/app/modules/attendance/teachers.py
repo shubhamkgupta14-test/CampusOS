@@ -1,0 +1,67 @@
+import uuid
+import calendar
+from datetime import date
+from typing import Literal
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.dialects.postgresql import insert
+from app.core.deps import DbSession, SchoolAccess
+from app.modules.attendance.models import TeacherAttendance
+from app.modules.users.models import Teacher
+from app.modules.events.models import SchoolEvent
+from app.modules.root.models import School
+
+
+router = APIRouter(prefix='/school/attendance/teachers', tags=['Teacher attendance'])
+
+
+class Entry(BaseModel):
+    teacher_id: uuid.UUID
+    status: Literal['PRESENT','ABSENT','LATE','HALFDAY']
+
+
+class TeacherSave(BaseModel):
+    attendance_date: date
+    entries: list[Entry] = Field(min_length=1)
+
+
+async def roster(db, user):
+    query = select(Teacher).where(Teacher.school_id == user.school_id)
+    if user.role == 'CLASS_TEACHER':
+        query = query.where(func.lower(Teacher.email) == user.email.lower())
+    rows = (await db.scalars(query.order_by(Teacher.full_name))).all()
+    if user.role == 'CLASS_TEACHER' and len(rows) != 1:
+        raise HTTPException(409, 'Ask your administrator to link exactly one teacher record to your login email')
+    return rows
+
+
+@router.get('')
+async def teacher_register(db: DbSession, user: SchoolAccess, month: date):
+    teachers = await roster(db,user)
+    rows = (await db.scalars(select(TeacherAttendance).where(TeacherAttendance.school_id == user.school_id, TeacherAttendance.teacher_id.in_([t.id for t in teachers]), TeacherAttendance.attendance_date.between(month.replace(day=1),month.replace(day=calendar.monthrange(month.year,month.month)[1]))))).all()
+    return dict(teachers=[dict(id=str(t.id),full_name=t.full_name,employee_code=t.employee_code) for t in teachers], records=[dict(teacher_id=str(r.teacher_id),attendance_date=r.attendance_date,status=r.status) for r in rows])
+
+
+@router.post('')
+async def save_teacher_attendance(payload: TeacherSave, db: DbSession, user: SchoolAccess):
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    teachers = await roster(db,user)
+    allowed_ids = {t.id for t in teachers}
+    if len({e.teacher_id for e in payload.entries}) != len(payload.entries) or any(e.teacher_id not in allowed_ids for e in payload.entries):
+        raise HTTPException(403,'You can only mark authorized teacher records')
+    if user.role == 'CLASS_TEACHER' and payload.attendance_date != date.today():
+        raise HTTPException(403,'Teachers can mark only their own attendance for today')
+    holiday = await db.scalar(select(SchoolEvent.id).where(SchoolEvent.school_id==user.school_id,SchoolEvent.is_holiday.is_(True),SchoolEvent.start_date<=payload.attendance_date,SchoolEvent.end_date>=payload.attendance_date).limit(1))
+    if payload.attendance_date.weekday()==6 or holiday:
+        raise HTTPException(409,'Attendance is closed on Sundays and holidays')
+    from app.modules.audit.service import audit
+    from collections import Counter
+    for entry in payload.entries:
+        statement = insert(TeacherAttendance).values(id=uuid.uuid4(),school_id=user.school_id,attendance_date=payload.attendance_date,**entry.model_dump())
+        await db.execute(statement.on_conflict_do_update(constraint='uq_teacher_attendance_date',set_={'status':entry.status}))
+    counts=', '.join(f'{count} {status.title()}' for status,count in Counter(e.status for e in payload.entries).items())
+    school=await db.get(School,user.school_id)
+    audit(db,user,'Attendance','UPDATE',f'Marked teacher attendance on {payload.attendance_date} ({counts})',school.school_code)
+    await db.commit()
+    return {'saved':len(payload.entries)}

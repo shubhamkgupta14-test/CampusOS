@@ -40,6 +40,8 @@ def request_resource(path, method):
     if area == 'fees':
         return 'fee_structures' if 'components' in parts else 'fee_collection' if method not in {'GET', 'HEAD'} else 'fees'
     if area == 'students':
+        if 'attendance' in parts:
+            return 'attendance'
         if 'documents' in parts:
             return 'documents'
         if 'results' in parts or 'remarks' in parts:

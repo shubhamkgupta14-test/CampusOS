@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date
 
-from sqlalchemy import Date, Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Date, Enum, ForeignKey, String, CheckConstraint, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.base_model import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -27,3 +27,12 @@ class StudentAttendance(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     attendance_date: Mapped[date] = mapped_column(Date, index=True)
     status: Mapped[AttendanceStatus] = mapped_column(Enum(AttendanceStatus))
     remarks: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class TeacherAttendance(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = 'teacher_attendance'
+    __table_args__ = (UniqueConstraint('school_id','teacher_id','attendance_date',name='uq_teacher_attendance_date'), CheckConstraint("status IN ('PRESENT','ABSENT','LATE','HALFDAY')",name='ck_teacher_attendance_status'))
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('schools.id',ondelete='CASCADE'))
+    teacher_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('teachers.id',ondelete='CASCADE'))
+    attendance_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(12))

@@ -5,13 +5,14 @@ import uuid
 from datetime import date, timedelta
 
 import httpx
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app import models  # noqa: F401
 from app.core.db import SessionLocal, engine
 from app.core.security import create_access_token, hash_password, decode_access_token
 from app.main import app
-from app.modules.auth.models import User, Role
+from app.modules.auth.models import User, Role, user_roles
+from app.modules.audit.models import AuditLog
 from app.modules.root.models import School, SchoolModule
 from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
 from app.modules.admissions.models import Student
@@ -164,9 +165,51 @@ async def main():
                     assert dashboard['today_collected']=='50.00'
             other=token(ids['other_admin'],'GLOBAL_ADMIN',ids['foreign'])
             assert (await client.get(f'/api/v1/school/students/{ids["student"]}',headers=other)).status_code==404
+            # New administrator tools: strict role/tenant boundaries and transaction-local summaries.
+            for role,credentials in headers.items():
+                assert (await client.get('/api/v1/data-explorer/schema',headers=credentials)).status_code==(200 if role=='GLOBAL_ADMIN' else 403)
+                assert (await client.get('/api/v1/audit-logs',headers=credentials)).status_code==(200 if role=='GLOBAL_ADMIN' else 403)
+            schema=(await client.get('/api/v1/data-explorer/schema',headers=admin)).json()
+            assert len(schema)==12
+            assert all(not {'id','school_id','password_hash','receipt_no','created_at','updated_at'} & set(spec['editable_columns']) for spec in schema)
+            data=(await client.get('/api/v1/data-explorer/students',headers=admin,params={'q':'Updated Student'})).json()
+            assert data['total']==1 and 'school_id' not in data['rows'][0] and 'profile_data' not in data['rows'][0]
+            assert (await client.patch(f'/api/v1/data-explorer/students/{ids["student"]}',headers=admin,json={'school_id':str(ids['foreign'])})).status_code==422
+            assert (await client.patch(f'/api/v1/data-explorer/students/{ids["student"]}',headers=other,json={'full_name':'Intruder'})).status_code==404
+            changed=await client.patch(f'/api/v1/data-explorer/students/{ids["student"]}',headers=admin,json={'full_name':'Explorer Student'})
+            assert changed.status_code==200,changed.text
+            component_id=(await client.get('/api/v1/school/fees/components',headers=admin)).json()[0]['id']
+            assert (await client.patch(f'/api/v1/data-explorer/fee_components/{component_id}',headers=admin,json={'amount':'99'})).status_code==409
+            before_failed=(await client.get('/api/v1/audit-logs',headers=admin,params={'module':'Subjects'})).json()['total']
+            duplicate=await client.patch('/api/v1/data-explorer/subjects/'+subject.json()['id'],headers=admin,json={'code':'MATH'})
+            assert duplicate.status_code==409,duplicate.text
+            assert (await client.get('/api/v1/audit-logs',headers=admin,params={'module':'Subjects'})).json()['total']==before_failed
+            logs=(await client.get('/api/v1/audit-logs',headers=admin,params={'q':'Explorer Student'})).json()
+            assert logs['total']>=1 and all('summary' in row and 'before_data' not in row and 'school_id' not in row for row in logs['rows'])
+            assert (await client.get('/api/v1/audit-logs',headers=other,params={'q':'Explorer Student'})).json()['total']==0
+            async with SessionLocal() as db:
+                teacher_record=await db.get(Teacher,ids['teacher'])
+                teacher_record.email=accounts['CLASS_TEACHER']['email']
+                await db.commit()
+                root=await db.scalar(select(User).join(user_roles,user_roles.c.user_id==User.id).where(user_roles.c.role_code=='ROOT',User.school_id.is_(None)))
+            assert root,'Seed Root before running the verifier'
+            root_headers={'Authorization':'Bearer '+create_access_token(user_id=str(root.id),role='ROOT',school_id=None)}
+            assert (await client.get('/api/v1/data-explorer/schema',headers=root_headers)).status_code==403
+            root_logs=await client.get('/api/v1/audit-logs',headers=root_headers,params={'school_code':code})
+            assert root_logs.status_code==200 and root_logs.json()['total']>0 and all(row['school']==code for row in root_logs.json()['rows'])
+            teacher_roster=await client.get('/api/v1/school/attendance/teachers',headers=headers['CLASS_TEACHER'],params={'month':today.replace(day=1).isoformat()})
+            assert teacher_roster.status_code==200 and len(teacher_roster.json()['teachers'])==1
+            self_payload=dict(attendance_date=today.isoformat(),entries=[dict(teacher_id=str(ids['teacher']),status='PRESENT')])
+            self_mark=await client.post('/api/v1/school/attendance/teachers',headers=headers['CLASS_TEACHER'],json=self_payload)
+            assert self_mark.status_code==(409 if today.weekday()==6 else 200),self_mark.text
+            assert (await client.post('/api/v1/school/attendance/teachers',headers=headers['CLASS_TEACHER'],json={**self_payload,'entries':[dict(teacher_id=str(uuid.uuid4()),status='PRESENT')]})).status_code==403
+            assert (await client.post('/api/v1/school/attendance/teachers',headers=headers['CLASS_TEACHER'],json={**self_payload,'attendance_date':(today-timedelta(days=1)).isoformat()})).status_code==403
+            assert (await client.get(f'/api/v1/school/students/{ids["student"]}/attendance',headers=headers['CLASS_TEACHER'],params={'month':today.replace(day=1).isoformat()})).status_code==200
+            assert (await client.get(f'/api/v1/school/students/{ids["student"]}/attendance',headers=headers['FEE_COLLECTOR'],params={'month':today.replace(day=1).isoformat()})).status_code==403
         print('PASS: all six roles, shared login, allowed reads/writes, forbidden APIs, role-slot races, immutable roles, deactivation, admin escalation, feature gating, scoped dashboards and tenant isolation.')
     finally:
         async with SessionLocal() as db:
+            await db.execute(delete(AuditLog).where(AuditLog.school_code.in_([code,code+'-OTHER'])))
             await db.execute(delete(School).where(School.id.in_([ids['school'],ids['foreign']])))
             await db.commit()
         await engine.dispose()

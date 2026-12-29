@@ -50,6 +50,8 @@ async def get_current_user(
             raise HTTPException(403, 'School access is disabled')
         if role != 'GLOBAL_ADMIN' and (school.bundle_code != 'BASIC' or role not in SCHOOL_ROLES):
             raise HTTPException(403, 'This school role is unavailable')
+    if hasattr(db, 'info'):
+        db.info['audit_actor'] = AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name)
     return AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name, bool(payload.get("mfa_setup_required")))
 
 

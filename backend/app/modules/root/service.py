@@ -102,6 +102,10 @@ async def set_school_status(db: AsyncSession, school: School, new_status: School
 
 async def delete_school(db: AsyncSession, school: School) -> None:
     school_id = str(school.id)
+    actor=db.info.get('audit_actor')
+    if actor:
+        from app.modules.audit.service import audit
+        audit(db,actor,'Schools','DELETE',f'Deleted school {school.name} ({school.school_code})',school.school_code)
     await db.execute(delete(School).where(School.id == school.id))
     await db.commit()
     try:
@@ -111,6 +115,10 @@ async def delete_school(db: AsyncSession, school: School) -> None:
 
 
 async def delete_all_schools(db: AsyncSession) -> None:
+    actor=db.info.get('audit_actor')
+    if actor:
+        from app.modules.audit.service import audit
+        audit(db,actor,'Schools','DELETE','Deleted all schools')
     await db.execute(delete(School))
     await db.commit()
     try:

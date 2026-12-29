@@ -13,7 +13,7 @@ vi.mock('../../core/apiClient', () => ({ api: (...args: unknown[]) => mocks.api(
 const classes = [{ id: 'five', name: '5' }, { id: 'six', name: '6' }]
 const subjects = [{ id: 'math', name: 'Mathematics' }, { id: 'science', name: 'Science' }]
 const teacher: TeacherDetails = { id: 'teacher', employee_code: 'RDHS-T-26-0001-3', full_name: 'Synthetic Teacher', email: 'teacher@rdhs.com', phone: '9999999999', subject_ids: ['math'], eligible_class_ids: ['five', 'six'], assigned_class_id: null, assigned_section_id: null,
-  profile: { joining_date: '2026-07-01', qualifications: 'B.Ed.', designation: 'Subject teacher', experience: [{ school_name: 'Previous School One', designation: 'Assistant teacher', start_year: 2015, end_year: 2018, subjects: 'Mathematics', remarks: '' }, { school_name: 'Previous School Two', designation: 'Teacher', start_year: 2018, end_year: 2025, subjects: 'Mathematics', remarks: '' }] },
+  profile: { aadhaar: '123456789012', joining_date: '2026-07-01', qualifications: 'B.Ed.', designation: 'Subject teacher', experience: [{ school_name: 'Previous School One', designation: 'Assistant teacher', start_year: 2015, end_year: 2018, subjects: 'Mathematics', remarks: '' }, { school_name: 'Previous School Two', designation: 'Teacher', start_year: 2018, end_year: 2025, subjects: 'Mathematics', remarks: '' }] },
   schedule: [{ id: 'slot-one', session_name: '2026-27', class_name: '5', section_name: 'A', subject_name: 'Mathematics', weekday: 0, period_number: 1, start_minute: 540, end_minute: 580 }, { id: 'slot-two', session_name: '2026-27', class_name: '6', section_name: 'B', subject_name: 'Mathematics', weekday: 1, period_number: 2, start_minute: 610, end_minute: 650 }],
 }
 beforeEach(() => {
@@ -22,6 +22,16 @@ beforeEach(() => {
     init?.method === 'POST' && path.endsWith('/documents') ? { id: 'doc', kind: 'ID_CARD', document_no: 'RDHS-STAFF-2026-00001', school_name: 'R D H S School', teacher_name: teacher.full_name, employee_code: teacher.employee_code, email: teacher.email, phone: teacher.phone, designation: 'Subject teacher', joining_date: '2026-07-01', issued_on: '2026-12-28', issued_by: 'School Admin' } :
     path === '/school/setup/classes' ? classes : path === '/school/setup/subjects' ? subjects : path === '/school/setup/sections' || path.endsWith('/documents') ? [] : path === '/school/teachers' ? [teacher] : teacher,
   ))
+})
+
+it('keeps teacher Aadhaar masked until an authorized user chooses reveal',async()=>{
+ render(<MemoryRouter initialEntries={['/teachers/teacher']}><Routes><Route path="/teachers/:teacherId" element={<TeacherProfilePage/>}/></Routes></MemoryRouter>)
+ await screen.findByRole('button',{name:'Show Aadhaar number'})
+ expect(screen.queryByText('123456789012')).toBeNull()
+ fireEvent.click(screen.getByRole('button',{name:'Show Aadhaar number'}))
+ expect(screen.getByText('123456789012')).toBeTruthy()
+ fireEvent.click(screen.getByRole('button',{name:'Hide Aadhaar number'}))
+ expect(screen.queryByText('123456789012')).toBeNull()
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 

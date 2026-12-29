@@ -33,3 +33,5 @@ The current office extension also includes administrator-managed teacher profile
 - **Phase 2 (`GROWTH` Bundle):** Teacher, Student & Parent Portals + Timetable + Homework + Exams + Online Fees + Notifications.
 - **Phase 3 (`FULL` Bundle):** Classroom/LMS + HR & Payroll + General Accounting + Analytics + Audit Logs + Multi-Branch.
 - **Phase 4 (`ADD_ONS`):** Library, Transport, Hostel & Mess, Clinic, Inventory & Assets.
+
+Current Basic office extension includes administrator-only Data Explorer and compact Audit Logs, plus teacher attendance and monthly student attendance history. These do not enable teacher portals or general HR/payroll. See [administrator tools and attendance](../phases/phase-1/ADMIN_TOOLS_AND_TEACHER_ATTENDANCE.md).

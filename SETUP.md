@@ -1,6 +1,8 @@
 # CampusOS Setup
 
 
+Administrator tools update: from `backend`, run `python -m alembic upgrade head` (migration `20261229_0018`). For teacher self-attendance, set the teacher record email to the Class Teacher login email; exactly one record must match. New Audit Logs start recording after this update.
+
 Calendar update: run `python -m alembic upgrade head` from `backend` before starting the updated app. This adds school events and holidays.
 
 ## Basic staff users

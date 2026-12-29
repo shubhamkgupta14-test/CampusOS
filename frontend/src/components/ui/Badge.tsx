@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'success' | 'danger' | 'warning' | 'info' }) {
-  const colors = { neutral: 'bg-slate-100 text-slate-600', success: 'bg-emerald-50 text-emerald-700', danger: 'bg-rose-50 text-rose-700', warning: 'bg-amber-50 text-amber-700', info: 'bg-blue-50 text-blue-700' }
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'success' | 'danger' | 'warning' | 'info' | 'brand' }) {
+  const colors = { brand: 'bg-[var(--color-primary)] text-white', neutral: 'bg-slate-100 text-slate-600', success: 'bg-emerald-50 text-emerald-700', danger: 'bg-rose-50 text-rose-700', warning: 'bg-amber-50 text-amber-700', info: 'bg-blue-50 text-blue-700' }
   return <span className={`inline-flex h-5 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-2 align-middle text-[10px] font-medium leading-none ${colors[tone]}`}>{children}</span>
 }
 

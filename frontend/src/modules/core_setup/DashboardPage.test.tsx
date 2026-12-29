@@ -7,7 +7,7 @@ import { DashboardPage } from './DashboardPage'
 
 const mocks = vi.hoisted(() => ({ api: vi.fn() }))
 vi.mock('../../core/apiClient', () => ({ api: (...args: unknown[]) => mocks.api(...args) }))
-const summary = { today: '2026-12-28', active_session: { id: 'session', name: '2026-27' }, counts: { students: 6, teachers: 2, classes: 1, sections: 2, subjects: 3, admissions: 4 }, setup: [true, true, true, true, true], fees_enabled: true,
+const summary = { today: '2026-12-28', active_session: { id: 'session', name: '2026-27' }, counts: { students: 6, teachers: 2, classes: 1, sections: 2, subjects: 3, admissions: 4 }, setup: [true, true, true, true, true], fees_enabled: true, teacher_attendance: {PRESENT: 10,ABSENT: 2,LATE: 0,HALFDAY: 0,UNMARKED: 1},
   fees: { monthly: { collected: '150', due: '50' }, annual: { collected: '900', due: '300' } }, attendance: { PRESENT: 3, LATE: 1, ABSENT: 1, HALFDAY: 0, UNMARKED: 1 }, top_students: [{ id: 'student', name: 'Recorded Student', class_name: '5', percentage: 91 }], events: [{ date: '2026-12-31', title: '2026-27 · Session ends' }] }
 beforeEach(() => mocks.api.mockReset())
 afterEach(cleanup)
@@ -22,6 +22,8 @@ describe('school overview dashboard', () => {
     expect(screen.getByRole('img', { name: /Fees: Collected.*900.*Due.*300/ })).toBeTruthy()
     expect(screen.getByRole('img', { name: /Today's attendance: Present 3.*Unmarked 1/ })).toBeTruthy()
     expect(screen.getByText('Recorded Student')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'teachers'}))
+    expect(screen.getByRole('img',{name:/Today's attendance: Present 10.*Absent 2/})).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '2026-12-31' }))
     expect(screen.getByText('2026-27 · Session ends')).toBeTruthy()
   })

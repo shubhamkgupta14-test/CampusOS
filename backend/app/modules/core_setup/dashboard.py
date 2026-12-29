@@ -1,3 +1,4 @@
+from app.modules.attendance.models import TeacherAttendance
 from app.modules.events.models import SchoolEvent
 from datetime import date, timedelta
 from decimal import Decimal
@@ -44,6 +45,12 @@ async def dashboard(db: DbSession, user: SchoolAccess):
               'teachers': await count(Teacher), 'classes': await count(SchoolClass), 'sections': await count(Section),
               'subjects': await count(Subject), 'admissions': await count(AdmissionApplication, AdmissionApplication.status.notin_(['ENROLLED', 'REJECTED']))}
     attendance = {key: 0 for key in ['PRESENT', 'LATE', 'ABSENT', 'HALFDAY', 'UNMARKED']}
+    teacher_attendance = {key:0 for key in attendance}
+    if allowed(role,'attendance'):
+        teacher_counts=(await db.execute(select(TeacherAttendance.status,func.count()).where(TeacherAttendance.school_id==sid,TeacherAttendance.attendance_date==today).group_by(TeacherAttendance.status))).all()
+        for status,amount in teacher_counts:
+            teacher_attendance[status]=amount
+        teacher_attendance['UNMARKED']=max(0,counts['teachers']-sum(teacher_attendance.values()))
     top_students = []
     if active and allowed(role, 'attendance'):
         marked = (await db.execute(select(StudentAttendance.status, func.count()).join(StudentEnrollment, (StudentEnrollment.student_id == StudentAttendance.student_id) & (StudentEnrollment.academic_session_id == StudentAttendance.academic_session_id) & (StudentEnrollment.school_id == sid)).where(StudentAttendance.school_id == sid, StudentAttendance.academic_session_id == active.id, StudentAttendance.attendance_date == today, StudentEnrollment.status == StudentStatus.ACTIVE).group_by(StudentAttendance.status))).all()
@@ -66,7 +73,7 @@ async def dashboard(db: DbSession, user: SchoolAccess):
     events.sort(key=lambda event: event['date'])
     summary = dict(today=today.isoformat(), active_session=dict(id=str(active.id), name=active.name) if active else None,
                 counts=counts, setup=[bool(active), counts['classes'] > 0, counts['subjects'] > 0, counts['teachers'] > 0, await count(Student) > 0],
-                fees=fees, fees_enabled=fees_enabled, attendance=attendance, top_students=top_students, events=events)
+                fees=fees, fees_enabled=fees_enabled, attendance=attendance, teacher_attendance=teacher_attendance, top_students=top_students, events=events)
 
     if not full:
         fields = {'CLASS_TEACHER': {'students', 'classes', 'sections'}, 'OFFICE_CLERK': {'students', 'admissions'}, 'FEE_COLLECTOR': {'students'}, 'ACADEMIC_CONTROLLER': {'students', 'teachers', 'classes', 'sections', 'subjects'}}.get(role, set())

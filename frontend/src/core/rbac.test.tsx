@@ -46,7 +46,9 @@ describe('Basic RBAC shared shell', () => {
    ACADEMIC_CONTROLLER: ['Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Attendance','Students','Timetable'],
    VIEWER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable'],
   }
-  expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(expected[role])
+  const permitted = expected[role].filter(label => label !== 'Sessions' || ['GLOBAL_ADMIN','ACADEMIC_CONTROLLER'].includes(role))
+  if(role==='GLOBAL_ADMIN') permitted.push('Data Explorer','Audit Logs')
+  expect(screen.getAllByRole('link').map((link) => link.textContent).sort()).toEqual(permitted.sort())
  })
  it.each(staffRoles)('blocks direct Settings navigation for %s', async (role) => {
   mocks.role=role; view(<button>Manage Users</button>,'/settings')

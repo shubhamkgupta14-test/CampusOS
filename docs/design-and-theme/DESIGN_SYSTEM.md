@@ -114,3 +114,13 @@ Root and school login share `frontend/image.png`, imported as `loginBackground` 
 ### Calendar, attendance register and staff details
 
 Attendance uses a horizontally scrollable month-to-date register with sticky student names, descending date columns, P/A/L/H semantic badges and a legend. Sundays and school holidays are gray; ordinary event columns are blue and remain markable. The selected date is the first column, followed by earlier dates down to the first of that month. The active session appears in the shared header from school branding. Fee structures are class cards containing component tables, applicable to every section; read-only roles retain view/print access. Quick links use elevated colored cards. See the latest staff access refinements in ROLES_AND_JOURNEY.md for student tabs and Aadhaar visibility.
+
+### Administrator tools and attendance refinements
+
+Group sidebar links under Overview, Academic, Records, Operations and Administration. Session-management links appear only for Global Admin/Academic Controller. Use the school primary color for the compact header session badge. Sections and subject codes use the shared compact Badge. Fee structures use separate full-width class tables, each applying to all sections. Fee Collector quick actions form an aligned icon-card grid.
+
+Student profiles include a monthly Attendance tab with recorded-day widgets, a donut graph and day badges. The main register switches Students/Teachers; both require a centered save confirmation. Dashboard attendance charts expose Students/Teachers tabs. Authorized teacher Aadhaar reveal controls match the student show/hide pattern and never appear for masked read-only roles.
+
+Audit Logs is a compact read-only table with Time, Actor, Role badge, Module, semantic Action badge, and `truncate max-w-[380px]` Details with a plain tooltip. Root also sees School. Filter panel: dates, module, action, role and Root school code; actor/summary search stays inline. Never render JSON payloads or UUIDs or open a diff drawer.
+
+Global Admin alone sees Data Explorer. Use a table selector, debounced global/table search, counts across tables, server pagination and a horizontally scrollable DataTable. `paginationEnabled=false` delegates paging to the API; existing tables retain local pagination. Row details open a centered compact modal with registry-defined text/date/number/enum controls and confirmation on Save. Immutable/system fields and unsafe operational edits stay read-only. See [administrator tools and attendance](../phases/phase-1/ADMIN_TOOLS_AND_TEACHER_ATTENDANCE.md) for access, APIs and validation.
