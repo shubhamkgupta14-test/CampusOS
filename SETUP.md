@@ -10,6 +10,7 @@
 5. Use the same `/login` page for staff. Follow MFA when required.
 6. Use Edit to change role, deactivate/reactivate or set a new temporary password.
 7. A 1/1 slot cannot create another user. Inactive users keep their slots.
+8. New-account passwords prefill only in development with the frontend/backend dev flags enabled. Optional password resets remain blank.
 
 Verify all six roles using isolated test schools:
 

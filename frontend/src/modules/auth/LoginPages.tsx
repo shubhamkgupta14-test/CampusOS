@@ -1,3 +1,4 @@
+import { developmentPassword, developmentRootLink, type PublicConfig } from './publicConfig'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../../core/apiClient'
@@ -8,10 +9,6 @@ import { PasswordInput } from '../../components/ui/PasswordInput'
 import loginBackground from '../../../image.png'
 
 type Token = { access_token: string; must_set_password: boolean; mfa_required?: boolean; mfa_challenge_token?: string | null; mfa_setup_required?: boolean }
-const isDevelopment = import.meta.env.VITE_APP_ENV === 'development'
-const devPrefillAllowed = isDevelopment && import.meta.env.VITE_DEV_AUTO_PREFILL_PASSWORD === 'true'
-type PublicConfig = { app_env: string; dev_auto_prefill_password: boolean; dev_fixed_password: string; show_root_login_link: boolean }
-
 function AuthCard({ root }: { root: boolean }) {
   const [email, setEmail] = useState('')
   const [schoolCode, setSchoolCode] = useState('')
@@ -19,15 +16,21 @@ function AuthCard({ root }: { root: boolean }) {
   const [challengeToken, setChallengeToken] = useState('')
   const [mfaCode, setMfaCode] = useState('')
   const [useRecovery, setUseRecovery] = useState(false)
-  const [showRootLink, setShowRootLink] = useState(true)
+  const [showRootLink, setShowRootLink] = useState(false)
   const [, setError] = useState(''); const [busy, setBusy] = useState(false)
   const { login } = useAuth(); const navigate = useNavigate()
   useEffect(() => {
+    let cancelled = false
     void api<PublicConfig>('/config/public', { suppressToast: true }).then((config) => {
-      if (config.app_env === 'development' && config.show_root_login_link) setShowRootLink(true)
-      if (root && config.app_env === 'development' && devPrefillAllowed) setEmail((current) => current || 'root@campusos.dev')
-      if (config.app_env === 'development' && config.dev_auto_prefill_password) setPassword((current) => current || config.dev_fixed_password)
-    })
+      if (cancelled) return
+      setShowRootLink(developmentRootLink(config))
+      const preset = developmentPassword(config)
+      if (preset) {
+        if (root) setEmail((current) => current || 'root@campusos.dev')
+        setPassword((current) => current || preset)
+      }
+    }).catch(() => undefined)
+    return () => { cancelled = true }
   }, [root])
 
   async function submit(event: FormEvent) {

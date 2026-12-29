@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, X } from 'lucide-react'
+import { sessionIsClosed } from './sessionRequests'
 
 type Toast = { id: number; message: string; tone: 'error' | 'success' }
 type ToastEvent = CustomEvent<{ message: string; tone?: Toast['tone'] }>
 
 export function showToast(message: string, tone: Toast['tone'] = 'error') {
+  if (sessionIsClosed()) return
   window.dispatchEvent(new CustomEvent('campusos:toast', { detail: { message, tone } }))
 }
 

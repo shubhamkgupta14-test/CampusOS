@@ -5,6 +5,39 @@ beforeEach(() => { vi.resetModules(); vi.stubEnv('VITE_API_BASE_URL', '/api'); v
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 describe('request error feedback', () => {
+  it('cancels stale private requests on logout without error toasts or new fetches', async () => {
+    const { api } = await import('./apiClient')
+    const { closeSessionRequests, openSessionRequests } = await import('./sessionRequests')
+    let resolve!: (response: Response) => void
+    vi.mocked(fetch).mockImplementation(() => new Promise<Response>((done) => { resolve=done }))
+    const listener=vi.fn(); window.addEventListener('campusos:toast',listener)
+    try {
+      const request=api('/school/dashboard').catch((error: unknown) => error)
+      const signal=vi.mocked(fetch).mock.calls[0][1]?.signal as AbortSignal
+      closeSessionRequests()
+      expect(signal.aborted).toBe(true)
+      resolve(new Response(JSON.stringify({detail:'Authentication required'}),{status:401}))
+      expect((await request as DOMException).name).toBe('AbortError')
+      await expect(api('/school/settings')).rejects.toMatchObject({name:'AbortError'})
+      expect(fetch).toHaveBeenCalledOnce()
+      expect(listener).not.toHaveBeenCalled()
+      openSessionRequests()
+      vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({name:'New school'})))
+      expect(await api('/school/settings')).toEqual({name:'New school'})
+    } finally { window.removeEventListener('campusos:toast',listener) }
+  })
+  it('waits for cookie clearing before sending another sign-in request', async () => {
+    const { api } = await import('./apiClient')
+    const { trackLogout } = await import('./sessionRequests')
+    let finish!: () => void
+    trackLogout(new Promise<void>((done) => { finish=done }))
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({access_token:'test'})))
+    const request=api('/auth/login',{method:'POST'})
+    expect(fetch).not.toHaveBeenCalled()
+    finish()
+    expect(await request).toEqual({access_token:'test'})
+    expect(fetch).toHaveBeenCalledOnce()
+  })
   it('turns structured validation details into one text toast', async () => {
     const { api } = await import('./apiClient')
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ detail: [{ loc: ['body', 'profile', 'aadhaar'], msg: 'Field required' }] }), { status: 422 }))

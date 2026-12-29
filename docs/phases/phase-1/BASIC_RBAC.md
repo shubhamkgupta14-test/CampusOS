@@ -42,6 +42,8 @@ Endpoints under `/api/v1`, Global Admin only:
 
 Account payloads reject extra fields. Passwords are hashed and are never returned. Global Admin/Root accounts cannot be changed through these staff endpoints, including by another Global Admin. Foreign-school account IDs return 404.
 
+New staff passwords prefill only when both frontend and backend confirm development and enable the dev-prefill flags. Optional password resets stay blank in every environment. Logout cancels obsolete private requests and clears local authentication before waiting for the cookie response. See [development prefill and logout](AUTH_SESSION_BEHAVIOR.md).
+
 Basic allows at most one account per non-admin role, including inactive accounts. Creation and role updates acquire the same school-row transaction lock before checking occupancy. Concurrent requests cannot claim the same role. A conflict returns HTTP 409 with `detail.code = ROLE_LIMIT_REACHED` and a readable `detail.message`. A forbidden role assignment returns 403.
 
 The Users tab shows five slot cards with 0/1 or 1/1, disables Create for occupied roles and disables occupied destination roles when editing. Existing accounts can be deactivated/reactivated or reassigned to a free role. Changing identity/role/activity requires Save confirmation. Staff never see Settings or these controls.

@@ -23,7 +23,7 @@ export function SchoolsPage() {
   const [copied, setCopied] = useState(false)
 
   async function load() { setSchools(await loadSchools()) }
-  useEffect(() => { void load() }, [])
+  useEffect(() => { void load().catch(() => undefined) }, [])
 
   async function resendInvite() {
     if (!selected) return

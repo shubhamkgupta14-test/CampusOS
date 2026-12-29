@@ -17,7 +17,7 @@ export function StudentMarks({ studentId, records, onChanged }: { studentId: str
   const [draft, setDraft] = useState<Draft | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { void api<Array<{ id: string; name: string }>>('/school/setup/subjects').then(setSubjects) }, [])
+  useEffect(() => { void api<Array<{ id: string; name: string }>>('/school/setup/subjects').then(setSubjects).catch(() => undefined) }, [])
   function open(record: AcademicRecord, result?: ResultRecord) {
     setEditing(result?.id ?? null)
     setDraft({ enrollment_id: record.id, subject_id: result?.subject_id ?? '', assessment_name: result?.assessment_name ?? '', marks_obtained: result?.marks_obtained ?? '', maximum_marks: result?.maximum_marks ?? '100', remarks: result?.remarks ?? '' })
