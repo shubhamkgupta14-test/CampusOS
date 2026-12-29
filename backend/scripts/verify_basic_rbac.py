@@ -60,23 +60,18 @@ async def main():
             conflict = next(result for result in results if result.status_code == 409)
             assert conflict.json()['detail']['code'] == 'ROLE_LIMIT_REACHED'
             accounts['CLASS_TEACHER'] = next(result.json() for result in results if result.status_code == 201)
-            # A successful reassignment invalidates the old role's live token.
-            initial = await create('FEE_COLLECTOR','moving')
+            # Roles remain fixed, including when the requested destination slot is empty.
+            initial = await create('FEE_COLLECTOR')
             assert initial.status_code == 201, initial.text
-            moving = initial.json()
-            stale = token(moving['id'], 'FEE_COLLECTOR')
-            moved = await client.put(f'/api/v1/users/{moving["id"]}', headers=admin, json={**{key:moving[key] for key in ['full_name','email','is_active']}, 'role':'VIEWER'})
-            assert moved.status_code == 200, moved.text
-            assert (await client.get('/api/v1/school/fees/components', headers=stale)).status_code == 401
-            accounts['VIEWER'] = moved.json()
-            # Both source accounts compete for the same empty destination role.
-            candidates = [accounts['CLASS_TEACHER'], accounts['VIEWER']]
+            accounts['FEE_COLLECTOR'] = initial.json()
             async def reassign(candidate):
                 return await client.put(f'/api/v1/users/{candidate["id"]}', headers=admin, json={**{key:candidate[key] for key in ['full_name','email','is_active']}, 'role':'OFFICE_CLERK'})
-            updated = await asyncio.gather(*(reassign(candidate) for candidate in candidates))
-            assert sorted(response.status_code for response in updated) == [200,409], [response.text for response in updated]
-            assert next(response for response in updated if response.status_code==409).json()['detail']['code']=='ROLE_LIMIT_REACHED'
-            accounts = {row['role']:row for row in (await client.get('/api/v1/users', headers=admin)).json()['users']}
+            updated = await asyncio.gather(*(reassign(candidate) for candidate in accounts.values()))
+            assert all(response.status_code == 409 and response.json()['detail']['code'] == 'ROLE_IMMUTABLE' for response in updated), [response.text for response in updated]
+            unchanged = (await client.get('/api/v1/users', headers=admin)).json()
+            assert {row['role'] for row in unchanged['users']} == {'CLASS_TEACHER', 'FEE_COLLECTOR'}
+            assert next(slot for slot in unchanged['slots'] if slot['role']=='OFFICE_CLERK')['used'] == 0
+            assert (await client.get('/api/v1/school/fees/components', headers=token(accounts['FEE_COLLECTOR']['id'], 'FEE_COLLECTOR'))).status_code == 200
             for role in ['CLASS_TEACHER','OFFICE_CLERK','FEE_COLLECTOR','ACADEMIC_CONTROLLER','VIEWER']:
                 if role in accounts:
                     continue
@@ -156,7 +151,7 @@ async def main():
                     assert dashboard['today_collected']=='50.00'
             other=token(ids['other_admin'],'GLOBAL_ADMIN',ids['foreign'])
             assert (await client.get(f'/api/v1/school/students/{ids["student"]}',headers=other)).status_code==404
-        print('PASS: all six roles, shared login, allowed reads/writes, forbidden APIs, role-slot races, role updates, deactivation, admin escalation, feature gating, scoped dashboards and tenant isolation.')
+        print('PASS: all six roles, shared login, allowed reads/writes, forbidden APIs, role-slot races, immutable roles, deactivation, admin escalation, feature gating, scoped dashboards and tenant isolation.')
     finally:
         async with SessionLocal() as db:
             await db.execute(delete(School).where(School.id.in_([ids['school'],ids['foreign']])))

@@ -22,7 +22,7 @@ Viewer and other read-only users can view existing document snapshots/receipts, 
 ## Enforcement
 
 - Every school feature route uses the `SchoolAccess` FastAPI dependency. It maps the actual path/method to the fixed permission matrix; unknown scopes fail closed. Settings/theme and account management retain explicit Global Admin dependencies.
-- Authentication checks active user, current database role membership, active school and Basic eligibility for staff roles on every request. Role changes and deactivation invalidate access with old role tokens immediately. MFA challenges also recheck account/role/school state.
+- Authentication checks active user, current database role membership, active school and Basic eligibility for staff roles on every request. Deactivation invalidates access immediately; role membership is checked on every request, and the management API cannot change an existing role. MFA challenges also recheck account/role/school state.
 - All records and queries retain school scoping. A role never changes the tenant used by a query.
 - Read-only roster access does not grant access to full student family profiles. Fee Collectors use fee lookup, not the general student roster/profile endpoint. Clerk teacher profiles omit timetable lessons; clerk student profiles omit assessment results.
 - The Academic Controller assessment-results write permission additionally requires the school's `EXAMS` module. The corresponding UI actions use the same feature gate.
@@ -38,15 +38,15 @@ Endpoints under `/api/v1`, Global Admin only:
 | --- | --- | --- |
 | GET | `/users` | Staff accounts and per-role slots (`used`, `limit`) |
 | POST | `/users` | Create one staff account with full name, email, fixed role and temporary password |
-| PUT | `/users/{id}` | Change name/email/role/activity or optionally set a new temporary password |
+| PUT | `/users/{id}` | Change name/email/activity or optionally set a new temporary password; role must match the original role |
 
 Account payloads reject extra fields. Passwords are hashed and are never returned. Global Admin/Root accounts cannot be changed through these staff endpoints, including by another Global Admin. Foreign-school account IDs return 404.
 
 New staff passwords prefill only when both frontend and backend confirm development and enable the dev-prefill flags. Optional password resets stay blank in every environment. Logout cancels obsolete private requests and clears local authentication before waiting for the cookie response. See [development prefill and logout](AUTH_SESSION_BEHAVIOR.md).
 
-Basic allows at most one account per non-admin role, including inactive accounts. Creation and role updates acquire the same school-row transaction lock before checking occupancy. Concurrent requests cannot claim the same role. A conflict returns HTTP 409 with `detail.code = ROLE_LIMIT_REACHED` and a readable `detail.message`. A forbidden role assignment returns 403.
+Basic allows at most one account per non-admin role, including inactive accounts. Creation and account updates acquire the same school-row transaction lock before checking occupancy; updates must retain the original role. Concurrent requests cannot claim the same role. A conflict returns HTTP 409 with `detail.code = ROLE_LIMIT_REACHED` and a readable `detail.message`. A forbidden role assignment returns 403.
 
-The Users tab shows five slot cards with 0/1 or 1/1, disables Create for occupied roles and disables occupied destination roles when editing. Existing accounts can be deactivated/reactivated or reassigned to a free role. Changing identity/role/activity requires Save confirmation. Staff never see Settings or these controls.
+The Users tab shows five slot cards with 0/1 or 1/1 and disables Create for occupied roles. Role selection is available only during creation. Existing accounts can update identity, activity and temporary passwords; their role is read-only. Attempting to change an existing staff role returns 409 with `detail.code = ROLE_IMMUTABLE`, even if the destination slot is empty. Invalid administrator/custom roles remain forbidden (403).
 
 ## Shared shell and dashboards
 
@@ -71,6 +71,6 @@ python -m scripts.verify_basic_rbac
 python -m ruff check app tests scripts
 ```
 
-The verifier creates isolated schools, exercises all six roles against real PostgreSQL/API routes, and removes the schools afterwards. It covers permitted reads and writes, forbidden routes, shared login, concurrent create/update slot claims, inactive slots, role changes, stale tokens, deactivation, escalation attempts, Exams gating, scoped dashboards and tenant isolation. Existing school data is not reseeded.
+The verifier creates isolated schools, exercises all six roles against real PostgreSQL/API routes, and removes the schools afterwards. It covers permitted reads and writes, forbidden routes, shared login, concurrent creation and rejected role-change slot claims, inactive slots, immutable roles, stale tokens, deactivation, escalation attempts, Exams gating, scoped dashboards and tenant isolation. Existing school data is not reseeded.
 
 From `frontend`: `npm test`, `npm run build`, `npm run lint`. Role tests cover all six sidebars/dashboards, direct Settings denial, read-only actions, fee history, staff slots and the absence of Global Admin from assignable roles.

@@ -3,7 +3,7 @@ import { Check, Copy, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../core/apiClient'
 import { type ThemeKey } from '../../core/ThemeProvider'
-import { Badge } from '../../components/ui/Badge'
+import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { DataTable } from '../../components/ui/DataTable'
 import { Input } from '../../components/ui/Input'
@@ -52,9 +52,9 @@ export function SchoolsPage() {
     <DataTable rows={schools} filters={[{ key: 'bundle', label: 'Bundle', value: (row) => row.bundle_code }, { key: 'invitation', label: 'Invitation', value: (row) => row.invitation_status ?? '-' }]} onRowClick={setSelected} columns={[{ key: 'school_code', label: 'School ID' }, { key: 'name', label: 'Name' }, { key: 'admin_email', label: 'Owner / Global Admin' }, { key: 'status', label: 'Status', render: (row) => <Badge tone={row.status === 'ACTIVE' ? 'success' : 'danger'}>{row.status}</Badge> }]} />
     <Modal open={!!selected} title={selected?.name ?? 'School details'} onClose={() => setSelected(null)} size="md">
       {selected && <div className="space-y-5">
-        <div className="flex flex-wrap gap-2"><Badge tone={selected.status === 'ACTIVE' ? 'success' : 'danger'}>{selected.status}</Badge><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">{selected.bundle_code} bundle</span></div>
+        <div className="flex flex-wrap gap-2"><Badge tone={selected.status === 'ACTIVE' ? 'success' : 'danger'}>{selected.status}</Badge><Badge tone="info">{selected.bundle_code} bundle</Badge></div>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm"><div><dt className="text-xs text-slate-500">School ID</dt><dd className="mt-1 font-medium">{selected.school_code}</dd></div><div><dt className="text-xs text-slate-500">Created</dt><dd className="mt-1 font-medium">{new Date(selected.created_at).toLocaleString()}</dd></div></dl>
-        <section className="rounded-lg border border-slate-200 bg-slate-50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Global Admin</p><p className="mt-1 text-sm text-slate-700">{selected.admin_email ?? 'No Global Admin recorded'}</p><p className="mt-1 text-xs text-slate-500">{selected.invitation_status === 'ACCEPTED' ? 'Invitation accepted' : selected.invitation_status === 'EXPIRED' ? 'Invitation expired' : 'Invitation not accepted yet'}</p>{selected.invitation_status !== 'ACCEPTED' && <Button size="sm" variant="secondary" className="mt-3" onClick={() => void resendInvite()}>Resend invitation</Button>}</section>
+        <section className="rounded-lg border border-slate-200 bg-slate-50 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Global Admin</p><p className="mt-1 text-sm text-slate-700">{selected.admin_email ?? 'No Global Admin recorded'}</p><p className="mt-1 text-xs text-slate-500"><StatusBadge>{selected.invitation_status === 'ACCEPTED' ? 'Invitation accepted' : selected.invitation_status === 'EXPIRED' ? 'Invitation expired' : 'Invitation not accepted yet'}</StatusBadge></p>{selected.invitation_status !== 'ACCEPTED' && <Button size="sm" variant="secondary" className="mt-3" onClick={() => void resendInvite()}>Resend invitation</Button>}</section>
         <section className="rounded-lg border border-slate-200 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">School information</p><dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2"><Info label="Teachers" value={selected.teacher_count} /><Info label="Students" value={selected.student_count} /><Info label="Classes" value={selected.class_count} /><Info label="Current session" value={selected.current_academic_session} /></dl></section>
       </div>}
     </Modal>

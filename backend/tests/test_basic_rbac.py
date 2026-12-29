@@ -93,3 +93,22 @@ async def test_role_slots_include_inactive_accounts_and_reject_admin_or_custom_r
         with pytest.raises(HTTPException) as error:
             await check_slot(db, uuid.uuid4(), role)
         assert error.value.status_code == 403
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('requested_role', ['OFFICE_CLERK', 'FEE_COLLECTOR', 'ACADEMIC_CONTROLLER', 'VIEWER'])
+async def test_existing_user_role_is_immutable_before_any_updates(requested_role):
+    from fastapi import HTTPException
+    from app.modules.users.accounts import AccountUpdate, update_account
+    school_id, user_id = uuid.uuid4(), uuid.uuid4()
+    user = SimpleNamespace(id=user_id, full_name='Original Name', email='original@example.com', is_active=True,
+                           password_hash='original-hash', roles=[SimpleNamespace(code='CLASS_TEACHER')])
+    db = SimpleNamespace(scalar=AsyncMock(side_effect=[SimpleNamespace(bundle_code='BASIC'), user]), commit=AsyncMock())
+    payload = AccountUpdate(full_name='Changed Name', email='changed@example.com', role=requested_role,
+                            is_active=False, password='Changed-Password')
+    with pytest.raises(HTTPException) as error:
+        await update_account(user_id, payload, db, SimpleNamespace(school_id=school_id))
+    assert error.value.status_code == 409 and error.value.detail['code'] == 'ROLE_IMMUTABLE'
+    assert user.full_name == 'Original Name' and user.email == 'original@example.com' and user.is_active
+    assert user.password_hash == 'original-hash' and user.roles[0].code == 'CLASS_TEACHER'
+    db.commit.assert_not_awaited()

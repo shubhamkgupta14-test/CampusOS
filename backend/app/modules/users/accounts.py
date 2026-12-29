@@ -90,11 +90,13 @@ async def update_account(user_id: uuid.UUID, payload: AccountUpdate, db: DbSessi
         raise HTTPException(404, 'User not found')
     if any(role.code in {'GLOBAL_ADMIN', 'ROOT'} for role in user.roles):
         raise HTTPException(403, 'Administrator accounts cannot be managed by the staff account API')
-    await check_slot(db, admin.school_id, payload.role, exclude=user.id)
-    role = await db.get(Role, payload.role)
-    if not role:
-        raise HTTPException(409, 'Apply the staff role migration before updating accounts')
-    user.full_name, user.email, user.is_active, user.roles = payload.full_name, str(payload.email).lower(), payload.is_active, [role]
+    if payload.role not in STAFF_ROLES:
+        raise HTTPException(403, 'Only the five fixed staff roles may be assigned here')
+    current_role = next((role.code for role in user.roles if role.code in STAFF_ROLES), None)
+    if payload.role != current_role:
+        raise HTTPException(409, detail={'code': 'ROLE_IMMUTABLE', 'message': 'A user role cannot be changed after creation.'})
+    await check_slot(db, admin.school_id, current_role, exclude=user.id)
+    user.full_name, user.email, user.is_active = payload.full_name, str(payload.email).lower(), payload.is_active
     if payload.password:
         user.password_hash = hash_password(payload.password)
         user.must_set_password = True

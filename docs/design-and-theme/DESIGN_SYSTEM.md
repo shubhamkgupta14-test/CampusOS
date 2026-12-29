@@ -102,3 +102,7 @@ School branding is loaded after authentication and on every fresh school login o
 | **Attendance *(Step 2)*** | `<AppShell/>` + `<PageHeader/>` | Filter bar (Session, Class, Section, Date), `<DataTable/>` with status toggle pills (`Present`/`Absent`/`Leave`) |
 | **Fees & Receipts *(Step 2)*** | `<AppShell/>` + `<PageHeader/>` | `<KpiCard/>`s (Collected, Due), `<DataTable/>`, `<RecordDetailDrawer/>`, printable Receipt `<Modal size="lg"/>` |
 | **Certificates *(Step 2)*** | `<AppShell/>` + `<PageHeader/>` | Template picker cards, Student selector, printable PDF Preview `<Modal size="lg"/>` |
+
+### Compact badges
+
+Use the shared `<Badge/>` / `<StatusBadge/>` for status labels in tables, profile pages and record modals. All badges use 20px height, 10px text, 8px horizontal padding and a fully rounded shape. Use emerald for success, amber for pending/partial, rose for errors and slate for inactive/neutral. Staff roles are selected at creation and displayed read-only when editing.

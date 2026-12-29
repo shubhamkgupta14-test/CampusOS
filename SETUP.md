@@ -8,7 +8,7 @@
 3. Open Settings -> Users.
 4. Create an available staff role with name, email and a temporary password.
 5. Use the same `/login` page for staff. Follow MFA when required.
-6. Use Edit to change role, deactivate/reactivate or set a new temporary password.
+6. Use Edit to update name/email, deactivate/reactivate or set a new temporary password. Roles are fixed after creation.
 7. A 1/1 slot cannot create another user. Inactive users keep their slots.
 8. New-account passwords prefill only in development with the frontend/backend dev flags enabled. Optional password resets remain blank.
 
