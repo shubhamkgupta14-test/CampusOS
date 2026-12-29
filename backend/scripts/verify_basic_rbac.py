@@ -117,6 +117,12 @@ async def main():
             event_data = dict(title='Calendar verification', start_date=today.isoformat(), end_date=today.isoformat(), is_holiday=True)
             event = await client.post('/api/v1/school/events', headers=headers['ACADEMIC_CONTROLLER'], json=event_data)
             assert event.status_code == 201, event.text
+            foreign_event = await client.post('/api/v1/school/events', headers=token(ids['other_admin'],'GLOBAL_ADMIN',ids['foreign']), json={**event_data,'title':'Other school private event'})
+            assert foreign_event.status_code == 201, foreign_event.text
+            for credentials in headers.values():
+                calendar_events = (await client.get('/api/v1/school/dashboard',headers=credentials)).json()['events']
+                assert any(item['title']=='Calendar verification (Holiday)' for item in calendar_events), calendar_events
+                assert not any(item['title']=='Other school private event (Holiday)' for item in calendar_events)
             holiday_attempt = await client.post('/api/v1/school/attendance', headers=headers['CLASS_TEACHER'], json={**{key:query[key] for key in ['academic_session_id','class_id','section_id','attendance_date']}, 'entries':[dict(student_id=str(ids['student']), status='PRESENT')]})
             assert holiday_attempt.status_code == 409
             edited_event = await client.put('/api/v1/school/events/'+event.json()['id'], headers=admin, json={**event_data, 'is_holiday':False})

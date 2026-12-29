@@ -20,7 +20,7 @@ const roles = ['GLOBAL_ADMIN', ...staffRoles]
 const session = { id: 'session', name: '2026-27', is_active: true, end_date: '2099-06-30' }
 const teacher = { id: 'teacher', full_name: 'Test Teacher', employee_code: 'TEST-T-01', email: 'teacher@example.com', phone: null, subject_ids: ['math'], eligible_class_ids: ['five'], assigned_class_id: null, assigned_section_id: null }
 const ledger = { enrollment_id: 'enrollment', student_id: 'student', admission_no: 'TEST-S-01', name: 'Test Student', academic_session_id: session.id, session_name: session.name, class_id: 'five', class_name: '5', section_id: null, section_name: '-', previous_due: '0', session_fees: '150', total_collected: '50', session_due: '100', due: '100', configured: true, monthly_component_id: 'tuition', monthly_amount: '150', months: [], other: [] }
-const summary = { today: '2026-12-29', active_session: session, counts: { students: 6, teachers: 1, classes: 1, sections: 1, subjects: 1, admissions: 2 }, setup: [true,true,true,true,true], fees_enabled: true, fees: { annual: { collected: '50', due: '100' }, monthly: { collected: '50', due: '100' } }, attendance: { PRESENT: 3, ABSENT: 1, LATE: 1, HALFDAY: 0, UNMARKED: 1 }, events: [], top_students: [], recent_absent_count: 4, today_collected: '50', admission_counts: { ENQUIRY: 2, APPLIED: 1, APPROVED: 1 }, recent_admissions: [{ id: 'admission', name: 'Recent Applicant', status: 'ENQUIRY' }], groups: [{ class_id: 'five', class_name: '5', section_id: null, section_name: null }] }
+const summary = { today: '2026-12-29', active_session: session, counts: { students: 6, teachers: 1, classes: 1, sections: 1, subjects: 1, admissions: 2 }, setup: [true,true,true,true,true], fees_enabled: true, fees: { annual: { collected: '50', due: '100' }, monthly: { collected: '50', due: '100' } }, attendance: { PRESENT: 3, ABSENT: 1, LATE: 1, HALFDAY: 0, UNMARKED: 1 }, events: [{ date: '2026-12-30', title: 'School Sports Day' }], top_students: [], recent_absent_count: 4, today_collected: '50', admission_counts: { ENQUIRY: 2, APPLIED: 1, APPROVED: 1 }, recent_admissions: [{ id: 'admission', name: 'Recent Applicant', status: 'ENQUIRY' }], groups: [{ class_id: 'five', class_name: '5', section_id: null, section_name: null }] }
 beforeEach(() => {
  mocks.role = 'GLOBAL_ADMIN'; mocks.exams = false; mocks.api.mockReset()
  mocks.api.mockImplementation((path: string) => Promise.resolve(
@@ -112,6 +112,8 @@ describe('role-specific actions and dashboards', () => {
    if(role==='FEE_COLLECTOR') expect(screen.getByRole('button',{name:'Collect Fees'})).toBeTruthy()
    if(role==='ACADEMIC_CONTROLLER') expect(screen.getByRole('link',{name:'Promotion / Rollover'})).toBeTruthy()
   }
+  expect(screen.getByRole('heading',{name:'Academic event calendar'})).toBeTruthy()
+  expect(screen.getByText('School Sports Day')).toBeTruthy()
  })
  it('shows role slots and prevents creating a second Viewer or assigning Global Admin', async () => {
   view(<AccountsPanel />,'/settings')

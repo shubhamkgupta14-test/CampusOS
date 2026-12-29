@@ -79,7 +79,6 @@ async def dashboard(db: DbSession, user: SchoolAccess):
         fields = {'CLASS_TEACHER': {'students', 'classes', 'sections'}, 'OFFICE_CLERK': {'students', 'admissions'}, 'FEE_COLLECTOR': {'students'}, 'ACADEMIC_CONTROLLER': {'students', 'teachers', 'classes', 'sections', 'subjects'}}.get(role, set())
         summary['counts'] = {key: value for key, value in counts.items() if key in fields}
         summary['setup'] = []
-        summary['events'] = []
     summary['role'] = role
     if role == 'CLASS_TEACHER':
         summary['recent_absent_count'] = await db.scalar(select(func.count()).select_from(StudentAttendance).where(StudentAttendance.school_id == sid, StudentAttendance.academic_session_id == active.id, StudentAttendance.attendance_date.between(today - timedelta(days=6), today), StudentAttendance.status.in_(['ABSENT', 'LEAVE']))) if active else 0
