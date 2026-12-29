@@ -117,7 +117,7 @@ Attendance uses a horizontally scrollable month-to-date register with sticky stu
 
 ### Administrator tools and attendance refinements
 
-Group sidebar links under Overview, Academic, Records, Operations and Administration. Session-management links appear only for Global Admin/Academic Controller. Use the school primary color for the compact header session badge. Sections and subject codes use the shared compact Badge. Fee structures use separate full-width class tables, each applying to all sections. Fee Collector quick actions form an aligned icon-card grid.
+Group sidebar links under Overview, Academic, Records, Operations and Administration. Session-management links appear only for Global Admin/Academic Controller. Use the school primary color for the compact header session badge. Sections and subject codes use the shared compact Badge. Fee structures use separate full-width class tables, each applying to all sections. Fee Collector quick actions form an aligned icon-card grid. Collect Fees uses the same card colors, spacing, icon size and hover styling as the other shortcuts.
 
 Student profiles include a monthly Attendance tab with recorded-day widgets, a donut graph and day badges. The main register switches Students/Teachers; both require a centered save confirmation. Dashboard attendance charts expose Students/Teachers tabs. Authorized teacher Aadhaar reveal controls match the student show/hide pattern and never appear for masked read-only roles.
 
