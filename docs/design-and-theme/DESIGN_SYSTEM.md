@@ -106,3 +106,7 @@ School branding is loaded after authentication and on every fresh school login o
 ### Compact badges
 
 Use the shared `<Badge/>` / `<StatusBadge/>` for status labels in tables, profile pages and record modals. All badges use 20px height, 10px text, 8px horizontal padding and a fully rounded shape. Use emerald for success, amber for pending/partial, rose for errors and slate for inactive/neutral. Staff roles are selected at creation and displayed read-only when editing.
+
+### Login background
+
+Root and school login share `frontend/image.png`, imported as `loginBackground` in `frontend/src/modules/auth/LoginPages.tsx`. Vite bundles the imported image. To replace it with PNG, JPG/JPEG, WebP, AVIF or SVG, add the file under `frontend/` and update the import with the exact filename and extension. The background uses centered `cover` sizing and a 35% dark Slate gradient overlay; the white login form stays fully opaque. Adjust both gradient alpha values together to change the overlay strength.
