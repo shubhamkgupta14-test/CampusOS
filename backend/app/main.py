@@ -1,3 +1,4 @@
+from app.modules.core_setup.overview import router as overview_router
 from app.modules.audit import service as audit_service  # noqa: F401
 from app.modules.audit.router import router as audit_router
 from app.modules.data_explorer.router import router as explorer_router
@@ -45,6 +46,7 @@ app.include_router(audit_router, prefix='/api/v1')
 app.include_router(explorer_router, prefix='/api/v1')
 app.include_router(teacher_attendance_router, prefix='/api/v1')
 app.include_router(attendance_history_router, prefix='/api/v1')
+app.include_router(overview_router, prefix='/api/v1')
 app.include_router(events_router, prefix='/api/v1')
 app.include_router(applications_router, prefix='/api/v1')
 app.include_router(enrollments_router, prefix='/api/v1')

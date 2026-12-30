@@ -8,11 +8,11 @@ Audit Logs is read-only: `/audit-logs` for Global Admin, `/root/audit-logs` for 
 
 ## Audit storage
 
-Migration `20261229_0018` adds `audit_logs` and `teacher_attendance`. Audit summaries are generated on the backend at write time. ORM changes are captured before flush in the same transaction; a failed transaction rolls back its audit records. Login, teacher attendance upserts and bulk school deletion write explicit summaries. Successful sign-in records LOGIN after authentication/MFA completion.
+Migration `20261229_0018` adds `audit_logs` and `teacher_attendance`. Migration `20261230_0019` adds sanitized `changes` snapshots. Audit summaries are generated on the backend at write time. ORM changes are captured before flush in the same transaction; a failed transaction rolls back its audit records. Login, teacher attendance upserts and bulk school deletion write explicit summaries. Successful sign-in records LOGIN after authentication/MFA completion.
 
 The platform audit ledger is an intentional exception to the tenant-table cascade rule: nullable `school_id` uses ON DELETE SET NULL so Root retains school-deletion history. A public school-code snapshot remains. Operational attendance tables retain non-null cascading school IDs. Audit records are never editable from the UI or Data Explorer.
 
-Audit list columns: Time, Actor, Role badge, Module, Action badge and a truncated single-line Details summary with a tooltip. Root also sees School. Filters: date range, module, action, role, school code for Root, and summary/actor search. Pagination supports 25/50/100 records. There is no diff drawer.
+Audit list columns: Time, Actor, Role badge, Module, Action badge and a truncated single-line Details summary with a tooltip. Root also sees School. Filters: date range, module, action, role, school code for Root, and summary/actor search. Pagination supports 25/50/100 records. Row click opens a centered read-only change modal: old values in rose and new values in emerald, limited to changed allowlisted fields. No full payload or JSON tree is rendered.
 
 ## Data Explorer API
 
@@ -42,3 +42,7 @@ From backend: `python -m alembic upgrade head`, `python -m pytest -q`, `python -
 From frontend: `npm test`, `npm run build`, `npm run lint`.
 
 The live verifier creates isolated schools, checks all six roles plus Root, validates cross-school denial and audit isolation, and removes its own school/audit fixtures afterwards. It does not reseed school data.
+
+Audit detail API: `GET /api/v1/audit-logs/{id}` enforces the same ROOT/own-school GLOBAL_ADMIN boundary. List entries include only an internal audit ID for opening the modal, never operational record UUIDs or change payloads. Lists support allowlisted header sorting through `sort_by` and `sort_direction`. Attendance month filters show today through day 1 for the current month and month end through day 1 for historical months; today labels only appear on the actual current date.
+
+Data Explorer list accepts `sort_by` (visible allowlisted column only) and `sort_direction=asc|desc`, sorting before pagination. Teacher attendance lookup includes public assigned class/section labels for the register filters. Attendance audit changes compare scoped old/new status counts; profile/theme updates snapshot only explicitly approved individual scalar fields.

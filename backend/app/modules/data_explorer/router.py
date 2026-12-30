@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from pydantic import ValidationError
 from fastapi import APIRouter, HTTPException, Query, Depends
-from typing import Annotated
+from typing import Annotated, Literal
 from sqlalchemy import select, or_, cast, String, func
 from sqlalchemy.exc import IntegrityError
 from app.core.deps import DbSession, SchoolAdmin
@@ -74,12 +74,19 @@ async def search(db: DbSession,user: ExplorerAdmin,q: str = Query('',max_length=
 
 
 @router.get('/{table}')
-async def rows(table: str,db: DbSession,user: ExplorerAdmin,q: str = Query('',max_length=160),page: int = Query(1,ge=1),limit: int = Query(25,ge=1,le=100)):
+async def rows(table: str,db: DbSession,user: ExplorerAdmin,sort_by: str = '',sort_direction: Literal['asc','desc'] = 'asc',q: str = Query('',max_length=160),page: int = Query(1,ge=1),limit: int = Query(25,ge=1,le=100)):
     spec=config(table)
     model=spec['model']
     where=predicates(spec,user.school_id,q)
     total=await db.scalar(select(func.count()).select_from(model).where(*where))
-    records=(await db.scalars(select(model).where(*where).order_by(model.id).offset((page-1)*limit).limit(limit))).all()
+    if sort_by and sort_by not in spec['visible_columns']:
+        raise HTTPException(422,'Choose a visible sort column')
+    column = getattr(model,sort_by) if sort_by else model.id
+    if sort_by in spec['foreign']:
+        foreign = spec['foreign'][sort_by]
+        label = foreign.full_name if hasattr(foreign,'full_name') else foreign.name
+        column = select(label).where(foreign.id==getattr(model,sort_by),foreign.school_id==user.school_id).correlate(model).scalar_subquery()
+    records=(await db.scalars(select(model).where(*where).order_by(column.asc() if sort_direction=='asc' else column.desc(),model.id).offset((page-1)*limit).limit(limit))).all()
     return dict(total=total,rows=[await readable(db,spec,row,user.school_id) for row in records])
 
 

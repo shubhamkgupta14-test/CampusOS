@@ -1,3 +1,4 @@
+import { Dropdown } from '../../components/ui/Dropdown'
 import { DrawerSkeleton } from '../../components/ui/PageSkeletons'
 import { useEffect, useState } from 'react'
 import { Printer } from 'lucide-react'
@@ -45,15 +46,15 @@ export function FeeStructureModal({ sessions, classes, sessionId, initialClassId
   return <Modal open title="Fees structure" size="lg" onClose={onClose}>
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:hidden">
       <label className="text-xs font-medium text-slate-600">{sessionId ? 'Academic session' : 'Active session'}
-        <select disabled value={active?.id ?? ''} className="mt-1 h-9 w-full rounded-lg border bg-slate-50 px-3 text-sm">
+        <Dropdown disabled value={active?.id ?? ''} className="mt-1 h-9 w-full rounded-lg border bg-slate-50 px-3 text-sm">
           <option value={active?.id ?? ''}>{active?.name ?? 'No active session'}</option>
-        </select>
+        </Dropdown>
       </label>
       <label className="text-xs font-medium text-slate-600">Class
-        <select aria-label="Fee structure class" value={classId} onChange={(e) => setClassId(e.target.value)} disabled={!active || loading} className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm">
+        <Dropdown aria-label="Fee structure class" value={classId} onChange={(e) => setClassId(e.target.value)} disabled={!active || loading} className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm">
           <option value="">Select class</option>
           {[...classes].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((c) => <option key={c.id} value={c.id}>Class {c.name}</option>)}
-        </select>
+        </Dropdown>
       </label>
     </div>
     {!active && <p className="mt-5 text-sm text-slate-500">Activate an academic session to view its fee structure.</p>}

@@ -1,3 +1,4 @@
+import { chooseDropdown } from './dropdownTest'
 // @vitest-environment jsdom
 vi.mock('../../core/permissions', async (original) => ({ ...await original<typeof import('../../core/permissions')>(), usePermissions: () => ({ role: 'GLOBAL_ADMIN', canRead: () => true, canWrite: () => true }) }))
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -23,19 +24,18 @@ beforeEach(() => { mocks.api.mockReset() })
 afterEach(cleanup)
 
 describe('specialized paginated lists', () => {
-  it('shows the previous calendar day without applying its status to today', async () => {
+  it('applies a month filter and preserves loaded attendance for that month', async () => {
     mocks.api.mockImplementation((path: string) => Promise.resolve(
-      path === '/school/setup/sessions' ? [session] : path === '/school/setup/classes' ? [{ id: 'class-five', name: '5' }] : path === '/school/students' ? students.slice(0, 2) : path.endsWith('attendance_date=2026-12-31') ? [{ student_id: 'student-1', status: 'ABSENT' }] : path.endsWith('attendance_date=2027-01-01') ? [{ student_id: 'student-1', status: 'LATE' }] : [],
+      path === '/school/setup/sessions' ? [session] : path === '/school/setup/classes' ? [{ id: 'class-five', name: '5' }] : path === '/school/students' ? students.slice(0, 2) : path.endsWith('attendance_date=2026-12-31') ? [{ student_id: 'student-1', status: 'ABSENT' }] : path.endsWith('attendance_date=2027-03-31') ? [{ student_id: 'student-1', status: 'LATE' }] : [],
     ))
     render(<AttendancePage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Filter and sort' }))
-    await screen.findByRole('option', { name: session.name })
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2027-01-01' } })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'class-five' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Show results' }))
+    await screen.findByRole('combobox', {name:'Class'})
+    fireEvent.change(screen.getByLabelText('Month'), {target:{value:'2027-03'}})
+    chooseDropdown(screen.getByRole('combobox', { name: 'Class' }), 'class-five')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filter' }))
     await waitFor(() => expect((screen.getByRole('button', { name: 'Save attendance' }) as HTMLButtonElement).disabled).toBe(false))
     const first = screen.getByText('Student 01').closest('tr')!
-    expect(screen.getByRole('columnheader', { name: /Today.*1/ })).toBeTruthy()
+    expect(await screen.findByRole('columnheader', { name: '31' })).toBeTruthy()
     expect(within(first).getByRole('button', { name: 'Student 01: LATE' }).getAttribute('aria-pressed')).toBe('true')
     expect(within(screen.getByText('Student 02').closest('tr')!).getAllByRole('button').every(button => button.getAttribute('aria-pressed') === 'false')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Save attendance' }))
@@ -50,12 +50,9 @@ describe('specialized paginated lists', () => {
       path === '/school/setup/sessions' ? [session] : path === '/school/setup/classes' ? [{ id: 'class-five', name: '5' }] : path === '/school/students' ? students : [],
     ))
     render(<AttendancePage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Filter and sort' }))
-    await screen.findByRole('option', { name: session.name })
-    expect((screen.getByRole('combobox', { name: 'Active session' }) as HTMLSelectElement).value).toBe(session.id)
-    fireEvent.change(screen.getByRole('combobox', { name: 'Active session' }), { target: { value: session.id } })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'class-five' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Show results' }))
+    await screen.findByRole('combobox', {name:'Class'})
+    chooseDropdown(screen.getByRole('combobox', { name: 'Class' }), 'class-five')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filter' }))
     await screen.findByText('1–10 of 26 records')
     fireEvent.click(within(screen.getByText('Student 01').closest('tr')!).getByRole('button', { name: 'Student 01: ABSENT' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
@@ -93,7 +90,7 @@ describe('specialized paginated lists', () => {
     expect(screen.getByText('1–1 of 1 records')).toBeTruthy()
     expect(screen.getByText('Page 1 of 1')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Records per page' }), { target: { value: '25' } })
+    chooseDropdown(screen.getByRole('combobox', { name: 'Records per page' }), '25')
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(26)
     expect(screen.getByText(currency('2600'))).toBeTruthy()
   })

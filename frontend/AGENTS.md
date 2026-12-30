@@ -12,3 +12,5 @@
   - Always use `<PasswordInput />` with an eye/eye-off toggle for every password field.
   - Every table row click opens `<RecordDetailDrawer />` with role-gated edit controls.
   - Show the `"Root Console →"` link on `/login` **only** when `VITE_APP_ENV === 'development'` and `VITE_SHOW_ROOT_LOGIN_LINK === 'true'`.
+
+- Use the shared div-based `<Dropdown />` everywhere; no native select popups. Keep common filters inline and secondary filters in `<FilterPanel />`; Apply commits drafts. Sort with table headers, never filter-panel sort dropdowns. Preserve page-specific skeleton layouts in the same change.

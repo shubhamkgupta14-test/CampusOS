@@ -11,6 +11,8 @@ READ_CASES = [
     ('/school/setup/sessions', ALL), ('/school/setup/classes', ALL), ('/school/setup/sections', ALL),
     ('/school/setup/sessions/{session}/details', ALL), ('/school/setup/classes/{class}/details', ALL),
     ('/school/setup/subjects', ALL-{'FEE_COLLECTOR'}),
+    ('/school/setup/classes/overview', ALL),
+    ('/school/setup/subjects/{subject}/details', ALL-{'FEE_COLLECTOR'}),
     ('/school/students', ALL),
     ('/school/students/{student}', ALL),
     ('/school/teachers', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),

@@ -1,3 +1,4 @@
+import { chooseDropdown } from '../../components/ui/dropdownTest'
 // @vitest-environment jsdom
 vi.mock('../../core/permissions', async (original) => ({ ...await original<typeof import('../../core/permissions')>(), usePermissions: () => ({ role: 'GLOBAL_ADMIN', canRead: () => true, canWrite: () => true }) }))
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -48,7 +49,7 @@ describe('school-wide timetable grids', () => {
     expect(within(dialog).getByRole('heading', { name: 'Class 6 / -' })).toBeTruthy()
     const teacher = within(dialog).getByRole('combobox', { name: 'Class 5 / - teacher 1' })
     expect(within(teacher).queryByRole('option', { name: 'Science Teacher' })).toBeNull()
-    fireEvent.change(teacher, { target: { value: 'teacher' } })
+    chooseDropdown(teacher, 'teacher')
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /Replace the saved timetables/ }))
     fireEvent.submit(within(dialog).getByRole('button', { name: 'Review and generate' }).closest('form')!)
     dialog = screen.getByRole('heading', { name: 'Generate all school timetables?' }).closest('[role="dialog"]') as HTMLElement

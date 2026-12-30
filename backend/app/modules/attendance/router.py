@@ -53,6 +53,9 @@ async def save_attendance(payload: AttendanceSave, db: DbSession, user: SchoolAc
     ))).all())
     if valid_ids != set(student_ids):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "One or more students are not in the selected class and section")
+    from collections import Counter
+    previous = (await db.scalars(select(StudentAttendance.status).where(StudentAttendance.school_id==user.school_id,StudentAttendance.academic_session_id==payload.academic_session_id,StudentAttendance.class_id==payload.class_id,StudentAttendance.section_id==payload.section_id,StudentAttendance.attendance_date==payload.attendance_date))).all()
+    db.info['audit_attendance_previous']={(user.school_id,payload.class_id,payload.section_id,payload.attendance_date):dict(Counter(previous))}
     await db.execute(delete(StudentAttendance).where(
         StudentAttendance.school_id == user.school_id,
         StudentAttendance.academic_session_id == payload.academic_session_id,

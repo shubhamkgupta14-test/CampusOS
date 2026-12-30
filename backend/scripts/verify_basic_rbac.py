@@ -193,6 +193,19 @@ async def main():
             logs=(await client.get('/api/v1/audit-logs',headers=admin,params={'q':'Explorer Student'})).json()
             assert logs['total']>=1 and all('summary' in row and 'before_data' not in row and 'school_id' not in row for row in logs['rows'])
             assert (await client.get('/api/v1/audit-logs',headers=other,params={'q':'Explorer Student'})).json()['total']==0
+            audit_snapshots=[]
+            for row in logs['rows']:
+                response=await client.get('/api/v1/audit-logs/'+row['id'],headers=admin)
+                assert response.status_code==200,response.text
+                audit_snapshots.append(response.json()['changes'])
+                assert (await client.get('/api/v1/audit-logs/'+row['id'],headers=other)).status_code==404
+                assert (await client.get('/api/v1/audit-logs/'+row['id'],headers=headers['VIEWER'])).status_code==403
+            assert any(change.get('old',{}).get('Full name')=='Updated Student' and change.get('new',{}).get('Full name')=='Explorer Student' for change in audit_snapshots),audit_snapshots
+            assert '123456789012' not in str(audit_snapshots)
+            details=(await client.get('/api/v1/school/setup/subjects/'+str(ids['subject'])+'/details',headers=admin)).json()
+            assert details['teacher_count']==1 and details['teachers'][0]['id']=='RBAC-T-0001'
+            assert details['teachers'][0]['classes']==['5 A']
+
             async with SessionLocal() as db:
                 teacher_record=await db.get(Teacher,ids['teacher'])
                 teacher_record.email=accounts['CLASS_TEACHER']['email']

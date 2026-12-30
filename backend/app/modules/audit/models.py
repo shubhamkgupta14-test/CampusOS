@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import ForeignKey, String, Index
+from sqlalchemy import ForeignKey, String, Index, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from app.shared.base_model import Base, UUIDPrimaryKeyMixin, TimestampMixin
 
@@ -15,3 +15,5 @@ class AuditLog(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     module: Mapped[str] = mapped_column(String(60))
     action: Mapped[str] = mapped_column(String(24))
     summary: Mapped[str] = mapped_column(String(500))
+
+    changes: Mapped[dict] = mapped_column(JSON, default=dict, server_default='{}')

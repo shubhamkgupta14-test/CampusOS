@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.core.deps import DbSession, SchoolAccess
 from app.modules.attendance.models import TeacherAttendance
 from app.modules.users.models import Teacher
+from app.modules.core_setup.models import SchoolClass, Section
 from app.modules.events.models import SchoolEvent
 from app.modules.root.models import School
 
@@ -40,7 +41,9 @@ async def roster(db, user):
 async def teacher_register(db: DbSession, user: SchoolAccess, month: date):
     teachers = await roster(db,user)
     rows = (await db.scalars(select(TeacherAttendance).where(TeacherAttendance.school_id == user.school_id, TeacherAttendance.teacher_id.in_([t.id for t in teachers]), TeacherAttendance.attendance_date.between(month.replace(day=1),month.replace(day=calendar.monthrange(month.year,month.month)[1]))))).all()
-    return dict(teachers=[dict(id=str(t.id),full_name=t.full_name,employee_code=t.employee_code) for t in teachers], records=[dict(teacher_id=str(r.teacher_id),attendance_date=r.attendance_date,status=r.status) for r in rows])
+    classes=dict((await db.execute(select(SchoolClass.id,SchoolClass.name).where(SchoolClass.school_id==user.school_id))).all())
+    sections=dict((await db.execute(select(Section.id,Section.name).where(Section.school_id==user.school_id))).all())
+    return dict(teachers=[dict(id=str(t.id),full_name=t.full_name,employee_code=t.employee_code,class_id=str(t.assigned_class_id) if t.assigned_class_id else '',section_id=str(t.assigned_section_id) if t.assigned_section_id else '',class_name=classes.get(t.assigned_class_id,'-'),section_name=sections.get(t.assigned_section_id,'-')) for t in teachers], records=[dict(teacher_id=str(r.teacher_id),attendance_date=r.attendance_date,status=r.status) for r in rows])
 
 
 @router.post('')
@@ -57,11 +60,12 @@ async def save_teacher_attendance(payload: TeacherSave, db: DbSession, user: Sch
         raise HTTPException(409,'Attendance is closed on Sundays and holidays')
     from app.modules.audit.service import audit
     from collections import Counter
+    previous = (await db.scalars(select(TeacherAttendance.status).where(TeacherAttendance.school_id==user.school_id,TeacherAttendance.attendance_date==payload.attendance_date,TeacherAttendance.teacher_id.in_([entry.teacher_id for entry in payload.entries])))).all()
     for entry in payload.entries:
         statement = insert(TeacherAttendance).values(id=uuid.uuid4(),school_id=user.school_id,attendance_date=payload.attendance_date,**entry.model_dump())
         await db.execute(statement.on_conflict_do_update(constraint='uq_teacher_attendance_date',set_={'status':entry.status}))
     counts=', '.join(f'{count} {status.title()}' for status,count in Counter(e.status for e in payload.entries).items())
     school=await db.get(School,user.school_id)
-    audit(db,user,'Attendance','UPDATE',f'Marked teacher attendance on {payload.attendance_date} ({counts})',school.school_code)
+    audit(db,user,'Attendance','UPDATE',f'Marked teacher attendance on {payload.attendance_date} ({counts})',school.school_code, changes={'old':dict(Counter(previous)), 'new':dict(Counter(e.status for e in payload.entries))})
     await db.commit()
     return {'saved':len(payload.entries)}

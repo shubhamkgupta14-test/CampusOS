@@ -77,3 +77,5 @@ Only Global Admin and Academic Controller see Sessions management. Other roles r
 Every school-role dashboard includes the shared read-only event calendar with its own school events, holidays and session dates. Event management remains restricted to Global Admin and Academic Controller. Global Admin/Viewer retain the existing setup-progress rule: the calendar appears after setup completes.
 
 Data-dependent screens use page-specific skeleton compositions inside the persistent shell. Dashboard detail cards and calendars share a two-column row on larger screens. Changes to a page layout must include its skeleton update; see the Skeleton Loading System in DESIGN_SYSTEM.md.
+
+Audit detail access follows the same read-only ROOT / own-school GLOBAL_ADMIN boundary as audit lists. Changed values are allowlisted business fields with related display names; credentials, Aadhaar and raw profile data are excluded. Class and subject overview endpoints retain existing Classes/Subjects read permissions and expose public labels only. Promotion review and commit operate only on selected roster rows.

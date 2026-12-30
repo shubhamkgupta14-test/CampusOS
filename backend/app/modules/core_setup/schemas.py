@@ -47,5 +47,6 @@ class SubjectCreate(BaseModel):
 
 
 class SubjectRead(SubjectCreate):
+    teacher_count: int = 0
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID

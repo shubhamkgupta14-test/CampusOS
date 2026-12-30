@@ -1,3 +1,4 @@
+import { chooseDropdown } from '../../components/ui/dropdownTest'
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -20,7 +21,7 @@ it('shows only human columns and confirms quick edits without sending immutable 
 })
 it('switches to global match counts without exposing record IDs',async()=>{
  render(<DataExplorerPage/>);await screen.findByText('Aarav Sharma')
- fireEvent.change(screen.getByRole('combobox',{name:'Table'}),{target:{value:''}})
+ chooseDropdown(screen.getByRole('combobox',{name:'Table'}), '')
  await screen.findByRole('button',{name:'Students 1'})
  expect(screen.queryByText(identifier)).toBeNull()
 })

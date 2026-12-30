@@ -7,8 +7,10 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 export function StatusBadge({ children }: { children: string }) {
   const status = children.toUpperCase().replaceAll(' ', '_')
   const tone = ['ACTIVE', 'PRESENT', 'APPROVED', 'ENROLLED', 'PAID', 'AVAILABLE'].includes(status) ? 'success'
-    : ['DISABLED', 'REJECTED', 'ABSENT', 'EXPIRED'].includes(status) ? 'danger'
-    : ['ENQUIRY', 'APPLIED', 'PENDING', 'PARTIAL', 'LATE', 'HALFDAY', 'HALF-DAY', 'DETAINED'].includes(status) ? 'warning'
-    : ['PROMOTED', 'PASS_OUT', 'PASSED_OUT'].includes(status) ? 'info' : 'neutral'
+    : ['INACTIVE', 'DISABLED', 'REJECTED', 'ABSENT', 'EXPIRED'].includes(status) ? 'danger'
+    : ['ENQUIRY', 'APPLIED', 'PENDING', 'PARTIAL', 'LATE', 'HALFDAY', 'HALF-DAY', 'DETAINED', 'DETAIN', 'SKIP', 'SKIPPED'].includes(status) ? 'warning'
+    : ['PROMOTED', 'PASS_OUT', 'PASSED_OUT', 'PASSOUT'].includes(status) ? 'info' : 'neutral'
   return <Badge tone={tone}>{children}</Badge>
 }
+
+export function ClassBadge({children}:{children:ReactNode}) { return <Badge tone="brand">{children}</Badge> }

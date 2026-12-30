@@ -1,7 +1,8 @@
+import { SearchField } from '../../components/ui/SearchField'
 import { RegisterGridSkeleton } from '../../components/ui/PageSkeletons'
 import { usePermissions } from '../../core/permissions'
 import { StatCard } from '../../components/ui/StatCard'
-import { FilterPanel, MultiFilter } from '../../components/ui/FilterPanel'
+import { Dropdown } from '../../components/ui/Dropdown'
 import { useEffect, useState } from 'react'
 import { CalendarDays, Plus, Printer, Users, School } from 'lucide-react'
 import { api } from '../../core/apiClient'
@@ -15,12 +16,13 @@ import { TimetableCellEditor } from './TimetableCellEditor'
 import { groupKey, schoolScopes, type Cell, type Lookup, type Plan, type Slot, type Teacher } from './types'
 
 export function TimetablePage() {
+  const [search,setSearch]=useState('')
   const [lookupLoading,setLookupLoading]=useState(true)
   const { canRead, canWrite } = usePermissions()
   const mayReadTeachers = canRead('teachers')
   const { school } = useTheme()
   const [sessions, setSessions] = useState<Lookup[]>([]), [classes, setClasses] = useState<Lookup[]>([]), [sections, setSections] = useState<Lookup[]>([]), [subjects, setSubjects] = useState<Lookup[]>([]), [teachers, setTeachers] = useState<Teacher[]>([])
-  const [slots, setSlots] = useState<Slot[]>([]), [plans, setPlans] = useState<Plan[]>([]), [group, setGroup] = useState<string[]>([]), [loading, setLoading] = useState(true), [refresh, setRefresh] = useState(0)
+  const [slots, setSlots] = useState<Slot[]>([]), [plans, setPlans] = useState<Plan[]>([]), [view, setView] = useState({class:'',section:''}), [draft,setDraft] = useState({class:'',section:''}), [loading, setLoading] = useState(true), [refresh, setRefresh] = useState(0)
   const [generating, setGenerating] = useState(false), [cell, setCell] = useState<Cell | null>(null), [printing, setPrinting] = useState(false)
   const session = sessions.find((item) => item.is_active && (item.end_date ?? '') >= new Date().toLocaleDateString('en-CA'))
   useEffect(() => {
@@ -38,12 +40,12 @@ export function TimetablePage() {
     return () => { cancelled = true }
   }, [session?.id, refresh]) // eslint-disable-line react-hooks/exhaustive-deps
   const scopes = schoolScopes(classes, sections)
-  const visible = scopes.filter((scope) => !group.length || group.includes(groupKey(scope)))
+  const visible = scopes.filter((scope) => (!view.class || scope.class_id === view.class) && (!view.section || scope.section_id === view.section) && `${scope.label} ${slots.filter(slot=>groupKey(slot)===groupKey(scope)).map(slot=>`${slot.subject_name} ${slot.teacher_name}`).join(' ')}`.toLowerCase().includes(search.trim().toLowerCase()))
   const reload = () => setRefresh((value) => value + 1)
   if(lookupLoading) return <RegisterGridSkeleton variant="timetable"/>
   return <><PageHeader title="Timetable" description={session ? `Current session · ${session.name} · Select a lesson cell to edit its subject or teacher.` : 'Set up an active academic session to create the school timetable.'} action={<div className="flex gap-2"><Button variant="secondary" disabled={!plans.length || loading} onClick={() => setPrinting(true)}><Printer size={15} className="mr-2" />Print timetable</Button>{canWrite('timetable') && <Button disabled={!session || !scopes.length || !subjects.length || loading} onClick={() => setGenerating(true)}><Plus size={15} className="mr-2" />Generate school timetable</Button>}</div>} />
     <div className="mb-4 grid gap-3 sm:grid-cols-3">{[['Scheduled lessons', slots.length], ['Classes / sections', plans.length], ['Teachers scheduled', new Set(slots.map((slot) => slot.teacher_id)).size]].map(([label, value], index) => <StatCard key={label} label={String(label)} value={value} icon={[CalendarDays, School, Users][index]} tone={index} />)}</div>
-    <div className="mb-4 flex justify-end"><FilterPanel active={group.length} onClear={() => setGroup([])}><MultiFilter label="View class / section" value={group} onChange={setGroup} options={scopes.map((scope) => ({ id: groupKey(scope), name: scope.label }))} /></FilterPanel></div>
+    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4"><SearchField label="Search" placeholder="Class, subject or teacher" value={search} onChange={setSearch}/>{(['class','section'] as const).map(key=><label key={key} className="min-w-[180px] text-xs capitalize text-slate-500">{key}<Dropdown className="mt-1 h-10 rounded-lg border px-3" value={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value,...(key==='class'?{section:''}:{})}))}><option value="">All</option>{(key==='class'?classes:sections.filter(sec=>!draft.class||sec.class_id===draft.class)).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Dropdown></label>)}<Button onClick={()=>setView(draft)}>Apply filter</Button></div>
     {loading ? <RegisterGridSkeleton variant="timetable" header={false}/> : <div className="space-y-5">{visible.map((scope) => <TimetableGrid key={groupKey(scope)} scope={scope} plan={plans.find((plan) => groupKey(plan) === groupKey(scope))} slots={slots.filter((slot) => groupKey(slot) === groupKey(scope))} onEdit={canWrite('timetable') ? setCell : undefined} />)}{!scopes.length && <div className="flex items-center gap-3 rounded-xl border bg-white p-5 text-sm text-slate-500"><CalendarDays size={20} />Add classes and sections before generating a timetable.</div>}</div>}
     {generating && session && <SchoolTimetableGenerator sessionId={session.id} sessionName={session.name} scopes={scopes} subjects={subjects} teachers={teachers} replacing={!!plans.length || !!slots.length} onSaved={reload} onClose={() => setGenerating(false)} />}
     {cell && session && <TimetableCellEditor sessionId={session.id} cell={cell} subjects={subjects} onSaved={reload} onClose={() => setCell(null)} />}

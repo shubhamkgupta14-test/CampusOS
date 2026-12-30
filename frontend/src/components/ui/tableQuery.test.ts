@@ -29,3 +29,8 @@ describe('list search, filters and sorting', () => {
   expect(queryRows(rows, '', (r) => r.name, [], {})).toEqual(rows)
  })
 })
+
+it('sorts decimal numeric values as numbers',()=>{
+ const data=[{amount:10.2},{amount:10.15},{amount:2}]
+ expect(queryRows(data,'',()=>'',[],{},{value:r=>r.amount,direction:'asc'}).map(r=>r.amount)).toEqual([2,10.15,10.2])
+})

@@ -1,3 +1,4 @@
+import { chooseDropdown } from '../../components/ui/dropdownTest'
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -18,7 +19,8 @@ it('keeps session and class in group headers and groups all-session records sepa
  expect(screen.getByRole('heading',{name:'Class 5'})).toBeTruthy()
  expect(within(screen.getByRole('table')).getByText('Monthly')).toBeTruthy()
  expect(screen.queryByText('Old tuition')).toBeNull()
- fireEvent.change(screen.getByRole('combobox',{name:'Academic session'}),{target:{value:''}})
+ chooseDropdown(screen.getByRole('combobox',{name:'Academic session'}), '')
+ fireEvent.click(screen.getByRole('button',{name:'Apply filter'}))
  expect(screen.getAllByRole('heading',{name:'Class 5'})).toHaveLength(2)
  expect(screen.getByText('Old tuition')).toBeTruthy()
 })
@@ -26,12 +28,13 @@ it('prints the chosen historical class/session for a read-only role',async()=>{
  const print=vi.spyOn(window,'print').mockImplementation(()=>undefined)
  render(<MemoryRouter><FeeStructuresPage/></MemoryRouter>)
  await screen.findByText('Current tuition')
- fireEvent.change(screen.getByRole('combobox',{name:'Academic session'}),{target:{value:''}})
+ chooseDropdown(screen.getByRole('combobox',{name:'Academic session'}), '')
+ fireEvent.click(screen.getByRole('button',{name:'Apply filter'}))
  fireEvent.click(screen.getByRole('button',{name:'Print Class 5 / 2025-26'}))
  await screen.findByText('R D H S School')
  const modal=screen.getByRole('dialog')
- expect((within(modal).getByLabelText('Academic session') as HTMLSelectElement).value).toBe('old')
- expect((within(modal).getByRole('combobox',{name:'Fee structure class'}) as HTMLSelectElement).value).toBe('five')
+ expect(within(modal).getByRole('combobox',{name:'Academic session'}).getAttribute('data-value')).toBe('old')
+ expect(within(modal).getByRole('combobox',{name:'Fee structure class'}).getAttribute('data-value')).toBe('five')
  expect(mocks.api.mock.calls.some(([path])=>path==='/school/fees/components?academic_session_id=old')).toBe(true)
  const button=within(modal).getByRole('button',{name:'Print / Save PDF'}) as HTMLButtonElement
  expect(button.disabled).toBe(false)

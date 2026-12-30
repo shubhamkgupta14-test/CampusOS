@@ -116,7 +116,11 @@ async def edit_section(item_id: uuid.UUID, payload: SectionCreate, db: DbSession
 
 @router.get("/subjects", response_model=list[SubjectRead])
 async def subjects(db: DbSession, user: SchoolAccess):
-    return (await db.scalars(select(Subject).where(Subject.school_id == user.school_id).order_by(Subject.name))).all()
+    rows=(await db.scalars(select(Subject).where(Subject.school_id==user.school_id).order_by(Subject.name))).all()
+    counts=dict((await db.execute(select(teacher_subjects.c.subject_id,func.count()).join(Teacher,Teacher.id==teacher_subjects.c.teacher_id).where(Teacher.school_id==user.school_id).group_by(teacher_subjects.c.subject_id))).all())
+    for row in rows:
+        row.teacher_count=counts.get(row.id,0)
+    return rows
 
 
 @router.post("/subjects", response_model=SubjectRead, status_code=201)
@@ -193,7 +197,8 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess, s
     teaching = {}
     for slot, subject_name, teacher_name in (await db.execute(scheduled.order_by(Subject.name, Teacher.full_name, TimetableSlot.weekday, TimetableSlot.period_number))).all():
         key = (slot.subject_id, slot.teacher_id)
-        entry = teaching.setdefault(key, dict(id=f'{slot.subject_id}:{slot.teacher_id}', subject=subject_name, teacher=teacher_name, period=[]))
+        entry = teaching.setdefault(key, dict(id=f'{slot.subject_id}:{slot.teacher_id}', subject=subject_name, teacher=teacher_name, period=[], days={}))
+        entry['days'].setdefault(str((slot.weekday+1)%7),[]).append(slot.period_number)
         entry['period'].append(f'{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][slot.weekday]} P{slot.period_number}')
     for entry in teaching.values():
         entry['period'] = ', '.join(dict.fromkeys(entry['period']))

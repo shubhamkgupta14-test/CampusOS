@@ -1,3 +1,4 @@
+import { Dropdown } from '../../components/ui/Dropdown'
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
@@ -16,7 +17,7 @@ export function EnrollmentModal({ name, guardian, guardianPhone, placement, clas
   const [details, setDetails] = useState(() => ({ ...informationDraft(), full_name: name, guardian_name: guardian, guardian_phone: guardianPhone }))
   function submit(event: FormEvent) { event.preventDefault(); if (!step) setStep(1); else void onSubmit(details) }
   function choice(label: string, key: 'academic_session_id' | 'class_id' | 'section_id', options: Lookup[], optional = false) {
-    return <label className="text-xs font-medium text-slate-600">{label}<select className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm" required={!optional} value={placement[key]} onChange={(event) => onPlacement(key, event.target.value)}><option value="">{optional ? '- (no section)' : 'Select'}</option>{options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    return <label className="text-xs font-medium text-slate-600">{label}<Dropdown className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm" required={!optional} value={placement[key]} onChange={(event) => onPlacement(key, event.target.value)}><option value="">{optional ? '- (no section)' : 'Select'}</option>{options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Dropdown></label>
   }
   return <Modal open title={`Enroll student · ${name}`} onClose={() => { if (!busy) onClose() }} size="lg">
     <div className="mb-5 flex items-center gap-3 text-xs"><span className={`rounded-full px-3 py-1.5 ${step === 0 ? 'bg-[var(--color-primary)] text-white' : 'bg-slate-100 text-slate-600'}`}>1 · Academic placement</span><span className={`rounded-full px-3 py-1.5 ${step === 1 ? 'bg-[var(--color-primary)] text-white' : 'bg-slate-100 text-slate-600'}`}>2 · Student and family details</span></div>

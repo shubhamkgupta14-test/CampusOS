@@ -1,3 +1,4 @@
+import { Dropdown } from '../../components/ui/Dropdown'
 import type { ReactNode } from 'react'
 import { Input } from '../../components/ui/Input'
 import type { InformationDraft, ProfileField } from './studentProfile'
@@ -17,7 +18,7 @@ export function StudentInformationFields({ value, onChange, mandatory = true }: 
       <label className="text-xs font-medium text-slate-600">Student name<Input className="mt-1" required minLength={2} maxLength={160} value={value.full_name} onChange={(event) => onChange({ ...value, full_name: event.target.value })} /></label>
       {field('aadhaar', 'Student Aadhaar', true, true)}
       <label className="text-xs font-medium text-slate-600">Date of birth<Input className="mt-1" type="date" value={value.dob} onChange={(event) => onChange({ ...value, dob: event.target.value })} /></label>
-      <label className="text-xs font-medium text-slate-600">Gender<select className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm" value={value.gender} onChange={(event) => onChange({ ...value, gender: event.target.value })}><option value="">Not specified</option><option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option></select></label>
+      <label className="text-xs font-medium text-slate-600">Gender<Dropdown className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm" value={value.gender} onChange={(event) => onChange({ ...value, gender: event.target.value })}><option value="">Not specified</option><option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option></Dropdown></label>
     </InformationSection>
     <InformationSection title="Parents and guardian">
       {field('father_name', 'Father’s name', true)}{field('father_aadhaar', 'Father’s Aadhaar', true, true)}
@@ -27,7 +28,7 @@ export function StudentInformationFields({ value, onChange, mandatory = true }: 
     </InformationSection>
     <InformationSection title="Address and medical information">
       {field('address', 'Residential address', false, false, true)}
-      <label className="text-xs font-medium text-slate-600">Blood group<select className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm" value={value.profile.blood_group} onChange={(event) => update('blood_group', event.target.value)}><option value="">Not provided</option>{['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((group) => <option key={group}>{group}</option>)}</select></label>
+      <label className="text-xs font-medium text-slate-600">Blood group<Dropdown className="mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm" value={value.profile.blood_group} onChange={(event) => update('blood_group', event.target.value)}><option value="">Not provided</option>{['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((group) => <option key={group}>{group}</option>)}</Dropdown></label>
     </InformationSection>
     <InformationSection title="Emergency contact">{field('emergency_contact_name', 'Contact name', true)}{field('emergency_contact_phone', 'Contact phone', true)}</InformationSection>
     <PreviousSchoolsForm rows={value.profile.previous_schools} onChange={(rows) => onChange({ ...value, profile: { ...value.profile, previous_schools: rows } })} />

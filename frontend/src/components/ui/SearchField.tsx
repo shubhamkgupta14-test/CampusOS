@@ -1,0 +1,5 @@
+import { Search } from 'lucide-react'
+import { Input } from './Input'
+export function SearchField({label='Search',value,onChange,placeholder='Search records',ariaLabel=label,className=''}:{label?:string;value:string;onChange:(value:string)=>void;placeholder?:string;ariaLabel?:string;className?:string}) {
+ return <label className={`min-w-[240px] max-w-sm flex-1 text-xs font-medium text-slate-500 ${className}`}>{label}<div className="relative mt-1"><Search size={15} className="absolute left-3 top-3 text-slate-400"/><Input aria-label={ariaLabel} inputSize="lg" className="pl-9" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></div></label>
+}
