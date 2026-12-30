@@ -1,3 +1,4 @@
+import { DrawerSkeleton } from '../../components/ui/PageSkeletons'
 import { usePermissions } from '../../core/permissions'
 import { useEffect, useState } from 'react'
 import { DataTable } from '../../components/ui/DataTable'
@@ -5,9 +6,10 @@ import { api } from '../../core/apiClient'
 type Details = { timetable_assignments?: Array<{ id: string; subject: string; teacher: string; period: string }>; admissions?: number; students: number; teachers: number | Array<{ name: string; subjects: string[] }>; classes?: number; class_teacher?: string | null; monitor?: string | null }
 export function SetupDetails({ resource, id, sectionId }: { resource: 'sessions' | 'classes'; id: string; sectionId?: string }) {
  const { canRead } = usePermissions()
+ const [failed,setFailed]=useState(false)
  const [data, setData] = useState<Details | null>(null)
- useEffect(() => { setData(null); void api<Details>(`/school/setup/${resource}/${id}/details${sectionId ? `?section_id=${sectionId}` : ''}`).then(setData).catch(() => undefined) }, [resource, id, sectionId])
- if (!data) return <p className="mt-4 text-sm text-slate-500">Loading details…</p>
+ useEffect(() => { let cancelled=false; setFailed(false);setData(null); void api<Details>(`/school/setup/${resource}/${id}/details${sectionId ? `?section_id=${sectionId}` : ''}`).then(value=>{if(!cancelled)setData(value)}).catch(()=>{if(!cancelled)setFailed(true)}); return()=>{cancelled=true} }, [resource, id, sectionId])
+ if (!data) return failed ? <p className="text-sm text-slate-500">Details could not be loaded.</p> : <DrawerSkeleton/>
  const assignments = data.timetable_assignments?.length ? data.timetable_assignments : Array.isArray(data.teachers) ? data.teachers.flatMap((teacher, index) => (teacher.subjects.length ? teacher.subjects : ['-']).map((subject, subjectIndex) => ({ id: `${index}-${subjectIndex}`, subject, teacher: teacher.name, period: '-' }))) : []
  return <><section className="mt-5 rounded-lg border border-slate-200 p-4"><h3 className="text-sm font-medium">{resource === 'sessions' ? 'Session overview' : 'Class information'}</h3>{resource === 'sessions' ? <><p className="mt-1 text-xs text-slate-500">Counts reflect enrolled students in this session, their linked admissions, classes and class teachers.</p><dl className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">{[['Admissions', data.admissions], ['Students', data.students], ['Teachers', data.teachers], ['Classes', data.classes]].map(([label, value]) => <div key={String(label)}><dt className="text-xs text-slate-500">{String(label)}</dt><dd className="text-sm">{String(value ?? 0)}</dd></div>)}</dl></> : <><dl className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2"><div><dt className="text-xs text-slate-500">Class students</dt><dd className="text-sm">{data.students}</dd></div><div><dt className="text-xs text-slate-500">Class teacher</dt><dd className="text-sm">{data.class_teacher || '-'}</dd></div><div><dt className="text-xs text-slate-500">Monitor</dt><dd className="text-sm">{data.monitor || '-'}</dd></div></dl></>}</section>{resource === 'classes' && canRead('subjects') && <section className="mt-4 rounded-lg border border-slate-200 p-4"><h3 className="mb-3 text-sm font-medium">Assigned teachers and subjects</h3><DataTable rows={assignments} columns={[{ key: 'subject', label: 'Subject' }, { key: 'teacher', label: 'Teacher' }, { key: 'period', label: 'Period' }]} empty="No teachers assigned." /></section>}</>
 }

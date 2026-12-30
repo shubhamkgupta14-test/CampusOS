@@ -1,3 +1,4 @@
+import { ProfilePageSkeleton } from '../../components/ui/PageSkeletons'
 import { StudentAttendanceTab } from '../attendance/StudentAttendanceTab'
 import { usePermissions } from '../../core/permissions'
 import { useCallback, useEffect, useState } from 'react'
@@ -42,7 +43,7 @@ export function StudentProfilePage() {
     try { setStudent(await api<StudentProfile>(`/school/students/${studentId}/profile`, { method: 'PATCH', body: JSON.stringify(informationPayload(draft)) })); setDraft(null); showToast('Student details updated.', 'success') }
     catch { /* Shared API error toast. */ } finally { setBusy(false) }
   }
-  if (loading) return <p className="p-5 text-sm text-slate-500">Loading student profile...</p>
+  if (loading) return <ProfilePageSkeleton />
   if (!student) return <div className="rounded-xl border bg-white p-6"><p className="text-sm text-slate-500">Student profile could not be loaded.</p><Link className="mt-3 inline-block text-sm text-[var(--color-primary)]" to="/students">Back to students</Link><Button variant="ghost" className="ml-3" onClick={reload}>Retry</Button></div>
   const current = student.enrollments.find((record) => record.is_active) ?? student.enrollments[0]
   return <><Link to="/students" className="mb-4 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"><ArrowLeft size={14} />Back to students</Link><PageHeader title={student.full_name} description={`Student profile · ${student.admission_no}`} action={canWrite('student_profile') ? <Button variant="secondary" onClick={() => { setParams({ tab: 'info' }); setDraft(informationDraft(student)) }}><Pencil size={14} className="mr-2" />Edit details</Button> : undefined} />

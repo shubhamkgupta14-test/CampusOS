@@ -28,7 +28,7 @@ describe('specialized paginated lists', () => {
       path === '/school/setup/sessions' ? [session] : path === '/school/setup/classes' ? [{ id: 'class-five', name: '5' }] : path === '/school/students' ? students.slice(0, 2) : path.endsWith('attendance_date=2026-12-31') ? [{ student_id: 'student-1', status: 'ABSENT' }] : path.endsWith('attendance_date=2027-01-01') ? [{ student_id: 'student-1', status: 'LATE' }] : [],
     ))
     render(<AttendancePage />)
-    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter and sort' }))
     await screen.findByRole('option', { name: session.name })
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2027-01-01' } })
     fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), { target: { value: 'class-five' } })
@@ -50,7 +50,7 @@ describe('specialized paginated lists', () => {
       path === '/school/setup/sessions' ? [session] : path === '/school/setup/classes' ? [{ id: 'class-five', name: '5' }] : path === '/school/students' ? students : [],
     ))
     render(<AttendancePage />)
-    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter and sort' }))
     await screen.findByRole('option', { name: session.name })
     expect((screen.getByRole('combobox', { name: 'Active session' }) as HTMLSelectElement).value).toBe(session.id)
     fireEvent.change(screen.getByRole('combobox', { name: 'Active session' }), { target: { value: session.id } })

@@ -1,3 +1,4 @@
+import { DrawerSkeleton } from '../../components/ui/PageSkeletons'
 import { useEffect, useState } from 'react'
 import { Printer } from 'lucide-react'
 import { api } from '../../core/apiClient'
@@ -20,7 +21,7 @@ export function FeeStructureModal({ sessions, classes, sessionId, initialClassId
   const [classId, setClassId] = useState(initialClassId)
   const [components, setComponents] = useState<Component[]>([])
   const [school, setSchool] = useState<School | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(!!active)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -56,7 +57,7 @@ export function FeeStructureModal({ sessions, classes, sessionId, initialClassId
       </label>
     </div>
     {!active && <p className="mt-5 text-sm text-slate-500">Activate an academic session to view its fee structure.</p>}
-    {loading && <p className="py-6 text-sm text-slate-500">Loading fee structures…</p>}
+    {loading && <DrawerSkeleton />}
     {failed && <p className="mt-5 text-sm text-slate-500">Unable to load the fee structure. Close this modal and retry.</p>}
     {active && !loading && !failed && !classId && <p className="mt-5 text-sm text-slate-500">Select a class to preview its printable fee structure.</p>}
     {active && selected && !loading && !failed && !fees.length && <p className="mt-5 text-sm text-slate-500">No fees are configured for Class {selected.name} in {active.name}.</p>}

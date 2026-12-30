@@ -1,5 +1,44 @@
 # Design System & Theme Specification — Modern Slate SaaS
 
+## Skeleton Loading System
+
+`frontend/src/components/ui/Skeleton.tsx` is the decorative primitive: `bg-slate-200/70 animate-pulse rounded-md`, with `motion-reduce:animate-none`. It never accepts focus or announces individual placeholders. Its layout wrapper uses one accessible `role="status"`, `aria-busy="true"` and a screen-reader label; no visible raw Loading text.
+
+Keep AppShell mounted through authentication bootstrap and page requests. The sidebar, school branding and 56px header stay in place. Protected outlets must not mount or fetch school data until authentication completes. Render route-aware placeholders inside main content; modal detail placeholders remain inside their existing modal. Skeletons never cover the shell or use a full-screen loading overlay.
+
+The five reusable layouts live in `PageSkeletons.tsx`. They are building blocks with page-specific variants, not one generic placeholder copied everywhere:
+
+| Layout | Actual page compositions |
+| --- | --- |
+| `DashboardSkeleton role={...}` | Root: four KPI cards and five recent-school rows. Global Admin/Viewer: four KPIs, setup/summary area and chart/calendar footprints. Staff variants: three KPIs, role-specific summary/shortcuts, recent-activity or chart area and calendar in the same two-column grid as loaded content. |
+| `TablePageSkeleton columns rows={8}` | Sessions, Classes, Subjects, Teachers, Admissions, Students, Schools, Events, Audit and Data Explorer. Classes adds its two widgets; Admissions adds six status cards; Subjects omits the class widgets. Audit uses its six/seven-column footprint. Explorer includes its table-selector/search form. Inline history/document tables use `header={false}` and their actual column/row counts. |
+| `RegisterGridSkeleton variant={...}` | Fees: four widgets and a wide twenty-column register. Attendance: filter footprint, sticky identity column and the selected month's descending day columns. Timetable: its widgets, filter bar and period/day grid. Existing controls stay mounted during region-only refreshes. |
+| `FormSettingsSkeleton variant={...}` | Settings/Appearance: bounded two-column h-9 fields, card sections and save bar. Account profile adds its 240px option sidebar. Lifecycle uses its school selector and two lifecycle action cards. Promotion has paired From/To forms with three fields each and a roster footprint. First-login MFA uses the bounded auth variant. |
+| `DrawerSkeleton` | Header line, six label/value pairs and footer placeholders. Used in RecordDetailDrawer via `loading`, setup details, fee-sheet previews, receipt/document fetches and timetable-cell teacher lookups. Mutation controls remain unavailable while details are loading. |
+
+Additional feature compositions use the same primitive: `ProfilePageSkeleton` mirrors the student/teacher identity header, tab bar and grouped details; `FeeStructuresSkeleton` mirrors the session selector and full-width class tables; `AttendanceSummarySkeleton` mirrors the month selector, four status widgets, graph and day badges. `RouteSkeleton` selects the appropriate composition during authentication bootstrap.
+
+Match the loaded page's widths, reserved heights, column counts and breakpoints. KPI cards reserve 104px; fields/buttons use h-9; table toolbar footprints distinguish search versus filter-only layouts; table rows reserve compact row height. Use the same rounded-xl containers, borders, padding and grid spans as the real view. Wide grids scroll within the content area and retain sticky identity placeholders. Variable records may expand naturally after loading; do not invent real labels, counts or data inside a skeleton.
+
+Start placeholders before the first blocking request, including dependent lookup requests. Replace them in success and failure paths; a failed request must not leave an infinite skeleton. Preserve ready controls/data during nonblocking work and mutations. Search/filter inputs stay mounted during server-table refreshes. Public sign-in/invitation forms remain usable during optional dev-prefill configuration requests; forms that already have their required data do not need an artificial loading screen. Keep saving/validating labels on the initiating button rather than hiding entered form values.
+
+**Mandatory maintenance rule:** whenever a page or section layout changes, update its matching skeleton in the same change. Review component widths/heights, KPI count, table columns, sidebar width, card ordering and responsive behavior together. New data-dependent UI must ship with its matching skeleton and a delayed-response check where loading affects authentication, interaction or data correctness.
+
+## Navigation and dashboard grids
+
+The school sidebar uses this exact order, filtered by the existing role permissions:
+
+1. OVERVIEW: Dashboard.
+2. ACADEMIC SETUP: Sessions, Classes, Subjects, Timetable.
+3. PEOPLE & ADMISSIONS: Admissions, Students, Teachers, Promotion / Rollover.
+4. DAILY OPERATIONS: Attendance, Events & Holidays.
+5. FINANCE: Fees.
+6. SYSTEM: Settings, Data Explorer, Audit Logs (Global Admin only).
+
+Omit empty groups. Root retains its separate platform navigation. Sessions remains limited to the responsible roles and the underlying permission matrix is unchanged.
+
+Use a shared `lg:grid-cols-2` content grid for role-dashboard detail cards, with KPI and shortcut rows spanning both columns. Fee Collector's fee chart and calendar share one row; Office Clerk's recent admissions and calendar share one row; Academic Controller's session summary and calendar share one row. Class Teacher's quick-mark shortcuts span the row above the paired attendance chart/calendar. Global Admin/Viewer pair their analytics and calendar cards similarly. Cards stretch to their row height. Single-column stacking is reserved for narrower screens; do not wrap each card in a separate two-column grid that leaves its second column empty.
+
 Role-aware UI: Basic uses six fixed school roles and a shared login/shell. Sidebar links and direct page access follow read permissions. Tables and centered record modals omit Create/Edit/Delete controls without write permission. Read-only attendance uses status labels; read-only fee history hides payment inputs. Settings -> Users is Global Admin only, with five 0/1 or 1/1 role-slot cards, disabled occupied Create slots and confirmed Save for account updates. Each role has a focused dashboard; unauthorized data is also withheld by the API. Staff branding uses `/school/branding`, never Settings. See [Basic RBAC](../phases/phase-1/BASIC_RBAC.md).
 
 Current interaction rule: table row details open a centered Modal, replacing the older drawer specifications below. Sessions have no row-click details and expose Mark active. Table rows expose edit/delete icons; edit opens the form immediately with confirmation on Save, while delete confirms before deletion. Class/subject creation supports repeated form rows using Add row in the same modal. Do not add a separate bulk-create toolbar button.
@@ -117,7 +156,7 @@ Attendance uses a horizontally scrollable month-to-date register with sticky stu
 
 ### Administrator tools and attendance refinements
 
-Group sidebar links under Overview, Academic, Records, Operations and Administration. Session-management links appear only for Global Admin/Academic Controller. Use the school primary color for the compact header session badge. Sections and subject codes use the shared compact Badge. Fee structures use separate full-width class tables, each applying to all sections. Fee Collector quick actions form an aligned icon-card grid. Collect Fees uses the same card colors, spacing, icon size and hover styling as the other shortcuts.
+Group sidebar links under Overview, Academic Setup, People & Admissions, Daily Operations, Finance and System, in the exact order defined above. Session-management links appear only for Global Admin/Academic Controller. Use the school primary color for the compact header session badge. Sections and subject codes use the shared compact Badge. Fee structures use separate full-width class tables, each applying to all sections. Fee Collector quick actions form an aligned icon-card grid. Collect Fees uses the same card colors, spacing, icon size and hover styling as the other shortcuts.
 
 Student profiles include a monthly Attendance tab with recorded-day widgets, a donut graph and day badges. The main register switches Students/Teachers; both require a centered save confirmation. Dashboard attendance charts expose Students/Teachers tabs. Authorized teacher Aadhaar reveal controls match the student show/hide pattern and never appear for masked read-only roles.
 

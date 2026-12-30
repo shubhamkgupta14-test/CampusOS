@@ -1,3 +1,4 @@
+import { ProfilePageSkeleton } from '../../components/ui/PageSkeletons'
 import { usePermissions } from '../../core/permissions'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -22,7 +23,7 @@ export function TeacherProfilePage() {
   const tab = availableTabs.some(([key]) => key === params.get('tab')) ? params.get('tab')! : 'info'
   const [teacher, setTeacher] = useState<TeacherDetails | null>(null), [classes, setClasses] = useState<Lookup[]>([]), [subjects, setSubjects] = useState<Lookup[]>([]), [sections, setSections] = useState<Lookup[]>([]), [loading, setLoading] = useState(true), [editing, setEditing] = useState(params.get('edit') === '1'), [refresh, setRefresh] = useState(0)
   useEffect(() => { let cancelled = false; setLoading(true); void Promise.all([api<TeacherDetails>(`/school/teachers/${teacherId}`), api<Lookup[]>('/school/setup/classes'), api<Lookup[]>('/school/setup/subjects'), api<Lookup[]>('/school/setup/sections')]).then(([data, c, sub, sec]) => { if (!cancelled) { setTeacher(data); setClasses(c); setSubjects(sub); setSections(sec) } }).catch(() => { if (!cancelled) setTeacher(null) }).finally(() => { if (!cancelled) setLoading(false) }); return () => { cancelled = true } }, [teacherId, refresh])
-  if (loading) return <p className="p-5 text-sm text-slate-500">Loading teacher profile...</p>
+  if (loading) return <ProfilePageSkeleton teacher />
   if (!teacher) return <section className="rounded-xl border bg-white p-5"><p className="text-sm text-slate-500">Teacher profile could not be loaded.</p><Link to="/teachers" className="mt-3 inline-block text-sm text-[var(--color-primary)]">Back to teachers</Link></section>
   const profile = teacher.profile
   const eligible = classes.filter((item) => teacher.eligible_class_ids === null || teacher.eligible_class_ids.includes(item.id)).map((item) => item.name).join(', ')

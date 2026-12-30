@@ -1,3 +1,4 @@
+import { TablePageSkeleton } from '../../components/ui/PageSkeletons'
 import { loadSchools } from './schoolList'
 import { Check, Copy, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -13,6 +14,7 @@ import { ThemePicker } from '../../components/ui/ThemePicker'
 import type { SchoolRecord } from './types'
 
 export function SchoolsPage() {
+ const [pageLoading,setPageLoading] = useState(true)
   const [schools, setSchools] = useState<SchoolRecord[]>([])
   const [invite, setInvite] = useState<SchoolRecord | null>(null)
   const [selected, setSelected] = useState<SchoolRecord | null>(null)
@@ -23,7 +25,7 @@ export function SchoolsPage() {
   const [copied, setCopied] = useState(false)
 
   async function load() { setSchools(await loadSchools()) }
-  useEffect(() => { void load().catch(() => undefined) }, [])
+  useEffect(() => { void load().catch(() => undefined).finally(() => setPageLoading(false)) }, [])
 
   async function resendInvite() {
     if (!selected) return
@@ -45,6 +47,8 @@ export function SchoolsPage() {
       void load().catch(() => undefined)
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to create school') }
   }
+
+ if (pageLoading) return <TablePageSkeleton columns={4} />
 
   return <>
     <PageHeader title="Schools" description="Create and inspect school tenants" action={<Button onClick={() => { setMessage(''); setError(''); setOpen(true) }}><Plus size={16} className="mr-1.5" />Create school</Button>} />

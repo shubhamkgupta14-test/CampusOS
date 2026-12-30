@@ -48,7 +48,8 @@ describe('Basic RBAC shared shell', () => {
   }
   const permitted = expected[role].filter(label => label !== 'Sessions' || ['GLOBAL_ADMIN','ACADEMIC_CONTROLLER'].includes(role))
   if(role==='GLOBAL_ADMIN') permitted.push('Data Explorer','Audit Logs')
-  expect(screen.getAllByRole('link').map((link) => link.textContent).sort()).toEqual(permitted.sort())
+  const ordered=['Dashboard','Sessions','Classes','Subjects','Timetable','Admissions','Students','Teachers','Promotion / Rollover','Attendance','Events & Holidays','Fees','Settings','Data Explorer','Audit Logs']
+  expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(ordered.filter(label=>permitted.includes(label)))
  })
  it.each(staffRoles)('blocks direct Settings navigation for %s', async (role) => {
   mocks.role=role; view(<button>Manage Users</button>,'/settings')
@@ -114,6 +115,7 @@ describe('role-specific actions and dashboards', () => {
   }
   expect(screen.getByRole('heading',{name:'Academic event calendar'})).toBeTruthy()
   expect(screen.getByText('School Sports Day')).toBeTruthy()
+  if(role==='FEE_COLLECTOR') expect(screen.getByRole('heading',{name:'Session fees'}).closest('section')?.parentElement).toBe(screen.getByRole('heading',{name:'Academic event calendar'}).closest('section')?.parentElement)
  })
  it('shows role slots and prevents creating a second Viewer or assigning Global Admin', async () => {
   view(<AccountsPanel />,'/settings')
