@@ -1,9 +1,11 @@
 import uuid
-from typing import Literal
+from datetime import date
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from app.core.deps import DbSession, SchoolAccess
+from app.core.permissions import can_issue_document
 from app.modules.root.models import School, SchoolModule, SchoolStatus
 from app.modules.admissions.models import Student
 from app.modules.enrollments.models import StudentEnrollment
@@ -35,6 +37,7 @@ class DocumentInput(BaseModel):
     kind: Literal["ID_CARD", "REPORT_CARD", "BONAFIDE"]
     assessment_name: str | None = Field(default=None, min_length=2, max_length=80)
     purpose: str = Field(default="", max_length=500)
+    issue_date: date | None = None
 
     @model_validator(mode="after")
     def assessment_required(self):
@@ -104,9 +107,18 @@ async def get_document(
     return document_read(row)
 
 
+async def authorized_student_issue(payload: DocumentInput, user: SchoolAccess):
+    if not can_issue_document(user.role, "STUDENT", payload.kind):
+        raise HTTPException(403, "Your role cannot generate this student document type")
+    return payload
+
+
 @router.post("/{student_id}/documents", status_code=201)
 async def generate_document(
-    student_id: uuid.UUID, payload: DocumentInput, db: DbSession, user: SchoolAccess
+    student_id: uuid.UUID,
+    payload: Annotated[DocumentInput, Depends(authorized_student_issue)],
+    db: DbSession,
+    user: SchoolAccess,
 ):
     from app.modules.certificates.router import IssueCertificate, issue_certificate
 
@@ -127,6 +139,7 @@ async def generate_document(
             academic_session_id=enrollment.academic_session_id,
             certificate_type=payload.kind,
             purpose=payload.purpose,
+            issue_date=payload.issue_date,
             assessment_name=payload.assessment_name,
         ),
         db,

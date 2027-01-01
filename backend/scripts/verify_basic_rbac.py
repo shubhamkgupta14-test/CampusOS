@@ -22,7 +22,7 @@ from app.modules.core_setup.models import (
     Subject,
     ClassSubject,
 )
-from app.modules.admissions.models import Student
+from app.modules.admissions.models import Student, StudentResult
 from app.modules.enrollments.models import StudentEnrollment
 from app.modules.users.models import Teacher, teacher_subjects
 from app.modules.fees.models import FeeComponent
@@ -758,21 +758,108 @@ async def main():
                 ),
             )
             assert staff_cert.status_code == 201, staff_cert.text
+            async with SessionLocal() as db:
+                db.add(
+                    StudentResult(
+                        school_id=ids["school"],
+                        enrollment_id=ids["enrollment"],
+                        subject_id=ids["subject"],
+                        assessment_name="Document permission exam",
+                        marks_obtained=80,
+                        maximum_marks=100,
+                    )
+                )
+                await db.commit()
             for role, credentials in headers.items():
+                for kind, permitted in [
+                    ("ID_CARD", {"GLOBAL_ADMIN", "OFFICE_CLERK"}),
+                    ("BONAFIDE", {"GLOBAL_ADMIN", "OFFICE_CLERK"}),
+                    ("REPORT_CARD", {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER"}),
+                    ("TC", {"GLOBAL_ADMIN"}),
+                ]:
+                    candidate = {
+                        **issue_payload,
+                        "request_id": str(uuid.uuid4()),
+                        "certificate_type": kind,
+                        "assessment_name": "Document permission exam"
+                        if kind == "REPORT_CARD"
+                        else None,
+                        "issue_date": (today - timedelta(days=3)).isoformat()
+                        if kind == "BONAFIDE"
+                        else None,
+                    }
+                    response = await client.post(
+                        "/api/v1/school/certificates",
+                        headers=credentials,
+                        json=candidate,
+                    )
+                    assert response.status_code == (
+                        201 if role in permitted else 403
+                    ), (role, kind, response.status_code, response.text)
+                    if kind != "TC":
+                        legacy = {
+                            key: candidate[key]
+                            for key in [
+                                "request_id",
+                                "assessment_name",
+                                "purpose",
+                                "issue_date",
+                            ]
+                        }
+                        legacy.update(enrollment_id=str(ids["enrollment"]), kind=kind)
+                        old_endpoint = await client.post(
+                            "/api/v1/school/students/"
+                            + str(ids["student"])
+                            + "/documents",
+                            headers=credentials,
+                            json=legacy,
+                        )
+                        assert old_endpoint.status_code == (
+                            201 if role in permitted else 403
+                        ), (role, kind, old_endpoint.text)
+                        if role in permitted:
+                            assert old_endpoint.json()["id"] == response.json()["id"]
+                    if role in permitted:
+                        public = (
+                            await client.get(
+                                "/api/v1/school/certificates",
+                                headers=credentials,
+                                params={"student_id": str(ids["student"])},
+                            )
+                        ).json()
+                        row = next(
+                            row for row in public if row["id"] == response.json()["id"]
+                        )
+                        assert row["issued_by"] == (
+                            "Test Admin"
+                            if role == "GLOBAL_ADMIN"
+                            else accounts[role]["full_name"]
+                        )
+                        if kind == "BONAFIDE":
+                            assert (
+                                row["issue_date"] == candidate["issue_date"]
+                                and row["details"] == "Scholarship"
+                            )
                 if role != "GLOBAL_ADMIN":
                     assert (
                         await client.post(
                             "/api/v1/school/certificates",
                             headers=credentials,
-                            json=issue_payload,
+                            json={
+                                "request_id": str(uuid.uuid4()),
+                                "recipient_type": "TEACHER",
+                                "teacher_id": str(ids["teacher"]),
+                                "certificate_type": "ID_CARD",
+                            },
                         )
                     ).status_code == 403
-            assert (
+            saved_history = (
                 await client.get(
                     "/api/v1/school/students/" + str(ids["student"]) + "/documents",
                     headers=admin,
                 )
-            ).json()[0]["id"] == certificate["id"]
+            ).json()
+            assert any(row["id"] == certificate["id"] for row in saved_history)
             # First-period protection also applies to direct cell deletion.
             first_slot = (
                 await client.get(

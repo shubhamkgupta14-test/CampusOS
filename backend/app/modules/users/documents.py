@@ -73,7 +73,16 @@ async def get_document(
     return document_read(row)
 
 
-@router.post("/{teacher_id}/documents", status_code=201)
+async def require_teacher_issuer(user: SchoolAccess):
+    if user.role != "GLOBAL_ADMIN":
+        raise HTTPException(403, "Teacher documents require a school administrator")
+
+
+@router.post(
+    "/{teacher_id}/documents",
+    status_code=201,
+    dependencies=[Depends(require_teacher_issuer)],
+)
 async def generate_document(
     teacher_id: uuid.UUID,
     payload: TeacherDocumentInput,

@@ -44,7 +44,7 @@ describe('student record page and final enrollment', () => {
     expect(screen.getByText('Session 2026-27')).toBeTruthy()
     expect(screen.getByText('Current session remarks')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Documents' }))
-    expect(screen.getByRole('button',{name:'Issue document'})).toBeTruthy()
+    expect(screen.getAllByRole('button',{name:'Generate'})).toHaveLength(3)
     await screen.findByText('No documents issued yet.')
   })
 

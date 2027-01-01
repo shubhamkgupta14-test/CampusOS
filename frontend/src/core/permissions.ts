@@ -25,3 +25,9 @@ export function pageResource(path: string) {
  if (/^\/students\/[^/]+/.test(path)) return 'student_profile'
  return ({ sections: 'classes', profile: 'self' } as Record<string, string>)[path.split('/')[1]] ?? path.split('/')[1]
 }
+
+export function canGenerateDocument(role:string|undefined,recipientType:string,type:string){
+ if(role==='GLOBAL_ADMIN')return true
+ if(recipientType!=='STUDENT')return false
+ return role==='OFFICE_CLERK'&&['ID_CARD','BONAFIDE'].includes(type)||role==='ACADEMIC_CONTROLLER'&&type==='REPORT_CARD'
+}

@@ -70,3 +70,30 @@ def test_pinned_other_teacher_cannot_take_the_first_period():
 def test_invalid_certificate_request_is_rejected(values):
     with pytest.raises(ValidationError):
         IssueCertificate(request_id=uuid.uuid4(), **values)
+
+
+@pytest.mark.parametrize(
+    "role",
+    [
+        "GLOBAL_ADMIN",
+        "OFFICE_CLERK",
+        "ACADEMIC_CONTROLLER",
+        "CLASS_TEACHER",
+        "FEE_COLLECTOR",
+        "VIEWER",
+        "ROOT",
+    ],
+)
+def test_document_generation_matrix(role):
+    from app.core.permissions import can_issue_document
+
+    permitted = {
+        "ID_CARD": {"GLOBAL_ADMIN", "OFFICE_CLERK"},
+        "BONAFIDE": {"GLOBAL_ADMIN", "OFFICE_CLERK"},
+        "REPORT_CARD": {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER"},
+        "TC": {"GLOBAL_ADMIN"},
+    }
+    for kind, roles in permitted.items():
+        assert can_issue_document(role, "STUDENT", kind) == (role in roles)
+    for kind in ["ID_CARD", "BONAFIDE", "EMPLOYMENT_CERTIFICATE"]:
+        assert can_issue_document(role, "TEACHER", kind) == (role == "GLOBAL_ADMIN")

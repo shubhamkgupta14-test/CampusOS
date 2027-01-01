@@ -28,7 +28,7 @@ READ_CASES = [
     ('/school/teachers/{teacher}/documents', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
 ]
 WRITE_CASES = [
-    ('POST','/school/certificates',ADMIN), ('PUT','/school/setup/classes/{class}/subjects',ACADEMIC),
+    ('POST','/school/certificates',ADMIN|{'OFFICE_CLERK','ACADEMIC_CONTROLLER'}), ('PUT','/school/setup/classes/{class}/subjects',ACADEMIC),
     ('POST','/school/events',ACADEMIC), ('PUT','/school/events/{subject}',ACADEMIC), ('DELETE','/school/events/{subject}',ACADEMIC),
     ('PATCH','/profile',ADMIN),
     ('PATCH','/school/settings',ADMIN), ('PATCH','/school/theme',ADMIN),
@@ -46,5 +46,5 @@ WRITE_CASES = [
     ('POST','/school/enrollments/promote',ACADEMIC), ('POST','/school/enrollments/rearrange-rolls',ACADEMIC), ('POST','/school/enrollments/monitor',ACADEMIC),
     ('POST','/school/fees/components',ADMIN), ('PUT','/school/fees/components/{subject}',ADMIN), ('DELETE','/school/fees/components/{subject}',ADMIN),
     ('POST','/school/fees/payments',ADMIN|{'FEE_COLLECTOR'}), ('POST','/school/fees/preview',ADMIN|{'FEE_COLLECTOR'}),
-    ('POST','/school/students/{student}/documents',ADMIN), ('POST','/school/teachers/{teacher}/documents',ADMIN),
+    ('POST','/school/students/{student}/documents',ADMIN|{'OFFICE_CLERK','ACADEMIC_CONTROLLER'}), ('POST','/school/teachers/{teacher}/documents',ADMIN),
 ]

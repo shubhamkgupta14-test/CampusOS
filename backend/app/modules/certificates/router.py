@@ -1,11 +1,12 @@
 import uuid
 from datetime import date, datetime, UTC
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_
 from app.core.deps import DbSession, SchoolAccess
+from app.core.permissions import can_issue_document
 from app.modules.documents.router import require_documents
 from app.modules.certificates.models import Certificate
 from app.modules.root.models import School
@@ -32,6 +33,7 @@ class IssueCertificate(BaseModel):
     ] = "BONAFIDE"
     purpose: str = Field(default="", max_length=500)
     assessment_name: str | None = Field(default=None, max_length=80)
+    issue_date: date | None = None
 
     @model_validator(mode="after")
     def valid_recipient(self):
@@ -81,6 +83,17 @@ def brief(row):
         or s.get("admission_no")
         or s.get("employee_code"),
         session_name=s.get("session_name", "-"),
+        issue_date=s.get("issued_on") or row.issued_at.date().isoformat(),
+        issued_by=s.get("issued_by", "Not recorded"),
+        details=(s.get("assessment_name") or "Assessment not recorded")
+        if row.certificate_type == "REPORT_CARD"
+        else (
+            f"Class {s.get('class_name','-')} / {s.get('section_name') or '-'} / Roll {s.get('roll_no','-')}"
+            if row.recipient_type == "STUDENT"
+            else s.get("designation") or "Staff"
+        )
+        if row.certificate_type == "ID_CARD"
+        else row.purpose or s.get("purpose") or "General verification",
     )
 
 
@@ -139,10 +152,25 @@ async def get_certificate(certificate_id: uuid.UUID, db: DbSession, user: School
     return detail(row)
 
 
+def check_issue_permission(payload, user):
+    if not can_issue_document(
+        user.role, payload.recipient_type, payload.certificate_type
+    ):
+        raise HTTPException(403, "Your role cannot generate this document type")
+
+
+async def authorized_issue(payload: IssueCertificate, user: SchoolAccess):
+    check_issue_permission(payload, user)
+    return payload
+
+
 @router.post("", status_code=201)
 async def issue_certificate(
-    payload: IssueCertificate, db: DbSession, user: SchoolAccess
+    payload: Annotated[IssueCertificate, Depends(authorized_issue)],
+    db: DbSession,
+    user: SchoolAccess,
 ):
+    check_issue_permission(payload, user)
     school = await db.scalar(
         select(School).where(School.id == user.school_id).with_for_update()
     )
@@ -154,7 +182,10 @@ async def issue_certificate(
         )
     )
     if previous:
-        if previous.request_data != request:
+        if {
+            **previous.request_data,
+            "issue_date": previous.request_data.get("issue_date"),
+        } != request:
             raise HTTPException(
                 409, "This issue request was already used for other details"
             )
@@ -189,7 +220,7 @@ async def issue_certificate(
         affiliation_no=theme.get("affiliation_no", ""),
         theme_color=theme.get("primary", "#2563EB"),
         session_name=session.name if session else "-",
-        issued_on=date.today().isoformat(),
+        issued_on=(payload.issue_date or date.today()).isoformat(),
         issued_by=user.full_name,
         purpose=payload.purpose,
         recipient_type=payload.recipient_type,
