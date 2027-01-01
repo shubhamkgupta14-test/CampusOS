@@ -62,6 +62,7 @@ async def update_settings(
                 "phone",
                 "website",
                 "logo_data",
+                "login_cover_data",
             )
             if key in payload.model_fields_set
         },

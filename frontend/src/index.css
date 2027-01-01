@@ -62,3 +62,11 @@ button.mt-4 { margin-left: auto !important; margin-right: 0; }
 .certificate-header{position:relative}.certificate-header .certificate-logo{position:absolute;left:0;top:0;width:48px;height:48px;margin:0}.certificate-header:has(.certificate-logo){padding-left:58px;padding-right:58px}
 
 .id-content .id-qr{position:static;flex:none;align-self:flex-end;width:10mm;height:10mm}.id-card-portrait .id-content .id-qr{position:absolute;right:3mm;top:3mm;bottom:auto;width:9mm;height:9mm}
+
+.certificate-watermark{width:58%;height:58%;top:22%;left:21%;opacity:.11}.id-watermark{width:46%;height:58%;left:30%;top:29%;opacity:.1}.receipt-sheet{position:relative;isolation:isolate}.receipt-sheet .certificate-watermark{top:18%}.certificate-header h1,.school-document-title,.id-header h1{font-family:'Trebuchet MS','Segoe UI',Arial,sans-serif;letter-spacing:.5px}.id-sheet-page{gap:1.5mm}@media print{.id-sheet-page{margin-bottom:0!important}}
+
+@media print{.receipt-sheet> :not(style)+:not(style){margin-top:12px!important}.receipt-sheet header img{width:40px!important;height:40px!important;margin-bottom:8px!important}.receipt-sheet header{padding-bottom:10px!important}.receipt-sheet dl{font-size:11px;gap:8px}.receipt-sheet td,.receipt-sheet th{padding-top:5px!important;padding-bottom:5px!important;font-size:11px}.receipt-sheet .text-base{font-size:13px}.receipt-sheet p{font-size:10px}}
+
+@media print{.receipt-sheet{font-size:11px;line-height:1.35}.receipt-sheet dl,.receipt-sheet dl dt,.receipt-sheet dl dd{line-height:1.4}.receipt-sheet td,.receipt-sheet th{line-height:1.35!important;padding-top:4px!important;padding-bottom:4px!important}.receipt-sheet> :not(style)+:not(style){margin-top:10px!important}}
+
+@media print{body:has(.school-document-print),body:has(.fee-document-print){min-height:0!important;height:auto!important}}

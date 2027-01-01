@@ -33,6 +33,7 @@ class IssueCertificate(BaseModel):
     academic_session_id: uuid.UUID | None = None
     certificate_type: Literal[
         "BONAFIDE",
+        "NO_DUES",
         "TC",
         "ID_CARD",
         "REPORT_CARD",
@@ -42,6 +43,7 @@ class IssueCertificate(BaseModel):
     ] = "BONAFIDE"
     purpose: str = Field(default="", max_length=500)
     assessment_name: str | None = Field(default=None, max_length=80)
+    clearance_confirmed: bool = False
     issue_date: date | None = None
     orientation: Literal["LANDSCAPE", "PORTRAIT"] = "LANDSCAPE"
     include_qr: bool = False
@@ -74,6 +76,18 @@ class IssueCertificate(BaseModel):
             raise ValueError("Choose an assessment")
         if self.certificate_type == "RELIEVING_LETTER" and not self.last_working_date:
             raise ValueError("Choose the last working date")
+        if (
+            self.certificate_type == "NO_DUES"
+            and self.recipient_type == "TEACHER"
+            and not self.clearance_confirmed
+        ):
+            raise ValueError("Confirm that school dues and assets are cleared")
+        if (
+            self.certificate_type == "NO_DUES"
+            and self.issue_date
+            and self.issue_date != date.today()
+        ):
+            raise ValueError("No Dues must use the current clearance date")
         return self
 
 
@@ -100,16 +114,23 @@ def brief(row):
         session_name=s.get("session_name", "-"),
         issue_date=s.get("issued_on") or row.issued_at.date().isoformat(),
         issued_by=s.get("issued_by", "Not recorded"),
-        details=(s.get("assessment_name") or "Assessment not recorded")
-        if row.certificate_type == "REPORT_CARD"
-        else (
+        details=certificate_details(row),
+    )
+
+
+def certificate_details(row):
+    s = row.snapshot_data
+    if row.certificate_type == "FEE_RECEIPT":
+        return "Payment proof / " + str(s.get("fee_receipt", {}).get("amount", ""))
+    if row.certificate_type == "REPORT_CARD":
+        return s.get("assessment_name") or "Assessment not recorded"
+    if row.certificate_type == "ID_CARD":
+        return (
             f"Class {s.get('class_name','-')} / {s.get('section_name') or '-'} / Roll {s.get('roll_no','-')}"
             if row.recipient_type == "STUDENT"
             else s.get("designation") or "Staff"
         )
-        if row.certificate_type == "ID_CARD"
-        else row.purpose or s.get("purpose") or "General verification",
-    )
+    return row.purpose or s.get("purpose") or "General verification"
 
 
 def detail(row):
@@ -128,6 +149,8 @@ async def list_certificates(
     q: str = Query("", max_length=160),
 ):
     query = select(Certificate).where(Certificate.school_id == user.school_id)
+    if user.role not in {"GLOBAL_ADMIN", "VIEWER", "FEE_COLLECTOR"}:
+        query = query.where(Certificate.certificate_type != "FEE_RECEIPT")
     for field, value in [
         (Certificate.student_id, student_id),
         (Certificate.teacher_id, teacher_id),
@@ -169,6 +192,12 @@ async def get_certificate(certificate_id: uuid.UUID, db: DbSession, user: School
     )
     if not row:
         raise HTTPException(404, "Certificate not found")
+    if row.certificate_type == "FEE_RECEIPT" and user.role not in {
+        "GLOBAL_ADMIN",
+        "VIEWER",
+        "FEE_COLLECTOR",
+    }:
+        raise HTTPException(403, "Fee receipt access is not permitted for this role")
     return detail(row)
 
 
@@ -210,6 +239,9 @@ async def create_certificate(payload, db, user, *, commit=True, bulk_request=Non
     if previous:
         if {
             **previous.request_data,
+            "clearance_confirmed": previous.request_data.get(
+                "clearance_confirmed", False
+            ),
             "issue_date": previous.request_data.get("issue_date"),
             "orientation": previous.request_data.get("orientation", "LANDSCAPE"),
             "include_qr": previous.request_data.get("include_qr", False),
@@ -363,6 +395,35 @@ async def create_certificate(payload, db, user, *, commit=True, bulk_request=Non
             email=teacher.email,
             phone=teacher.phone,
         )
+    if payload.certificate_type == "NO_DUES":
+        if payload.recipient_type == "STUDENT":
+            from app.modules.root.models import SchoolModule
+            from app.modules.fees.service import ledgers
+
+            if not await db.scalar(
+                select(SchoolModule.school_id).where(
+                    SchoolModule.school_id == user.school_id,
+                    SchoolModule.module_code == "FEES_BASIC",
+                )
+            ):
+                raise HTTPException(
+                    409, "Enable fees and verify fee structures before issuing No Dues"
+                )
+            history = await ledgers(db, user.school_id, [payload.student_id])
+            if not history or any(not row["configured"] for row in history):
+                raise HTTPException(
+                    409,
+                    "Configure fee structures for every recorded session before issuing No Dues",
+                )
+            if any(Decimal(row["session_due"]) > 0 for row in history):
+                raise HTTPException(
+                    409,
+                    "Outstanding fees must be cleared in all sessions before issuing No Dues",
+                )
+            snapshot["clearance_sessions"] = [row["session_name"] for row in history]
+        else:
+            snapshot["clearance_confirmed"] = True
+        snapshot["clearance_as_of"] = snapshot["issued_on"]
     if payload.include_qr and payload.certificate_type == "ID_CARD":
         image = qrcode.make(snapshot["recipient_code"])
         buffer = BytesIO()

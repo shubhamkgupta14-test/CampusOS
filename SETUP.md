@@ -1,5 +1,15 @@
 # CampusOS Setup
 
+## Latest documents and discount update
+
+1. From `backend`, run `python -m alembic upgrade head` (`20270101_0021`).
+2. Restart backend and frontend. Existing payment receipts are added to Documents automatically.
+3. Global Admin: Settings -> School & appearance -> add a logo/login cover -> Save changes.
+4. Collect Fees: enter fees to settle, optional discount and its reason. The receipt separates cash and discount.
+5. Student/Teacher -> Documents -> Issue document -> No Dues (Global Admin).
+6. Verify: `python -m scripts.verify_fees` and `python -m scripts.verify_basic_rbac`.
+
+
 
 Administrator tools update: from `backend`, run `python -m alembic upgrade head` (migration `20261229_0018`). For teacher self-attendance, set the teacher record email to the Class Teacher login email; exactly one record must match. New Audit Logs start recording after this update.
 

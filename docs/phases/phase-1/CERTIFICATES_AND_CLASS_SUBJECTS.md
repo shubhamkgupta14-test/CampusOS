@@ -33,3 +33,10 @@ History has inline Session and Document Type filters (Recipient additionally on 
 Report cards show labeled identity fields and Subject | Maximum | Obtained | Grade. Remarks are omitted from the printed report and newly saved subject snapshots. Percentage appears in a separate highlighted line. Grades use percentage thresholds A+ >=90, A >=80, B+ >=70, B >=60, C+ >=50, C >=40, D >=33 and F below 33; the Assessment Results table uses the same bands. Newly generated reports freeze their grades.
 
 Global Admin Settings supports name, unique uppercase school code, address, affiliation number, email, phone, website and an embedded PNG/JPEG/WebP logo (250 KB, at most 2048 px). Changing the login school code does not rewrite previously generated IDs or document snapshots. Document headers show the saved colored logo; a grayscale low-opacity watermark appears only when that snapshot has a logo. School profile changes affect future documents only.
+
+
+## No Dues and payment proofs
+
+`NO_DUES` is available from Issue document in both Student and Teacher Documents tabs and the central page, for Global Admin only. Student issuance checks all-session fee clearance and configuration; teacher issuance requires `clearance_confirmed=true`. The date is today's verified clearance date. `FEE_RECEIPT` is generated automatically from an atomic payment and reuses the frozen month/component breakdown, cash, discounts and reason. Existing receipt history is backfilled by `20270101_0021`. Financial receipt documents are filtered and denied for document readers without fee access. Fee Collector reads receipts through Fees; broader document access remains unchanged.
+
+School titles use the Trebuchet MS / Segoe UI / Arial sans-serif stack. Logo watermarks use a larger 58% field at 11% opacity (ID cards 46% at 10%); no-logo snapshots have no watermark. Bulk cards retain true CR80 dimensions with a 1.5 mm gap and cut lines; 10 landscape or 9 portrait cards fit A4 at 100% scale.

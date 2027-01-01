@@ -63,7 +63,7 @@ describe('authenticated school branding', () => {
     expect(document.title).toBe('Settings | RDHS Academy')
     expect(screen.getAllByText('RDHS Academy')).toHaveLength(1)
     expect(mocks.api).toHaveBeenCalledTimes(2)
-    expect(mocks.api).toHaveBeenLastCalledWith('/school/settings', { method: 'PATCH', body: JSON.stringify({ name: 'RDHS Academy', address:'',affiliation_no:'',email:null,phone:'',website:'',logo_data:'',school_code:'RDHS', theme_preset: 'royal_indigo' }), suppressToast: true })
+    expect(mocks.api).toHaveBeenLastCalledWith('/school/settings', { method: 'PATCH', body: JSON.stringify({ name: 'RDHS Academy', address:'',affiliation_no:'',email:null,phone:'',website:'',logo_data:'',login_cover_data:'',school_code:'RDHS', theme_preset: 'royal_indigo' }), suppressToast: true })
     view.unmount()
     render(<View />)
     await waitFor(() => expect(document.title).toBe('Dashboard | RDHS Academy'))
@@ -108,4 +108,11 @@ describe('authenticated school branding', () => {
     expect(document.title).toBe(`Settings | ${school.name}`)
     expect(screen.queryByText('Changes saved')).toBeNull()
   })
+})
+
+
+it('requires confirmation before removing the school logo',async()=>{
+ mocks.user=admin;mocks.api.mockResolvedValue({...school,theme_config:{preset:'emerald',logo_data:'data:image/png;base64,test'}})
+ render(<View settings/>);await screen.findByAltText('School logo preview');fireEvent.click(screen.getByRole('button',{name:'Remove logo'}));expect(screen.getByRole('dialog',{name:'Remove school logo?'})).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Cancel'}));expect(screen.getByAltText('School logo preview')).toBeTruthy()
+ fireEvent.click(screen.getByRole('button',{name:'Remove logo'}));fireEvent.click(screen.getByRole('button',{name:'Confirm removal'}));expect(screen.queryByAltText('School logo preview')).toBeNull();expect(mocks.api.mock.calls.some(([,o])=>o?.method==='PATCH')).toBe(false)
 })

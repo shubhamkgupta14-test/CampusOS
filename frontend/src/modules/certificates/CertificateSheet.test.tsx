@@ -20,3 +20,9 @@ it('renders report identity as labeled fields, grades and a separate percentage 
  render(<CertificateSheet document={{...document,certificate_type:'REPORT_CARD',snapshot_data:{...document.snapshot_data,results:[{subject_name:'Mathematics',marks_obtained:'85',maximum_marks:'100',remarks:'Do not print this remark'}],total_obtained:'85',total_maximum:'100',percentage:'85'}}}/>);
  expect(screen.getByText('Student name')).toBeTruthy();expect(screen.getByText('Academic session')).toBeTruthy();expect(screen.getByRole('columnheader',{name:'Grade'})).toBeTruthy();expect(screen.getByText('A')).toBeTruthy();expect(screen.getByText('85%')).toBeTruthy();expect(screen.queryByText('Do not print this remark')).toBeNull();expect(resultGrade(90,100)).toBe('A+')
 })
+
+
+it('prints a frozen No Dues statement and saved receipt breakdown',()=>{
+ const view=render(<CertificateSheet document={{...document,certificate_type:'NO_DUES',snapshot_data:{...document.snapshot_data,clearance_sessions:['2025-26','2026-27'],clearance_as_of:'2027-01-01'}}}/>);expect(screen.getByText('NO DUES CERTIFICATE')).toBeTruthy();expect(screen.getByText('2025-26, 2026-27')).toBeTruthy()
+ view.rerender(<CertificateSheet document={{...document,certificate_type:'FEE_RECEIPT',snapshot_data:{...document.snapshot_data,fee_receipt:{id:'payment',receipt_no:'R-001',school_name:'Synthetic School',school_code:'TEST',student_name:'Student One',admission_no:'TEST-S-1',session_name:'2026-27',class_name:'5',section_name:'A',paid_at:'2027-01-01',mode:'CASH',reference_no:null,amount:'145',gross_total:'150',discount_amount:'5',discount_reason:'Small balance waived',lines:[{name:'Tuition',label:'Jul',kind:'MONTHLY',month_key:'2026-07',amount:'145',discount_amount:'5',settled_amount:'150'}]}}}}/>);expect(screen.getByText('Tuition / Jul 2026')).toBeTruthy();expect(screen.getByText('Small balance waived')).toBeTruthy();expect(screen.getByText('Total received')).toBeTruthy()
+})

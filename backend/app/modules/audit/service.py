@@ -121,6 +121,9 @@ def record_changes(session, context, instances):
             student = session.get(Student, item.student_id)
             action = 'COLLECT'
             summary = f'Collected \u20b9{item.amount} ({item.mode.replace("_", " ").title()}) for {student.full_name if student else "student"} — Receipt #{item.receipt_no}'
+            if getattr(item,'discount_amount',0):
+                summary += f' / Discount {item.discount_amount}: {item.discount_reason}'
+
         elif table == 'student_enrollments':
             student = session.get(Student, item.student_id)
             school_class = session.get(SchoolClass, item.class_id)

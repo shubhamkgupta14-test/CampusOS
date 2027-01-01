@@ -938,6 +938,35 @@ async def main():
                     issued_letter.json()["snapshot_data"]["last_working_date"]
                     == today.isoformat()
                 )
+            for role, credentials in headers.items():
+                teacher_clearance = await client.post(
+                    "/api/v1/school/certificates",
+                    headers=credentials,
+                    json=dict(
+                        request_id=str(uuid.uuid4()),
+                        recipient_type="TEACHER",
+                        teacher_id=str(ids["teacher"]),
+                        certificate_type="NO_DUES",
+                        clearance_confirmed=True,
+                    ),
+                )
+                assert teacher_clearance.status_code == (
+                    201 if role == "GLOBAL_ADMIN" else 403
+                ), (role, teacher_clearance.text)
+                student_clearance = await client.post(
+                    "/api/v1/school/certificates",
+                    headers=credentials,
+                    json=dict(
+                        request_id=str(uuid.uuid4()),
+                        recipient_type="STUDENT",
+                        student_id=str(ids["student"]),
+                        academic_session_id=str(ids["session"]),
+                        certificate_type="NO_DUES",
+                    ),
+                )
+                assert student_clearance.status_code == (
+                    409 if role == "GLOBAL_ADMIN" else 403
+                ), (role, student_clearance.text)
             report_search = await client.get(
                 "/api/v1/school/certificates",
                 headers=admin,
@@ -985,6 +1014,44 @@ async def main():
                 )
             ).json()
             assert any(row["id"] == certificate["id"] for row in saved_history)
+            import base64
+            from io import BytesIO
+            from PIL import Image
+
+            cover_buffer = BytesIO()
+            Image.new("RGB", (16, 16), "white").save(cover_buffer, format="PNG")
+            cover = (
+                "data:image/png;base64,"
+                + base64.b64encode(cover_buffer.getvalue()).decode()
+            )
+            cover_update = await client.patch(
+                "/api/v1/school/settings",
+                headers=admin,
+                json={"name": "School cover test", "login_cover_data": cover},
+            )
+            assert cover_update.status_code == 200, cover_update.text
+            public = await client.get(
+                "/api/v1/auth/school-branding", params={"school_code": code.lower()}
+            )
+            assert public.status_code == 200 and public.json()["cover_data"] == cover
+            assert set(public.json()) == {"primary", "accent", "cover_data"}
+            assert public.headers["cache-control"] == "no-store"
+            assert (
+                await client.patch(
+                    "/api/v1/school/settings",
+                    headers=admin,
+                    json={
+                        "name": "School cover test",
+                        "login_cover_data": "data:image/svg+xml;base64,PHN2Zy8+",
+                    },
+                )
+            ).status_code == 422
+            assert (
+                await client.get(
+                    "/api/v1/auth/school-branding",
+                    params={"school_code": "UNKNOWN-CODE"},
+                )
+            ).json()["cover_data"] == ""
             # First-period protection also applies to direct cell deletion.
             first_slot = (
                 await client.get(

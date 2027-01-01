@@ -158,3 +158,30 @@ def test_logo_is_validated_as_an_embedded_image():
     ]:
         with pytest.raises(ValidationError):
             SchoolProfileUpdate(name="School", logo_data=logo)
+
+
+def test_no_dues_requires_current_date_and_teacher_clearance_confirmation():
+    from datetime import date, timedelta
+
+    with pytest.raises(ValidationError):
+        IssueCertificate(
+            request_id=uuid.uuid4(),
+            recipient_type="TEACHER",
+            teacher_id=uuid.uuid4(),
+            certificate_type="NO_DUES",
+        )
+    with pytest.raises(ValidationError):
+        IssueCertificate(
+            request_id=uuid.uuid4(),
+            recipient_type="STUDENT",
+            student_id=uuid.uuid4(),
+            certificate_type="NO_DUES",
+            issue_date=date.today() - timedelta(days=1),
+        )
+    assert IssueCertificate(
+        request_id=uuid.uuid4(),
+        recipient_type="TEACHER",
+        teacher_id=uuid.uuid4(),
+        certificate_type="NO_DUES",
+        clearance_confirmed=True,
+    )

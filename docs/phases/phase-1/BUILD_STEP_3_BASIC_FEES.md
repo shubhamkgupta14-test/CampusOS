@@ -7,14 +7,14 @@ Global Admin operates `/fees` (Fee Register) and `/fees/structures`. The `fees` 
 ## Data model
 
 - `fee_components`: school, academic session, class, name, kind (`MONTHLY` or `OTHER`), positive INR amount (`NUMERIC(12,2)`). One monthly tuition component per class/session; multiple named Other components such as Exam, Books and Sports.
-- `fee_payments`: permanent student and enrollment references, positive amount, manual mode, optional reference, collector, paid timestamp, school-scoped receipt sequence/number, unique request ID and original request, immutable receipt snapshot.
-- `fee_payment_allocations`: school, payment, component, optional calendar month key (`YYYY-MM`), positive amount. Monthly allocations carry a month; Other allocations do not.
+- `fee_payments`: permanent student and enrollment references, cash amount, separate discount amount/reason, manual mode, optional reference, collector, paid timestamp, school-scoped receipt sequence/number, unique request ID and original request, immutable receipt snapshot.
+- `fee_payment_allocations`: school, payment, component, optional calendar month key (`YYYY-MM`), cash amount and separate discount amount. Monthly allocations carry a month; Other allocations do not.
 - All three tables include non-null cascading school IDs. Financial references prevent permanent student/enrollment/component deletion when payments exist. Deleting a school still removes its tenant records together.
 - Migration: `20261227_0011`. Money is exact decimal in Python/PostgreSQL and integer paise in browser calculations; API amounts are two-decimal strings.
 
 ## Fee rules
 
-- Every student enrolled in a class/session owes its configured fee structure. There is no prorating, exemption, discount, refund, gateway or accounting integration in this build.
+- Every student enrolled in a class/session owes its configured fee structure. There is no prorating, exemption, refund, gateway or accounting integration in this build.
 - Monthly charges follow the session's actual calendar months, up to 12 months. A Jul–Jun session has 12 charges. October-only demo sessions have one October charge; out-of-session register columns show `-`.
 - Other components are one-time session charges for every enrolled student in that class. The collector selects which outstanding components to pay, allowing partial amounts.
 - Tuition allocates FIFO across the selected session's oldest unpaid months. At ₹150/month, ₹500 allocates Jul ₹150, Aug ₹150, Sep ₹150, Oct ₹50. The next ₹100 completes October. Already paid months are skipped.
@@ -68,3 +68,14 @@ python -m scripts.verify_fees
 The verification script uses isolated tenants and removes them afterwards. It checks FIFO/partials, Other allocations, prior debt settlement, total conservation, overpayment/invalid-component rejection, concurrent idempotency, duplicate request handling, structure/session/student protection, receipt snapshot preservation and tenant isolation. No demo seed runs automatically.
 
 Fee structures page: class/session group headers replace repeated Session/Class columns; Type uses the shared compact badge. Page and class-header Print buttons reuse FeeStructureModal with optional `sessionId` and `initialClassId`, supporting historical sessions as well as the active session. Admissions retains its active-session default.
+
+
+## Discounts and payment proof documents
+
+Migration `20270101_0021` adds `fee_payments.discount_amount`, `discount_reason`, and `fee_payment_allocations.discount_amount`, all with defaults preserving old payments. Enter the gross tuition/Other fees to settle and an optional discount. Gross 150 with discount 5 receives 145 and settles 150. A positive discount requires a trimmed reason of at least 3 characters, cannot exceed gross selected fees, and uses exact Decimal/paise arithmetic. Full small-balance waivers receive zero money and remain recorded adjustments. Every allocation has nonnegative received/discount amounts and positive combined settlement.
+
+Gross tuition continues FIFO. Discount is applied from the final allocation backward, after deterministic ordering of Other component IDs; cash plus discount equals each line's gross settlement. Due calculations use combined settlement; collection totals and dashboards count cash only. The register shows any discount beneath Collected, with month cells labeled as settlement. The immutable receipt shows month/component received, discounted and settled amounts plus the reason. Preview/payment request IDs include discount amount/reason; identical retries return one payment and one document.
+
+Every saved payment atomically adds a `certificates` row of type `FEE_RECEIPT`, using its receipt number and frozen payment snapshot. The migration backfills existing payments from their original receipt data. These are automatically generated payment proofs, never manually issuable certificates. Global Admin/Viewer can view them in document history; Office Clerk/Academic Controller cannot list or fetch them through central or legacy document APIs. Fee Collector retains receipt access through Fees without broader certificate access.
+
+No Dues issuance is Global Admin-only. Student certificates require configured structures and zero outstanding balances in every recorded session, checked under the school lock. The statement records the verified sessions and current clearance date without exposing financial amounts to non-finance document readers. Teacher No Dues requires an explicit administrator confirmation of cleared dues and issued assets; no unsupported automatic payroll/asset check is claimed. No Dues cannot be backdated. Both use frozen document history.

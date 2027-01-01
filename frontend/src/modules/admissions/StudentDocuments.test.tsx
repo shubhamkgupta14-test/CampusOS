@@ -97,3 +97,8 @@ it('searches Details / Purpose and filters generated history by session inline',
  expect(screen.getByRole('button',{name:'View'}).textContent).toBe('')
  expect(screen.getByRole('button',{name:'Print'}).textContent).toBe('')
 })
+
+
+it('provides Issue document inside the Student Documents tab with No Dues available to Global Admin',async()=>{
+ render(<StudentDocuments student={student}/>);await screen.findByText('No documents issued yet.');fireEvent.click(screen.getByRole('button',{name:'Issue document'}));const dialog=screen.getByRole('dialog');await within(dialog).findByRole('combobox',{name:'Document type'});chooseDropdown(within(dialog).getByRole('combobox',{name:'Document type'}),'NO_DUES');expect(within(dialog).getByText(/All recorded sessions must/)).toBeTruthy()
+})

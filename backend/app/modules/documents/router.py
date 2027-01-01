@@ -86,6 +86,7 @@ async def list_documents(student_id: uuid.UUID, db: DbSession, user: SchoolAcces
             assessment_name=row.snapshot_data.get("assessment_name"),
         )
         for row in rows
+        if row.certificate_type != "FEE_RECEIPT" or user.role in {"GLOBAL_ADMIN","VIEWER","FEE_COLLECTOR"}
     ]
 
 
@@ -104,6 +105,8 @@ async def get_document(
     )
     if not row:
         raise HTTPException(404, "Student document not found")
+    if row.certificate_type=="FEE_RECEIPT" and user.role not in {"GLOBAL_ADMIN","VIEWER","FEE_COLLECTOR"}:
+        raise HTTPException(403,"Fee receipt access is not permitted for this role")
     return document_read(row)
 
 

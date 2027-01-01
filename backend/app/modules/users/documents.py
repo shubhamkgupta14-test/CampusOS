@@ -52,6 +52,7 @@ async def list_documents(teacher_id: uuid.UUID, db: DbSession, user: SchoolAcces
             created_at=row.issued_at,
         )
         for row in rows
+        if row.certificate_type != "FEE_RECEIPT" or user.role in {"GLOBAL_ADMIN","VIEWER","FEE_COLLECTOR"}
     ]
 
 
