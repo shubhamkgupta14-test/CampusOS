@@ -65,3 +65,16 @@ describe('request error feedback', () => {
     } finally { window.removeEventListener('campusos:toast', listener) }
   })
 })
+
+
+it('preserves pending fee details without dispatching a toast when suppressed',async()=>{
+ const {api,ApiError}=await import('./apiClient')
+ const {openSessionRequests}=await import('./sessionRequests')
+ openSessionRequests();const detail={code:'NO_DUES_PENDING_FEES',message:'Pending fees',total_due:'45.00',sessions:[]}
+ vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({detail}),{status:409,headers:{'Content-Type':'application/json'}}))
+ const listener=vi.fn();window.addEventListener('campusos:toast',listener)
+ try{
+  const error=await api('/school/certificates',{method:'POST',body:'{}',suppressToast:true}).catch(error=>error)
+  expect(error).toBeInstanceOf(ApiError);if(!(error instanceof ApiError))throw new Error('Expected structured API error');expect(error.status).toBe(409);expect(error.detail).toEqual(detail);expect(listener).not.toHaveBeenCalled()
+ }finally{window.removeEventListener('campusos:toast',listener)}
+})

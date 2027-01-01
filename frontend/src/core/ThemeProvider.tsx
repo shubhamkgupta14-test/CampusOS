@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { rememberSchoolLoginAppearance } from '../modules/auth/loginAppearanceCache'
 import { api } from './apiClient'
 import { useAuth } from './AuthContext'
 
@@ -30,7 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const school = schoolId && current ? branding.school : null
   const schoolLoading = Boolean(schoolId && (!current || branding.loading))
   const applySchool = useCallback((value: SchoolBranding) => {
-    if (schoolId && value.id === schoolId) setBranding({ schoolId, school: value, theme: savedTheme(value), loading: false })
+    if (schoolId && value.id === schoolId) {rememberSchoolLoginAppearance(value);setBranding({ schoolId, school: value, theme: savedTheme(value), loading: false })}
   }, [schoolId])
   useEffect(() => { const value = themes[theme]; const root = document.documentElement; root.style.setProperty('--color-primary', value.primary); root.style.setProperty('--color-accent', value.accent); root.style.setProperty('--color-sidebar-bg', value.sidebar) }, [theme])
   useEffect(() => {
@@ -39,7 +40,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setBranding({ schoolId, school: null, theme: 'ocean_blue', loading: Boolean(schoolId) })
     if (schoolId) {
       void api<SchoolBranding>(user?.role === 'GLOBAL_ADMIN' ? '/school/settings' : '/school/branding', { suppressToast: true, signal: controller.signal }).then((value) => {
-        if (!cancelled && value.id === schoolId) setBranding({ schoolId, school: value, theme: savedTheme(value), loading: false })
+        if (!cancelled && value.id === schoolId) {rememberSchoolLoginAppearance(value);setBranding({ schoolId, school: value, theme: savedTheme(value), loading: false })}
       }).catch(() => undefined).finally(() => {
         if (!cancelled) setBranding((previous) => ({ ...previous, loading: false }))
       })

@@ -6,7 +6,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 if (!API_BASE_URL) throw new Error('VITE_API_BASE_URL is required')
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message) }
+  constructor(public status: number, message: string, public detail?: unknown) { super(message) }
 }
 
 type ApiRequestInit = RequestInit & { suppressToast?: boolean }
@@ -38,7 +38,7 @@ export async function api<T>(path: string, init: ApiRequestInit = {}): Promise<T
       tracked.check()
       const message = apiErrorMessage(body.detail)
       if (!suppressToast) window.dispatchEvent(new CustomEvent('campusos:toast', { detail: { message, tone: 'error' } }))
-      throw new ApiError(response.status, message)
+      throw new ApiError(response.status, message, body.detail)
     }
     if (response.status === 204) return undefined as T
     const body = await response.json() as T

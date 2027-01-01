@@ -79,3 +79,5 @@ export function RouteSkeleton({ path, root = false }: { path: string; root?: boo
   if(/settings|profile|rollover|manage/.test(path)) return <FormSettingsSkeleton variant={path.includes('rollover')?'promotion':path.includes('manage')?'lifecycle':'settings'}/>
   return <TablePageSkeleton columns={path.includes('subjects')?2:5}/>
 }
+
+export function SavedReceiptsSkeleton(){return <Loading label="Loading saved receipts"><Skeleton className="mb-2 h-5 w-36"/><Skeleton className="mb-3 h-4 w-full"/><div className="overflow-hidden rounded-xl border bg-white"><Toolbar controls={0}/><Rows columns={4} rows={3}/><Footer/></div></Loading>}

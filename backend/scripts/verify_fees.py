@@ -449,6 +449,16 @@ async def main():
                 raise AssertionError("No Dues issued with outstanding fees")
             except HTTPException as exc:
                 assert exc.status_code == 409
+                assert exc.detail["code"] == "NO_DUES_PENDING_FEES"
+                assert (
+                    exc.detail["previous_due"] == "0.00"
+                    and exc.detail["total_due"] == "1900.00"
+                )
+                assert all(
+                    float(m["due"]) > 0
+                    for session in exc.detail["sessions"]
+                    for m in session["months"]
+                )
             await db.rollback()
             history = (await lookup(db, user, "VERIFY-ALICE"))["history"]
             remaining = next(r for r in history if r["enrollment_id"] == str(a_id))

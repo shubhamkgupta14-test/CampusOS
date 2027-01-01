@@ -1034,7 +1034,12 @@ async def main():
                 "/api/v1/auth/school-branding", params={"school_code": code.lower()}
             )
             assert public.status_code == 200 and public.json()["cover_data"] == cover
-            assert set(public.json()) == {"primary", "accent", "cover_data"}
+            assert set(public.json()) == {
+                "school_code",
+                "primary",
+                "accent",
+                "cover_data",
+            }
             assert public.headers["cache-control"] == "no-store"
             assert (
                 await client.patch(

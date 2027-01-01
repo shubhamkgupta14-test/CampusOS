@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { RootLoginPage, SchoolLoginPage } from './LoginPages'
 import { InvitationPage } from './InvitationPage'
 import { AccountsPanel } from '../users/AccountsPanel'
+import { rememberLoginAppearance,forgetLoginAppearance } from './loginAppearanceCache'
 import { developmentPassword } from './publicConfig'
 
 const mocks = vi.hoisted(() => ({ api: vi.fn() }))
@@ -71,4 +72,13 @@ describe('development-only password prefill', () => {
   await waitFor(() => expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe(expected))
   expect((screen.getByLabelText('Confirm password') as HTMLInputElement).value).toBe(expected)
  })
+})
+
+
+it('remembers only public login styling while keeping all production sign-in fields empty',async()=>{
+ vi.stubEnv('VITE_APP_ENV','production');rememberLoginAppearance('RDHS',{primary:'#059669',accent:'#10b981',cover_data:'data:image/png;base64,AAAA'})
+ mocks.api.mockResolvedValue({app_env:'production',dev_auto_prefill_password:false,dev_fixed_password:'',show_root_login_link:false})
+ render(<MemoryRouter><SchoolLoginPage/></MemoryRouter>);expect(screen.getByRole('main').style.backgroundImage).toContain('data:image/png;base64,AAAA')
+ await waitFor(()=>expect(mocks.api).toHaveBeenCalledWith('/config/public',expect.any(Object)))
+ expect((screen.getByLabelText('School ID') as HTMLInputElement).value).toBe('');expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('');expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');forgetLoginAppearance()
 })

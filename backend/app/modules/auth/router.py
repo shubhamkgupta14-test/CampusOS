@@ -131,6 +131,7 @@ async def login_branding(
     theme = school.theme_config if school else {}
     response.headers["Cache-Control"] = "no-store"
     return {
+        "school_code": school.school_code if school else "",
         "primary": theme.get("primary", "#2563EB"),
         "accent": theme.get("accent", "#0EA5E9"),
         "cover_data": theme.get("login_cover_data", ""),
