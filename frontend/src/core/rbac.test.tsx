@@ -38,6 +38,7 @@ describe('Basic RBAC shared shell', () => {
  it.each(roles)('shows only the permitted sidebar links for %s', async (role) => {
   mocks.role = role; view(<AppShell />)
   await screen.findByRole('button', { name: 'Open profile menu' })
+  await screen.findByRole('link',{name:'Dashboard'})
   const expected: Record<string, string[]> = {
    GLOBAL_ADMIN: ['Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable','Settings'],
    CLASS_TEACHER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Attendance','Students','Timetable'],

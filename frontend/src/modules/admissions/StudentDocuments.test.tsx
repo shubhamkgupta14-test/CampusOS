@@ -86,3 +86,14 @@ it('views and prints saved details instead of rebuilding from a promoted student
  expect(mocks.api.mock.calls.filter(([path])=>path==='/school/certificates/frozen')).toHaveLength(2)
  expect(mocks.api.mock.calls.some(([,options])=>options?.method==='POST')).toBe(false)
 })
+
+
+it('searches Details / Purpose and filters generated history by session inline',async()=>{
+ mocks.api.mockResolvedValue([{id:'one',certificate_type:'BONAFIDE',certificate_no:'CERT-1',purpose:'',details:'Scholarship application',session_name:'2026-27',issued_at:'2026-12-01'},{id:'two',certificate_type:'REPORT_CARD',certificate_no:'CERT-2',purpose:'',details:'Annual examination',session_name:'2025-26',issued_at:'2026-06-01'}])
+ render(<StudentDocuments student={student}/>);await screen.findByText('CERT-1')
+ expect(screen.getByRole('combobox',{name:'Session'})).toBeTruthy()
+ fireEvent.change(screen.getByRole('textbox',{name:'Search records'}),{target:{value:'Scholarship'}})
+ expect(screen.getByText('CERT-1')).toBeTruthy();expect(screen.queryByText('CERT-2')).toBeNull()
+ expect(screen.getByRole('button',{name:'View'}).textContent).toBe('')
+ expect(screen.getByRole('button',{name:'Print'}).textContent).toBe('')
+})

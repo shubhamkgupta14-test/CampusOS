@@ -198,3 +198,12 @@ Use the shared `SearchField` primitive for list/register search. Data Explorer f
 
 
 Student Documents refinement: keep three compact action cards at the top. Each Generate action opens a tailored md modal rather than a generic type selector. Card visibility follows the explicit ID/Bonafide versus Report generation permissions. History columns are document number, type, session, Details / Purpose, Issued by, issued date and Actions. Use readable View / Print links; they are read actions and remain available to Viewer. Compact profile summaries retain four columns and the latest three records. Full central history includes recipient name/code and uses nine columns. Skeletons mirror the three cards and seven-column student history. Print actions open the frozen preview and request browser printing after the saved HTML has mounted; View never prints automatically.
+
+
+### CR80 documents and current control refinements
+
+- ID cards are live HTML/CSS, never static image backgrounds: 85.6 x 54 mm or portrait 54 x 85.6 mm. Freeze the school's primary/accent values in the document and expose them locally as --color-primary/--color-accent. Include the school logo/name, session, photo placeholder, student name, placement, roll, admission number and guardian phone. QR is optional. Bulk A4 sheets use explicit 10/9-card pages with dashed cut lines and 100% print scale.
+- Document tables use icon-only Eye/Printer actions with accessible names and hover titles. Session is an immediate inline filter; Details/Purpose must provide an explicit searchable/sortable value. Match three inline controls in the central history skeleton, two in student history, and retain the compact summary layout.
+- Report identity is a labeled two-column definition list, subject results show Maximum/Obtained/Grade, and percentage occupies a new highlighted line. Do not print remarks. All filled certificate values are bold. School logos are colored in headers and grayscale/low-opacity as watermarks when present.
+- Timetable section filters contain unique section names and apply across classes. Teacher attendance has Month and Search only, with its own one-control skeleton. Attendance Save stays disabled until there is a change and returns to disabled after successful saving. Student and teacher Aadhaar share grouped bullet masking.
+- Plain Add/Add row buttons use the shared Plus icon automatically; preserve existing explicit icons without duplication. Settings skeletons reflect the expanded school profile/contact form and logo area.

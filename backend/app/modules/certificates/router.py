@@ -1,4 +1,7 @@
 import uuid
+import base64
+from io import BytesIO
+import qrcode
 from datetime import date, datetime, UTC
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -29,11 +32,20 @@ class IssueCertificate(BaseModel):
     teacher_id: uuid.UUID | None = None
     academic_session_id: uuid.UUID | None = None
     certificate_type: Literal[
-        "BONAFIDE", "TC", "ID_CARD", "REPORT_CARD", "EMPLOYMENT_CERTIFICATE"
+        "BONAFIDE",
+        "TC",
+        "ID_CARD",
+        "REPORT_CARD",
+        "EMPLOYMENT_CERTIFICATE",
+        "EXPERIENCE_LETTER",
+        "RELIEVING_LETTER",
     ] = "BONAFIDE"
     purpose: str = Field(default="", max_length=500)
     assessment_name: str | None = Field(default=None, max_length=80)
     issue_date: date | None = None
+    orientation: Literal["LANDSCAPE", "PORTRAIT"] = "LANDSCAPE"
+    include_qr: bool = False
+    last_working_date: date | None = None
 
     @model_validator(mode="after")
     def valid_recipient(self):
@@ -52,13 +64,16 @@ class IssueCertificate(BaseModel):
             raise ValueError(
                 "Transfer certificates and report cards are student documents"
             )
-        if (
-            self.recipient_type == "STUDENT"
-            and self.certificate_type == "EMPLOYMENT_CERTIFICATE"
-        ):
+        if self.recipient_type == "STUDENT" and self.certificate_type in {
+            "EMPLOYMENT_CERTIFICATE",
+            "EXPERIENCE_LETTER",
+            "RELIEVING_LETTER",
+        }:
             raise ValueError("Employment certificates are teacher documents")
         if self.certificate_type == "REPORT_CARD" and not self.assessment_name:
             raise ValueError("Choose an assessment")
+        if self.certificate_type == "RELIEVING_LETTER" and not self.last_working_date:
+            raise ValueError("Choose the last working date")
         return self
 
 
@@ -128,6 +143,11 @@ async def list_certificates(
                 Certificate.certificate_no.ilike(f"%{q}%"),
                 Certificate.snapshot_data["recipient_name"].as_string().ilike(f"%{q}%"),
                 Certificate.purpose.ilike(f"%{q}%"),
+                Certificate.snapshot_data["assessment_name"]
+                .as_string()
+                .ilike(f"%{q}%"),
+                Certificate.snapshot_data["class_name"].as_string().ilike(f"%{q}%"),
+                Certificate.snapshot_data["recipient_code"].as_string().ilike(f"%{q}%"),
             )
         )
     return [
@@ -170,11 +190,17 @@ async def issue_certificate(
     db: DbSession,
     user: SchoolAccess,
 ):
+    return await create_certificate(payload, db, user)
+
+
+async def create_certificate(payload, db, user, *, commit=True, bulk_request=None):
     check_issue_permission(payload, user)
     school = await db.scalar(
         select(School).where(School.id == user.school_id).with_for_update()
     )
     request = payload.model_dump(mode="json")
+    if bulk_request:
+        request.update(bulk_request)
     previous = await db.scalar(
         select(Certificate).where(
             Certificate.school_id == user.school_id,
@@ -185,6 +211,9 @@ async def issue_certificate(
         if {
             **previous.request_data,
             "issue_date": previous.request_data.get("issue_date"),
+            "orientation": previous.request_data.get("orientation", "LANDSCAPE"),
+            "include_qr": previous.request_data.get("include_qr", False),
+            "last_working_date": previous.request_data.get("last_working_date"),
         } != request:
             raise HTTPException(
                 409, "This issue request was already used for other details"
@@ -213,7 +242,15 @@ async def issue_certificate(
         session_id = session.id if session else None
     theme = school.theme_config or {}
     snapshot = dict(
-        template_version=1,
+        template_version=2,
+        orientation=payload.orientation,
+        last_working_date=payload.last_working_date.isoformat()
+        if payload.last_working_date
+        else None,
+        school_logo=theme.get("logo_data", ""),
+        school_email=theme.get("email", ""),
+        school_phone=theme.get("phone", ""),
+        theme_accent=theme.get("accent", "#0EA5E9"),
         school_name=school.name,
         school_code=school.school_code,
         school_address=theme.get("address", ""),
@@ -290,7 +327,7 @@ async def issue_certificate(
                         subject_name=name,
                         marks_obtained=str(r.marks_obtained),
                         maximum_marks=str(r.maximum_marks),
-                        remarks=r.remarks,
+                        grade=result_grade(r.marks_obtained, r.maximum_marks),
                     )
                     for r, name in results
                 ],
@@ -307,6 +344,14 @@ async def issue_certificate(
         if not teacher:
             raise HTTPException(404, "Teacher not found")
         profile = teacher.profile_data or {}
+        if (
+            payload.last_working_date
+            and profile.get("joining_date")
+            and payload.last_working_date < date.fromisoformat(profile["joining_date"])
+        ):
+            raise HTTPException(
+                422, "Last working date cannot be before the joining date"
+            )
         snapshot.update(
             recipient_name=teacher.full_name,
             recipient_code=teacher.employee_code,
@@ -318,6 +363,13 @@ async def issue_certificate(
             email=teacher.email,
             phone=teacher.phone,
         )
+    if payload.include_qr and payload.certificate_type == "ID_CARD":
+        image = qrcode.make(snapshot["recipient_code"])
+        buffer = BytesIO()
+        image.save(buffer, format="PNG")
+        snapshot["qr_data"] = "data:image/png;base64," + base64.b64encode(
+            buffer.getvalue()
+        ).decode("ascii")
     sequence = (
         await db.scalar(
             select(func.max(Certificate.sequence_no)).where(
@@ -356,6 +408,109 @@ async def issue_certificate(
         f'Issued {payload.certificate_type.replace("_"," ").title()} {number} for {snapshot["recipient_name"]}',
         school.school_code,
     )
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
     await db.refresh(item)
     return detail(item)
+
+
+def result_grade(obtained, maximum):
+    percentage = Decimal(str(obtained)) / Decimal(str(maximum)) * 100
+    for threshold, grade in [
+        (90, "A+"),
+        (80, "A"),
+        (70, "B+"),
+        (60, "B"),
+        (50, "C+"),
+        (40, "C"),
+        (33, "D"),
+    ]:
+        if percentage >= threshold:
+            return grade
+    return "F"
+
+
+class BulkIdCards(BaseModel):
+    request_id: uuid.UUID
+    academic_session_id: uuid.UUID
+    class_id: uuid.UUID
+    section_id: uuid.UUID | None = None
+    orientation: Literal["LANDSCAPE", "PORTRAIT"] = "LANDSCAPE"
+    include_qr: bool = False
+
+
+@router.post("/bulk-id-cards", status_code=201)
+async def bulk_id_cards(payload: BulkIdCards, db: DbSession, user: SchoolAccess):
+    if not can_issue_document(user.role, "STUDENT", "ID_CARD"):
+        raise HTTPException(403, "Your role cannot generate student ID cards")
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    batch = {
+        "bulk_request_id": str(payload.request_id),
+        "bulk_options": payload.model_dump(mode="json"),
+    }
+    previous = (
+        await db.scalars(
+            select(Certificate)
+            .where(
+                Certificate.school_id == user.school_id,
+                Certificate.request_data["bulk_request_id"].as_string()
+                == str(payload.request_id),
+            )
+            .order_by(Certificate.sequence_no)
+        )
+    ).all()
+    if previous:
+        if previous[0].request_data.get("bulk_options") != batch["bulk_options"]:
+            raise HTTPException(
+                409, "This bulk request was already used for other details"
+            )
+        return [detail(row) for row in previous]
+    query = (
+        select(StudentEnrollment)
+        .join(Student, Student.id == StudentEnrollment.student_id)
+        .where(
+            StudentEnrollment.school_id == user.school_id,
+            Student.school_id == user.school_id,
+            StudentEnrollment.academic_session_id == payload.academic_session_id,
+            StudentEnrollment.class_id == payload.class_id,
+            StudentEnrollment.status == "ACTIVE",
+        )
+    )
+    if payload.section_id:
+        query = query.where(StudentEnrollment.section_id == payload.section_id)
+    enrollments = (
+        await db.scalars(query.order_by(Student.full_name, Student.id))
+    ).all()
+    if not enrollments:
+        raise HTTPException(
+            404, "No enrolled students match the selected class and section"
+        )
+    if len(enrollments) > 1000:
+        raise HTTPException(
+            422, "Select a section to print at most 1000 cards per batch"
+        )
+    documents = []
+    for enrollment in enrollments:
+        documents.append(
+            await create_certificate(
+                IssueCertificate(
+                    request_id=uuid.uuid5(
+                        payload.request_id, str(enrollment.student_id)
+                    ),
+                    recipient_type="STUDENT",
+                    student_id=enrollment.student_id,
+                    academic_session_id=payload.academic_session_id,
+                    certificate_type="ID_CARD",
+                    orientation=payload.orientation,
+                    include_qr=payload.include_qr,
+                ),
+                db,
+                user,
+                commit=False,
+                bulk_request=batch,
+            )
+        )
+    await db.commit()
+    return documents

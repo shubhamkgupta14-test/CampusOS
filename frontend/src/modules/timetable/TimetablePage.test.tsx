@@ -107,3 +107,13 @@ describe('school-wide timetable grids', () => {
     expect(print).toHaveBeenCalledOnce()
   })
 })
+
+
+it('deduplicates section names while filtering the matching section in every class',async()=>{
+ const original=mocks.api.getMockImplementation()!
+ mocks.api.mockImplementation((path:string)=>path==='/school/setup/sections'?Promise.resolve([{id:'5a',class_id:'five',name:'A'},{id:'5b',class_id:'five',name:'B'},{id:'6a',class_id:'six',name:'A'}]):original(path))
+ render(<TimetablePage/>);await screen.findByRole('combobox',{name:'section'})
+ chooseDropdown(screen.getByRole('combobox',{name:'section'}),'A')
+ expect(screen.getAllByRole('heading',{name:/Class [56] \/ A/})).toHaveLength(2)
+ expect(screen.queryByRole('heading',{name:'Class 5 / B'})).toBeNull()
+})

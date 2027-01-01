@@ -853,6 +853,131 @@ async def main():
                             },
                         )
                     ).status_code == 403
+            # CR80 cards: same batch request is atomic/idempotent and school scoped.
+            bulk_payload = dict(
+                request_id=str(uuid.uuid4()),
+                academic_session_id=str(ids["session"]),
+                class_id=str(ids["class"]),
+                section_id=str(ids["section"]),
+                orientation="PORTRAIT",
+                include_qr=True,
+            )
+            for role, credentials in headers.items():
+                if role in {"GLOBAL_ADMIN", "OFFICE_CLERK"}:
+                    continue
+                denied = await client.post(
+                    "/api/v1/school/certificates/bulk-id-cards",
+                    headers=credentials,
+                    json=bulk_payload,
+                )
+                assert denied.status_code == 403, (role, denied.text)
+            bulk_responses = await asyncio.gather(
+                *[
+                    client.post(
+                        "/api/v1/school/certificates/bulk-id-cards",
+                        headers=admin,
+                        json=bulk_payload,
+                    )
+                    for _ in range(2)
+                ]
+            )
+            assert all(r.status_code == 201 for r in bulk_responses), [
+                r.text for r in bulk_responses
+            ]
+            cards = bulk_responses[0].json()
+            assert cards and [r["id"] for r in cards] == [
+                r["id"] for r in bulk_responses[1].json()
+            ]
+            assert len({r["student_id"] for r in cards}) == len(cards)
+            assert all(
+                r["snapshot_data"]["orientation"] == "PORTRAIT"
+                and r["snapshot_data"]["qr_data"].startswith("data:image/png;base64,")
+                for r in cards
+            )
+            assert (
+                await client.post(
+                    "/api/v1/school/certificates/bulk-id-cards",
+                    headers=admin,
+                    json={**bulk_payload, "orientation": "LANDSCAPE"},
+                )
+            ).status_code == 409
+            assert (
+                await client.post(
+                    "/api/v1/school/certificates/bulk-id-cards",
+                    headers=token(ids["other_admin"], "GLOBAL_ADMIN", ids["foreign"]),
+                    json={**bulk_payload, "request_id": str(uuid.uuid4())},
+                )
+            ).status_code == 404
+            clerk_batch = await client.post(
+                "/api/v1/school/certificates/bulk-id-cards",
+                headers=headers["OFFICE_CLERK"],
+                json={
+                    **bulk_payload,
+                    "request_id": str(uuid.uuid4()),
+                    "orientation": "LANDSCAPE",
+                    "include_qr": False,
+                },
+            )
+            assert clerk_batch.status_code == 201, clerk_batch.text
+            assert all("qr_data" not in c["snapshot_data"] for c in clerk_batch.json())
+            for letter in ["EXPERIENCE_LETTER", "RELIEVING_LETTER"]:
+                issued_letter = await client.post(
+                    "/api/v1/school/certificates",
+                    headers=admin,
+                    json=dict(
+                        request_id=str(uuid.uuid4()),
+                        recipient_type="TEACHER",
+                        teacher_id=str(ids["teacher"]),
+                        certificate_type=letter,
+                        last_working_date=today.isoformat(),
+                        purpose="Employment record",
+                    ),
+                )
+                assert issued_letter.status_code == 201, issued_letter.text
+                assert (
+                    issued_letter.json()["snapshot_data"]["last_working_date"]
+                    == today.isoformat()
+                )
+            report_search = await client.get(
+                "/api/v1/school/certificates",
+                headers=admin,
+                params={"q": "Document permission exam"},
+            )
+            assert report_search.status_code == 200 and report_search.json()
+            assert all(
+                r["certificate_type"] == "REPORT_CARD" for r in report_search.json()
+            )
+            report = (
+                await client.get(
+                    "/api/v1/school/certificates/" + report_search.json()[0]["id"],
+                    headers=admin,
+                )
+            ).json()
+            assert report["snapshot_data"]["results"][0]["grade"] == "A"
+            assert "remarks" not in report["snapshot_data"]["results"][0]
+            updated_profile = await client.patch(
+                "/api/v1/school/settings",
+                headers=admin,
+                json={
+                    "name": "Updated document school",
+                    "school_code": code,
+                    "address": "Test school address",
+                    "affiliation_no": "AFF-123",
+                    "email": "office@example.com",
+                    "phone": "+91 9999999999",
+                },
+            )
+            assert updated_profile.status_code == 200, updated_profile.text
+            assert (
+                updated_profile.json()["theme_config"]["email"] == "office@example.com"
+            )
+            assert (
+                await client.patch(
+                    "/api/v1/school/settings",
+                    headers=admin,
+                    json={"name": "Conflict school", "school_code": code + "-OTHER"},
+                )
+            ).status_code == 409
             saved_history = (
                 await client.get(
                     "/api/v1/school/students/" + str(ids["student"]) + "/documents",

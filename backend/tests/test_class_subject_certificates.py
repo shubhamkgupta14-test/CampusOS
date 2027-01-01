@@ -97,3 +97,64 @@ def test_document_generation_matrix(role):
         assert can_issue_document(role, "STUDENT", kind) == (role in roles)
     for kind in ["ID_CARD", "BONAFIDE", "EMPLOYMENT_CERTIFICATE"]:
         assert can_issue_document(role, "TEACHER", kind) == (role == "GLOBAL_ADMIN")
+
+
+@pytest.mark.parametrize(
+    "obtained,maximum,grade",
+    [
+        (90, 100, "A+"),
+        (80, 100, "A"),
+        (35, 50, "B+"),
+        (60, 100, "B"),
+        (50, 100, "C+"),
+        (40, 100, "C"),
+        (33, 100, "D"),
+        (32, 100, "F"),
+    ],
+)
+def test_report_grade_bands(obtained, maximum, grade):
+    from app.modules.certificates.router import result_grade
+
+    assert result_grade(obtained, maximum) == grade
+
+
+def test_teacher_letters_require_matching_recipient_and_last_working_date():
+    for kind in ["EXPERIENCE_LETTER", "RELIEVING_LETTER"]:
+        with pytest.raises(ValidationError):
+            IssueCertificate(
+                request_id=uuid.uuid4(),
+                recipient_type="STUDENT",
+                student_id=uuid.uuid4(),
+                certificate_type=kind,
+            )
+    with pytest.raises(ValidationError):
+        IssueCertificate(
+            request_id=uuid.uuid4(),
+            recipient_type="TEACHER",
+            teacher_id=uuid.uuid4(),
+            certificate_type="RELIEVING_LETTER",
+        )
+
+
+def test_logo_is_validated_as_an_embedded_image():
+    import base64
+    from io import BytesIO
+    from PIL import Image
+    from app.modules.school_settings.schemas import SchoolProfileUpdate
+
+    image = BytesIO()
+    Image.new("RGB", (16, 16), "white").save(image, format="PNG")
+    data = "data:image/png;base64," + base64.b64encode(image.getvalue()).decode()
+    assert (
+        SchoolProfileUpdate(
+            name="School", school_code="rdhs", logo_data=data
+        ).school_code
+        == "RDHS"
+    )
+    for logo in [
+        "https://example.com/logo.svg",
+        "data:image/svg+xml;base64,PHN2Zy8+",
+        "data:image/png;base64,bm90IGFuIGltYWdl",
+    ]:
+        with pytest.raises(ValidationError):
+            SchoolProfileUpdate(name="School", logo_data=logo)
