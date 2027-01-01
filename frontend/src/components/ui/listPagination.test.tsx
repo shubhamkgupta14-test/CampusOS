@@ -32,7 +32,6 @@ describe('specialized paginated lists', () => {
     await screen.findByRole('combobox', {name:'Class'})
     fireEvent.change(screen.getByLabelText('Month'), {target:{value:'2027-03'}})
     chooseDropdown(screen.getByRole('combobox', { name: 'Class' }), 'class-five')
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filter' }))
     await waitFor(() => expect((screen.getByRole('button', { name: 'Save attendance' }) as HTMLButtonElement).disabled).toBe(false))
     const first = screen.getByText('Student 01').closest('tr')!
     expect(await screen.findByRole('columnheader', { name: '31' })).toBeTruthy()
@@ -52,7 +51,6 @@ describe('specialized paginated lists', () => {
     render(<AttendancePage />)
     await screen.findByRole('combobox', {name:'Class'})
     chooseDropdown(screen.getByRole('combobox', { name: 'Class' }), 'class-five')
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filter' }))
     await screen.findByText('1–10 of 26 records')
     fireEvent.click(within(screen.getByText('Student 01').closest('tr')!).getByRole('button', { name: 'Student 01: ABSENT' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))

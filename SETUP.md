@@ -350,3 +350,5 @@ python -m scripts.verify_attendance
 - `Connection refused`: start Docker with `docker compose up -d` and check `docker compose ps`.
 - `password authentication failed` or `database does not exist`: make sure `.env` and `backend/.env` use the same PostgreSQL database name, username, and password.
 
+
+After updating this build: run `python -m alembic upgrade head` from backend. Existing admission statuses and issued document history migrate automatically. No reseed is required. Set school address/affiliation in Settings before issuing new certificates.

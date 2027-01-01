@@ -20,28 +20,19 @@ beforeEach(() => { mocks.api.mockReset() })
 afterEach(cleanup)
 
 describe('student record page and final enrollment', () => {
-  it('requires Aadhaar, parent and emergency details, with other new fields optional', async () => {
-    const onSubmit = vi.fn().mockResolvedValue(undefined)
-    render(<EnrollmentModal name="Synthetic Student" guardian="Synthetic Guardian" guardianPhone="9999999999" placement={{ academic_session_id: 'session', class_id: 'class', section_id: '', roll_no: '1' }} sessions={[{ id: 'session', name: 'Current session', is_active: true, end_date: '2099-06-30' }]} classes={[{ id: 'class', name: '5' }]} sections={[]} busy={false} onPlacement={vi.fn()} onRoll={vi.fn()} onSubmit={onSubmit} onClose={vi.fn()} />)
-    fireEvent.submit(screen.getByRole('button', { name: 'Next' }).closest('form')!)
-    const form = screen.getByRole('button', { name: 'Complete enrollment' }).closest('form')!
-    expect(form.checkValidity()).toBe(false)
-    const values: Array<[RegExp, string]> = [[/Student Aadhaar/, '900000000001'], [/Father.*name/, 'Synthetic Father'], [/Father.*Aadhaar/, '900000000002'], [/Mother.*name/, 'Synthetic Mother'], [/Mother.*Aadhaar/, '900000000003'], [/Contact name/, 'Synthetic Contact'], [/Contact phone/, '9999999999']]
-    for (const [label, value] of values) fireEvent.change(screen.getByLabelText(label), { target: { value } })
-    expect((screen.getByLabelText('Date of birth') as HTMLInputElement).required).toBe(false)
-    expect((screen.getByLabelText('Residential address') as HTMLInputElement).required).toBe(false)
+  it('finalizes with only prefilled placement and optional section',async()=>{
+    const onSubmit=vi.fn().mockResolvedValue(undefined)
+    render(<EnrollmentModal name="Synthetic Student" guardian="Synthetic Guardian" guardianPhone="9999999999" placement={{academic_session_id:'session',class_id:'class',section_id:'',roll_no:'1'}} sessions={[{id:'session',name:'Current',is_active:true,end_date:'2099-06-30'}]} classes={[{id:'class',name:'5'}]} sections={[]} busy={false} onPlacement={vi.fn()} onRoll={vi.fn()} onSubmit={onSubmit} onClose={vi.fn()}/>)
+    expect(screen.queryByRole('button',{name:'Next'})).toBeNull()
+    expect(screen.queryByLabelText(/Aadhaar/)).toBeNull()
+    const form=screen.getByRole('button',{name:'Complete enrollment'}).closest('form')!
     expect(form.checkValidity()).toBe(true)
     fireEvent.submit(form)
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
-    const payload = informationPayload(onSubmit.mock.calls[0][0])
-    expect(payload.dob).toBeNull()
-    expect(payload.gender).toBeNull()
-    expect(payload.profile.address).toBeNull()
-    expect(payload.profile.aadhaar).toBe('900000000001')
+    await waitFor(()=>expect(onSubmit).toHaveBeenCalledOnce())
   })
 
   it('shows sectioned information, masked Aadhaar, siblings, session records and document options', async () => {
-    mocks.api.mockImplementation((path: string) => Promise.resolve(path.endsWith('/documents') ? [] : student))
+    mocks.api.mockImplementation((path: string) => Promise.resolve(path.startsWith('/school/certificates') ? [] : student))
     render(<MemoryRouter initialEntries={['/students/student']}><Routes><Route path="/students/:studentId" element={<StudentProfilePage />} /></Routes></MemoryRouter>)
     await screen.findByRole('heading', { name: 'Synthetic Student' })
     expect(screen.getByText('Synthetic Father')).toBeTruthy()
@@ -53,9 +44,8 @@ describe('student record page and final enrollment', () => {
     expect(screen.getByText('Session 2026-27')).toBeTruthy()
     expect(screen.getByText('Current session remarks')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Documents' }))
-    for (const label of ['Student ID card', 'Report card', 'Bonafide certificate']) expect(screen.getByText(label)).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Generate' }).every((button) => !(button as HTMLButtonElement).disabled)).toBe(true)
-    await screen.findByText('No documents generated yet.')
+    expect(screen.getByRole('button',{name:'Issue document'})).toBeTruthy()
+    await screen.findByText('No documents issued yet.')
   })
 
   it('shows subject results and the existing fees history on separate tabs', async () => {

@@ -86,11 +86,10 @@ describe('paginated record lists', () => {
   })
 })
 
-it('keeps inline and secondary filters pending until Apply, and discards canceled changes',()=>{
+it('applies inline filters directly and commits secondary filters only on Apply',()=>{
  render(<DataTable rows={rows} columns={columns} inlineFilters={['status']} />)
  chooseDropdown(screen.getByRole('combobox',{name:'Status'}),'ACTIVE')
- expect(screen.getByText('1\u201310 of 31 records')).toBeTruthy()
- fireEvent.click(screen.getByRole('button',{name:'Apply filter'}))
+ expect(screen.queryByRole('button',{name:'Apply filter'})).toBeNull()
  expect(screen.getByText('1\u201310 of 15 records')).toBeTruthy()
  cleanup()
  render(<DataTable rows={rows} columns={columns}/>)

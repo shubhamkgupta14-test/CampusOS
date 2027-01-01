@@ -28,6 +28,6 @@ async def test_cell_options_exclude_teachers_without_both_subject_and_class(monk
                          scalars=AsyncMock(side_effect=[result([valid, wrong_class, wrong_subject]), result([])]),
                          execute=AsyncMock(side_effect=[result([(valid.id, subject_id), (wrong_class.id, subject_id)]), result([(class_id, '5')]), result([]), result([(subject_id, 'Math')])]))
     monkeypatch.setattr(timetable, 'cell_context', AsyncMock(return_value=([0], dict(start_minute=540, end_minute=580), [], [])))
-    options = await timetable.available_teachers(db, SimpleNamespace(school_id=school_id), session_id, class_id, 0, 1, subject_id)
+    options = await timetable.available_teachers(db, SimpleNamespace(school_id=school_id), session_id, class_id, 0, 2, subject_id)
     assert [teacher['name'] for teacher in options['teachers']] == ['Eligible teacher']
     assert options['teachers'][0]['can_assign'] is True

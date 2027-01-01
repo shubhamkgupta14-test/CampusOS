@@ -10,7 +10,7 @@
   - Modern Slate SaaS look (fixed `#F8FAFC` canvas, `#FFFFFF` cards, `#E2E8F0` borders; swap only `--color-primary`, `--color-accent`, `--color-sidebar-bg`).
   - Compact sizing: no oversized buttons (`h-9` default, `w-fit`), modals (`max-w-[380px]/[500px]/[680px]`), or giant headings.
   - Always use `<PasswordInput />` with an eye/eye-off toggle for every password field.
-  - Every table row click opens `<RecordDetailDrawer />` with role-gated edit controls.
+  - Every table row click opens `<RecordDetailDrawer />` with row actions outside the read-only detail modal.
   - Show the `"Root Console →"` link on `/login` **only** when `VITE_APP_ENV === 'development'` and `VITE_SHOW_ROOT_LOGIN_LINK === 'true'`.
 
-- Use the shared div-based `<Dropdown />` everywhere; no native select popups. Keep common filters inline and secondary filters in `<FilterPanel />`; Apply commits drafts. Sort with table headers, never filter-panel sort dropdowns. Preserve page-specific skeleton layouts in the same change.
+- Use the shared div-based `<Dropdown />` everywhere; no native select popups. Keep common filters inline and apply immediately; only secondary filters in `<FilterPanel />` use Apply to commit drafts. Sort with table headers, never filter-panel sort dropdowns. Preserve page-specific skeleton layouts in the same change.

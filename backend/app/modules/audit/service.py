@@ -40,7 +40,7 @@ def safe_changes(item, action, session=None):
         'profile_data': {'address','blood_group','designation','employment_type',
                          'qualifications','specialization','emergency_contact_name',
                          'emergency_contact_phone','father_name','mother_name'},
-        'theme_config': {'preset','primary','accent','sidebar','primary_color','accent_color','sidebar_bg'},
+        'theme_config': {'preset','primary','accent','sidebar','primary_color','accent_color','sidebar_bg','address','affiliation_no'},
     }.items():
         if attribute not in state.mapper.column_attrs:
             continue
@@ -137,7 +137,10 @@ def record_changes(session, context, instances):
             action = 'STATUS_CHANGE'
             summary = f'Changed school {item.name} ({item.school_code}) to {getattr(item.status,"value",item.status).title()}'
         elif table == 'schools' and item in session.dirty and inspect(item).attrs.theme_config.history.has_changes():
-            summary = f'Updated school theme to {item.theme_config.get("preset", "custom").replace("_", " ").title()}'
+            history=inspect(item).attrs.theme_config.history
+            previous=history.deleted[0] if history.deleted else {}
+            theme_changed=any((previous or {}).get(key)!=(item.theme_config or {}).get(key) for key in ['preset','primary','accent','sidebar'])
+            summary=f'Updated school theme to {item.theme_config.get("preset", "custom").replace("_", " ").title()}' if theme_changed else 'Updated school document address or affiliation details'
         elif table == 'admission_applications' and item in session.dirty and inspect(item).attrs.status.history.has_changes():
             action = 'STATUS_CHANGE'
             summary = f'Changed admission for {item.full_name} to {item.status}'

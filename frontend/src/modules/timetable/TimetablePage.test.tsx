@@ -12,6 +12,7 @@ beforeEach(() => {
   mocks.api.mockReset()
   mocks.api.mockImplementation((path: string) => Promise.resolve(
     path === '/school/setup/sessions' ? [{ id: 'session', name: '2026-27', is_active: true, end_date: '2099-06-30' }] :
+    path.startsWith('/school/setup/classes/subject-assignments') ? [{class_id:'five',subject_ids:['math','science']},{class_id:'six',subject_ids:['math','science']}] :
     path === '/school/setup/classes' ? [{ id: 'five', name: '5' }, { id: 'six', name: '6' }] :
     path === '/school/setup/sections' ? [] :
     path === '/school/setup/subjects' ? [{ id: 'math', name: 'Mathematics' }, { id: 'science', name: 'Science' }] :

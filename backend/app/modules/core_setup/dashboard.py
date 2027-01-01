@@ -43,7 +43,7 @@ async def dashboard(db: DbSession, user: SchoolAccess):
         return await db.scalar(select(func.count()).select_from(model).where(model.school_id == sid, *conditions)) or 0
     counts = {'students': await count(StudentEnrollment, StudentEnrollment.academic_session_id == active.id, StudentEnrollment.status == StudentStatus.ACTIVE) if active else 0,
               'teachers': await count(Teacher), 'classes': await count(SchoolClass), 'sections': await count(Section),
-              'subjects': await count(Subject), 'admissions': await count(AdmissionApplication, AdmissionApplication.status.notin_(['ENROLLED', 'REJECTED']))}
+              'subjects': await count(Subject), 'admissions': await count(AdmissionApplication, AdmissionApplication.status.notin_(['FINAL_ENROLLED', 'REJECTED']))}
     attendance = {key: 0 for key in ['PRESENT', 'LATE', 'ABSENT', 'HALFDAY', 'UNMARKED']}
     teacher_attendance = {key:0 for key in attendance}
     if allowed(role,'attendance'):

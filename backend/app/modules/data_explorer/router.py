@@ -100,7 +100,7 @@ async def edit(table: str,record_id: uuid.UUID,payload: dict,db: DbSession,user:
     row=await db.scalar(select(model).where(model.id==record_id,model.school_id==user.school_id))
     if not row:
         raise HTTPException(404,'Record not found')
-    if table=='admissions' and row.status=='ENROLLED':
+    if table=='admissions' and row.status=='FINAL_ENROLLED':
         raise HTTPException(409,'Enrolled admissions are locked; update the student record instead')
     payload={key:value.strip() if isinstance(value,str) else value for key,value in payload.items()}
     # Reuse the fee/session module services for their payment locks and date checks.

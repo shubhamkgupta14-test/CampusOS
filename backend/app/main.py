@@ -1,3 +1,5 @@
+from app.modules.certificates.router import router as certificates_router
+from app.modules.core_setup.class_subjects import router as class_subjects_router
 from app.modules.core_setup.overview import router as overview_router
 from app.modules.audit import service as audit_service  # noqa: F401
 from app.modules.audit.router import router as audit_router
@@ -42,10 +44,12 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="CampusOS API", version="0.1.0", lifespan=lifespan)
+app.include_router(certificates_router, prefix='/api/v1')
 app.include_router(audit_router, prefix='/api/v1')
 app.include_router(explorer_router, prefix='/api/v1')
 app.include_router(teacher_attendance_router, prefix='/api/v1')
 app.include_router(attendance_history_router, prefix='/api/v1')
+app.include_router(class_subjects_router, prefix='/api/v1')
 app.include_router(overview_router, prefix='/api/v1')
 app.include_router(events_router, prefix='/api/v1')
 app.include_router(applications_router, prefix='/api/v1')

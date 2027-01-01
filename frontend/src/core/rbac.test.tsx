@@ -48,7 +48,8 @@ describe('Basic RBAC shared shell', () => {
   }
   const permitted = expected[role].filter(label => label !== 'Sessions' || ['GLOBAL_ADMIN','ACADEMIC_CONTROLLER'].includes(role))
   if(role==='GLOBAL_ADMIN') permitted.push('Data Explorer','Audit Logs')
-  const ordered=['Dashboard','Sessions','Classes','Subjects','Timetable','Admissions','Students','Teachers','Promotion / Rollover','Attendance','Events & Holidays','Fees','Settings','Data Explorer','Audit Logs']
+  if(['GLOBAL_ADMIN','OFFICE_CLERK','ACADEMIC_CONTROLLER','VIEWER'].includes(role))permitted.push('Documents & Certificates')
+  const ordered=['Dashboard','Sessions','Classes','Subjects','Timetable','Admissions','Students','Teachers','Promotion / Rollover','Documents & Certificates','Attendance','Events & Holidays','Fees','Settings','Data Explorer','Audit Logs']
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(ordered.filter(label=>permitted.includes(label)))
  })
  it.each(staffRoles)('blocks direct Settings navigation for %s', async (role) => {
@@ -109,7 +110,7 @@ describe('role-specific actions and dashboards', () => {
    await screen.findByRole('heading',{name:`${roleLabel(role)} dashboard`})
    expect(screen.queryByText('Fees collected & due')).toBeNull()
    if(role==='CLASS_TEACHER') expect(screen.getByRole('link',{name:'Class 5 / -'}).getAttribute('href')).toBe('/attendance?class=five')
-   if(role==='OFFICE_CLERK') expect(screen.getByRole('link',{name:'New Enquiry'})).toBeTruthy()
+   if(role==='OFFICE_CLERK') expect(screen.getByRole('link',{name:'Enroll student'})).toBeTruthy()
    if(role==='FEE_COLLECTOR') expect(screen.getByRole('button',{name:'Collect Fees'})).toBeTruthy()
    if(role==='ACADEMIC_CONTROLLER') expect(screen.getByRole('link',{name:'Promotion / Rollover'})).toBeTruthy()
   }

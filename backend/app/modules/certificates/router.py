@@ -1,0 +1,330 @@
+import uuid
+from datetime import date, datetime, UTC
+from decimal import Decimal
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import select, func, or_
+from app.core.deps import DbSession, SchoolAccess
+from app.modules.documents.router import require_documents
+from app.modules.certificates.models import Certificate
+from app.modules.root.models import School
+from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
+from app.modules.admissions.models import Student, StudentResult
+from app.modules.enrollments.models import StudentEnrollment
+from app.modules.users.models import Teacher
+
+router = APIRouter(
+    prefix="/school/certificates",
+    tags=["Certificates"],
+    dependencies=[Depends(require_documents)],
+)
+
+
+class IssueCertificate(BaseModel):
+    request_id: uuid.UUID
+    recipient_type: Literal["STUDENT", "TEACHER"]
+    student_id: uuid.UUID | None = None
+    teacher_id: uuid.UUID | None = None
+    academic_session_id: uuid.UUID | None = None
+    certificate_type: Literal[
+        "BONAFIDE", "TC", "ID_CARD", "REPORT_CARD", "EMPLOYMENT_CERTIFICATE"
+    ] = "BONAFIDE"
+    purpose: str = Field(default="", max_length=500)
+    assessment_name: str | None = Field(default=None, max_length=80)
+
+    @model_validator(mode="after")
+    def valid_recipient(self):
+        if (
+            self.recipient_type == "STUDENT"
+            and (not self.student_id or self.teacher_id)
+        ) or (
+            self.recipient_type == "TEACHER"
+            and (not self.teacher_id or self.student_id)
+        ):
+            raise ValueError("Choose exactly one matching recipient")
+        if self.recipient_type == "TEACHER" and self.certificate_type in {
+            "TC",
+            "REPORT_CARD",
+        }:
+            raise ValueError(
+                "Transfer certificates and report cards are student documents"
+            )
+        if (
+            self.recipient_type == "STUDENT"
+            and self.certificate_type == "EMPLOYMENT_CERTIFICATE"
+        ):
+            raise ValueError("Employment certificates are teacher documents")
+        if self.certificate_type == "REPORT_CARD" and not self.assessment_name:
+            raise ValueError("Choose an assessment")
+        return self
+
+
+def brief(row):
+    s = row.snapshot_data
+    return dict(
+        id=str(row.id),
+        recipient_type=row.recipient_type,
+        student_id=str(row.student_id) if row.student_id else None,
+        teacher_id=str(row.teacher_id) if row.teacher_id else None,
+        academic_session_id=str(row.academic_session_id)
+        if row.academic_session_id
+        else None,
+        certificate_type=row.certificate_type,
+        certificate_no=row.certificate_no,
+        purpose=row.purpose,
+        issued_at=row.issued_at,
+        recipient_name=s.get("recipient_name")
+        or s.get("student_name")
+        or s.get("teacher_name"),
+        recipient_code=s.get("recipient_code")
+        or s.get("admission_no")
+        or s.get("employee_code"),
+        session_name=s.get("session_name", "-"),
+    )
+
+
+def detail(row):
+    return {**brief(row), "snapshot_data": row.snapshot_data}
+
+
+@router.get("")
+async def list_certificates(
+    db: DbSession,
+    user: SchoolAccess,
+    student_id: uuid.UUID | None = None,
+    teacher_id: uuid.UUID | None = None,
+    academic_session_id: uuid.UUID | None = None,
+    recipient_type: Literal["STUDENT", "TEACHER"] | None = None,
+    certificate_type: str = "",
+    q: str = Query("", max_length=160),
+):
+    query = select(Certificate).where(Certificate.school_id == user.school_id)
+    for field, value in [
+        (Certificate.student_id, student_id),
+        (Certificate.teacher_id, teacher_id),
+        (Certificate.academic_session_id, academic_session_id),
+        (Certificate.recipient_type, recipient_type),
+        (Certificate.certificate_type, certificate_type),
+    ]:
+        if value:
+            query = query.where(field == value)
+    if q:
+        query = query.where(
+            or_(
+                Certificate.certificate_no.ilike(f"%{q}%"),
+                Certificate.snapshot_data["recipient_name"].as_string().ilike(f"%{q}%"),
+                Certificate.purpose.ilike(f"%{q}%"),
+            )
+        )
+    return [
+        brief(row)
+        for row in (
+            await db.scalars(
+                query.order_by(Certificate.issued_at.desc(), Certificate.id)
+            )
+        ).all()
+    ]
+
+
+@router.get("/{certificate_id}")
+async def get_certificate(certificate_id: uuid.UUID, db: DbSession, user: SchoolAccess):
+    row = await db.scalar(
+        select(Certificate).where(
+            Certificate.id == certificate_id, Certificate.school_id == user.school_id
+        )
+    )
+    if not row:
+        raise HTTPException(404, "Certificate not found")
+    return detail(row)
+
+
+@router.post("", status_code=201)
+async def issue_certificate(
+    payload: IssueCertificate, db: DbSession, user: SchoolAccess
+):
+    school = await db.scalar(
+        select(School).where(School.id == user.school_id).with_for_update()
+    )
+    request = payload.model_dump(mode="json")
+    previous = await db.scalar(
+        select(Certificate).where(
+            Certificate.school_id == user.school_id,
+            Certificate.request_id == payload.request_id,
+        )
+    )
+    if previous:
+        if previous.request_data != request:
+            raise HTTPException(
+                409, "This issue request was already used for other details"
+            )
+        return detail(previous)
+    session_id = payload.academic_session_id
+    if session_id:
+        session = await db.scalar(
+            select(AcademicSession).where(
+                AcademicSession.school_id == user.school_id,
+                AcademicSession.id == session_id,
+            )
+        )
+        if not session:
+            raise HTTPException(404, "Academic session not found")
+    else:
+        session = await db.scalar(
+            select(AcademicSession)
+            .where(
+                AcademicSession.school_id == user.school_id,
+                AcademicSession.is_active.is_(True),
+                AcademicSession.end_date >= date.today(),
+            )
+            .limit(1)
+        )
+        session_id = session.id if session else None
+    theme = school.theme_config or {}
+    snapshot = dict(
+        template_version=1,
+        school_name=school.name,
+        school_code=school.school_code,
+        school_address=theme.get("address", ""),
+        affiliation_no=theme.get("affiliation_no", ""),
+        theme_color=theme.get("primary", "#2563EB"),
+        session_name=session.name if session else "-",
+        issued_on=date.today().isoformat(),
+        issued_by=user.full_name,
+        purpose=payload.purpose,
+        recipient_type=payload.recipient_type,
+        certificate_type=payload.certificate_type,
+    )
+    if payload.recipient_type == "STUDENT":
+        row = (
+            await db.execute(
+                select(Student, StudentEnrollment, SchoolClass, Section)
+                .join(StudentEnrollment, StudentEnrollment.student_id == Student.id)
+                .join(SchoolClass, SchoolClass.id == StudentEnrollment.class_id)
+                .outerjoin(Section, Section.id == StudentEnrollment.section_id)
+                .where(
+                    Student.school_id == user.school_id,
+                    Student.id == payload.student_id,
+                    StudentEnrollment.school_id == user.school_id,
+                    SchoolClass.school_id == user.school_id,
+                    or_(Section.id.is_(None), Section.school_id == user.school_id),
+                    StudentEnrollment.academic_session_id == session_id,
+                )
+            )
+        ).first()
+        if not row:
+            raise HTTPException(
+                404, "Student enrollment not found in the selected session"
+            )
+        student, enrollment, school_class, section = row
+        profile = student.profile_data or {}
+        snapshot.update(
+            recipient_name=student.full_name,
+            recipient_code=student.admission_no,
+            student_name=student.full_name,
+            admission_no=student.admission_no,
+            guardian_name=profile.get("father_name") or student.guardian_name,
+            guardian_phone=student.guardian_phone,
+            gender=student.gender.value if student.gender else None,
+            dob=student.dob.isoformat() if student.dob else None,
+            class_name=school_class.name,
+            section_name=section.name if section else None,
+            roll_no=enrollment.roll_no,
+            remarks=enrollment.remarks,
+        )
+        if payload.certificate_type == "REPORT_CARD":
+            results = (
+                await db.execute(
+                    select(StudentResult, Subject.name)
+                    .join(Subject, Subject.id == StudentResult.subject_id)
+                    .where(
+                        StudentResult.school_id == user.school_id,
+                        Subject.school_id == user.school_id,
+                        StudentResult.enrollment_id == enrollment.id,
+                        StudentResult.assessment_name == payload.assessment_name,
+                    )
+                    .order_by(Subject.name)
+                )
+            ).all()
+            if not results:
+                raise HTTPException(
+                    409, "Record assessment results before issuing a report card"
+                )
+            obtained = sum((r.marks_obtained for r, _ in results), Decimal(0))
+            maximum = sum((r.maximum_marks for r, _ in results), Decimal(0))
+            snapshot.update(
+                assessment_name=payload.assessment_name,
+                results=[
+                    dict(
+                        subject_name=name,
+                        marks_obtained=str(r.marks_obtained),
+                        maximum_marks=str(r.maximum_marks),
+                        remarks=r.remarks,
+                    )
+                    for r, name in results
+                ],
+                total_obtained=str(obtained),
+                total_maximum=str(maximum),
+                percentage=str(round(obtained / maximum * 100, 2)),
+            )
+    else:
+        teacher = await db.scalar(
+            select(Teacher).where(
+                Teacher.school_id == user.school_id, Teacher.id == payload.teacher_id
+            )
+        )
+        if not teacher:
+            raise HTTPException(404, "Teacher not found")
+        profile = teacher.profile_data or {}
+        snapshot.update(
+            recipient_name=teacher.full_name,
+            recipient_code=teacher.employee_code,
+            teacher_name=teacher.full_name,
+            employee_code=teacher.employee_code,
+            designation=profile.get("designation") or "Teacher",
+            joining_date=profile.get("joining_date"),
+            employment_type=profile.get("employment_type") or "Regular",
+            email=teacher.email,
+            phone=teacher.phone,
+        )
+    sequence = (
+        await db.scalar(
+            select(func.max(Certificate.sequence_no)).where(
+                Certificate.school_id == user.school_id
+            )
+        )
+        or 0
+    ) + 1
+    year_label = (session.name if session else str(date.today().year)).replace("/", "-")
+    number = f'{school.school_code}/CERT/{"STF/" if payload.recipient_type=="TEACHER" else ""}{year_label}/{sequence:04d}'
+    snapshot["certificate_no"] = number
+    item = Certificate(
+        school_id=user.school_id,
+        academic_session_id=session_id,
+        recipient_type=payload.recipient_type,
+        student_id=payload.student_id,
+        teacher_id=payload.teacher_id,
+        certificate_type=payload.certificate_type,
+        certificate_no=number,
+        purpose=payload.purpose,
+        snapshot_data=snapshot,
+        issued_by=user.id,
+        issued_at=datetime.now(UTC),
+        sequence_no=sequence,
+        request_id=payload.request_id,
+        request_data=request,
+    )
+    db.add(item)
+    from app.modules.audit.service import audit
+
+    audit(
+        db,
+        user,
+        "Certificates",
+        "CREATE",
+        f'Issued {payload.certificate_type.replace("_"," ").title()} {number} for {snapshot["recipient_name"]}',
+        school.school_code,
+    )
+    await db.commit()
+    await db.refresh(item)
+    return detail(item)

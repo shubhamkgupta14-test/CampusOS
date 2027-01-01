@@ -63,7 +63,7 @@ describe('authenticated school branding', () => {
     expect(document.title).toBe('Settings | RDHS Academy')
     expect(screen.getAllByText('RDHS Academy')).toHaveLength(1)
     expect(mocks.api).toHaveBeenCalledTimes(2)
-    expect(mocks.api).toHaveBeenLastCalledWith('/school/settings', { method: 'PATCH', body: JSON.stringify({ name: 'RDHS Academy', theme_preset: 'royal_indigo' }), suppressToast: true })
+    expect(mocks.api).toHaveBeenLastCalledWith('/school/settings', { method: 'PATCH', body: JSON.stringify({ name: 'RDHS Academy', address:'',affiliation_no:'', theme_preset: 'royal_indigo' }), suppressToast: true })
     view.unmount()
     render(<View />)
     await waitFor(() => expect(document.title).toBe('Dashboard | RDHS Academy'))

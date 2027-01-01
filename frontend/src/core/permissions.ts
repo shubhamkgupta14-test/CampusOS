@@ -17,6 +17,7 @@ const write: Record<string, string[]> = { CLASS_TEACHER: ['attendance'], OFFICE_
 export function can(role: string | undefined, resource: string, editing = false) { if (resource === 'student_results') resource = 'student_academics'; return !!role && (role === 'GLOBAL_ADMIN' || (editing ? write : read)[role]?.includes(resource) === true) }
 export function usePermissions() { const { user } = useAuth(); const { school } = useTheme(); const role = user?.role; const examsEnabled = school?.module_codes?.includes('EXAMS') ?? false; const canRead = useCallback((resource: string) => can(role, resource), [role]); const canWrite = useCallback((resource: string) => can(role, resource, true) && (role !== 'ACADEMIC_CONTROLLER' || resource !== 'student_results' || examsEnabled), [role, examsEnabled]); return { role, canRead, canWrite } }
 export function pageResource(path: string) {
+ if (path === '/certificates'||path === '/documents') return 'documents'
  if (path === '/audit-logs' || path === '/data-explorer') return 'admin_tools'
  if (path === '/sessions') return 'session_management'
  if (path.startsWith('/sessions/rollover')) return 'promotion'

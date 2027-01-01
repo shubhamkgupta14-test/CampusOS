@@ -12,7 +12,7 @@ from app.modules.core_setup.models import SchoolClass, AcademicSession
 from app.modules.admissions.models import Student, AdmissionApplication
 from app.modules.admissions.applications import ApplicationCreate, Transition, create_application, transition, enroll
 from app.modules.admissions.schemas import StudentCreate
-from app.modules.admissions.profile_schemas import EnrollmentRequest
+from app.modules.admissions.applications import FinalEnrollment
 from app.modules.admissions.router import remove_student, edit_student, student_read, PLACEMENT_FIELDS
 from app.modules.enrollments.models import StudentEnrollment
 from app.modules.attendance.models import StudentAttendance, AttendanceStatus
@@ -30,19 +30,14 @@ async def main():
             db.add_all([school_class, session])
             await db.commit()
             application = await create_application(ApplicationCreate(student_name='Test Student', target_class_id=school_class.id, guardian_name='Test Guardian', guardian_phone='1234567890'), db, user)
-            assert application.status == 'ENQUIRY'
+            assert application.status == 'PENDING'
             assert await db.scalar(select(Student.id).where(Student.school_id == school_id)) is None
-            await transition(application.id, Transition(status='APPLIED'), db, user)
             await transition(application.id, Transition(status='APPROVED'), db, user)
             payload = StudentCreate(full_name='Test Student', gender='OTHER', dob=date(2015, 1, 1), guardian_name='Test Guardian', guardian_phone='1234567890', academic_session_id=session.id, class_id=school_class.id, section_id=None, roll_no=1)
-            enrollment_payload = EnrollmentRequest(**payload.model_dump(), profile={
-                'aadhaar': '900000000001', 'father_name': 'Synthetic Father', 'father_aadhaar': '900000000002',
-                'mother_name': 'Synthetic Mother', 'mother_aadhaar': '900000000003',
-                'emergency_contact_name': 'Synthetic Contact', 'emergency_contact_phone': '9999999999',
-            })
+            enrollment_payload = FinalEnrollment(academic_session_id=session.id,class_id=school_class.id,roll_no=1) # legacy profile fixture below is unused
             result = await enroll(application.id, enrollment_payload, db, user)
             student = await db.get(Student, result.student_id)
-            assert result.status == 'ENROLLED' and student.admission_id == application.id
+            assert result.status == 'FINAL_ENROLLED' and student.admission_id == application.id
             enrollment = await db.scalar(select(StudentEnrollment).where(StudentEnrollment.student_id == student.id))
             assert enrollment.section_id is None
             student_read(student, enrollment)
@@ -69,7 +64,7 @@ async def main():
             await db.commit()
             await remove_student(student.id, db, user)
             await db.refresh(application)
-            assert application.status == 'ENROLLED' and application.student_id is None
+            assert application.status == 'FINAL_ENROLLED' and application.student_id is None
             assert application.details['student_deleted'] is True
             assert await db.scalar(select(Student.id).where(Student.id == student.id)) is None
             assert await db.scalar(select(StudentAttendance.id).where(StudentAttendance.id == attendance.id)) is None

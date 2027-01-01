@@ -8,7 +8,7 @@ export function Pagination({ pagination, disabled = false }: { pagination: Pagin
   return <nav aria-label="Record pagination" className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-slate-200 bg-white px-3 py-3">
     <div className="flex flex-wrap items-center gap-4">
       <label className="flex items-center gap-2 text-xs text-slate-500">Records per page
-        <Dropdown value={pageSize} disabled={disabled} onChange={(event) => setPageSize(Number(event.target.value))} className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700 disabled:opacity-50">
+        <Dropdown value={pageSize} disabled={disabled} onChange={(event) => setPageSize(Number(event.target.value))} className="h-9 w-[80px] shrink-0 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700 disabled:opacity-50">
           {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
         </Dropdown>
       </label>

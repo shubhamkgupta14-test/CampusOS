@@ -60,3 +60,14 @@ Automated exit-gate runner: after migration and seeding, run `python -m scripts.
 5. Complete Session (mark Active) → Class → Section → Subject → Add Teacher (assign as Class Teacher) → Admit Student.
 6. Test **Disable School** as Root → confirm Global Admin login is blocked. Reactivate → confirm access returns.
 7. Test **Delete School** as Root → confirm `SCH-001` and all its records are deleted while `ROOT` stays intact.
+
+
+## Current admissions flow: three steps
+
+1. **Enroll**: a compact form stores an admission with `PENDING` status (student name, target class, guardian name/phone; optional gender, date of birth, Aadhaar and address). It creates no student record yet.
+2. **Approve**: the admission detail modal has one-click Approve / Reject. Approved requests become `APPROVED`; rejection locks the request.
+3. **Final Enrollment**: a `Modal size="md"` preselects the active session and target class, offers an optional section, and suggests an unused roll number. Submit locks the admission and school, creates the permanent student with generated admission number and linked admission ID, creates the session enrollment, and changes status to `FINAL_ENROLLED` in one transaction. Duplicate concurrent submits create one student only. The final detail view links to View Student.
+
+`POST /school/admissions`, `PATCH /school/admissions/{id}`, and `POST /school/admissions/{id}/enroll` enforce this flow. The final request contains placement only; identity is taken from the saved admission. Downstream modules continue to reference students/enrollments. Migration `20261230_0020` maps ENQUIRY/APPLIED to PENDING and ENROLLED to FINAL_ENROLLED without recreating records.
+
+Class subjects are assigned per class/session through `PUT /school/setup/classes/{class_id}/subjects`; all sections share them. The class table includes subject count and its detail modal shows subject-code pills before timetable-derived teacher assignments. Generation requires exactly one class teacher per class/section and sufficient teaching load for that teacher to occupy period 1 on every selected weekday. Cell changes, swaps and deletion preserve this rule.

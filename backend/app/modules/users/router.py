@@ -1,3 +1,4 @@
+from app.modules.certificates.models import Certificate
 import uuid
 from datetime import datetime, date
 
@@ -132,6 +133,8 @@ async def edit_teacher(teacher_id: uuid.UUID, payload: TeacherCreate, db: DbSess
 @router.delete("/{teacher_id}", status_code=204)
 async def remove_teacher(teacher_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    if await db.scalar(select(Certificate.id).where(Certificate.school_id==user.school_id,Certificate.teacher_id==teacher_id).limit(1)):
+        raise HTTPException(409,'This teacher has issued certificates and cannot be permanently deleted')
     if await db.scalar(select(TeacherDocument.id).where(TeacherDocument.school_id == user.school_id, TeacherDocument.teacher_id == teacher_id).limit(1)):
         raise HTTPException(409, 'This teacher has issued documents and cannot be permanently deleted')
     await db.delete(await teacher_or_404(db, teacher_id, user.school_id))

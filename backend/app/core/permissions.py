@@ -35,6 +35,8 @@ def request_resource(path, method):
     area = parts[1] if len(parts) > 1 else ''
     if area in {'settings', 'theme'}:
         return 'settings'
+    if area == 'certificates':
+        return 'documents'
     if area == 'setup':
         return {'sessions': 'sessions', 'classes': 'classes', 'sections': 'classes', 'subjects': 'subjects'}.get(parts[2] if len(parts) > 2 else '')
     if area == 'fees':

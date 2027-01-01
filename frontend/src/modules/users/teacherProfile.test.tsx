@@ -1,3 +1,4 @@
+import { chooseDropdown } from '../../components/ui/dropdownTest'
 // @vitest-environment jsdom
 vi.mock('../../core/permissions', async (original) => ({ ...await original<typeof import('../../core/permissions')>(), usePermissions: () => ({ role: 'GLOBAL_ADMIN', canRead: () => true, canWrite: () => true }) }))
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -19,8 +20,8 @@ const teacher: TeacherDetails = { id: 'teacher', employee_code: 'RDHS-T-26-0001-
 beforeEach(() => {
   mocks.api.mockReset()
   mocks.api.mockImplementation((path: string, init?: RequestInit) => Promise.resolve(
-    init?.method === 'POST' && path.endsWith('/documents') ? { id: 'doc', kind: 'ID_CARD', document_no: 'RDHS-STAFF-2026-00001', school_name: 'R D H S School', teacher_name: teacher.full_name, employee_code: teacher.employee_code, email: teacher.email, phone: teacher.phone, designation: 'Subject teacher', joining_date: '2026-07-01', issued_on: '2026-12-28', issued_by: 'School Admin' } :
-    path === '/school/setup/classes' ? classes : path === '/school/setup/subjects' ? subjects : path === '/school/setup/sections' || path.endsWith('/documents') ? [] : path === '/school/teachers' ? [teacher] : teacher,
+    init?.method === 'POST' && path==='/school/certificates' ? {id:'doc',recipient_type:'TEACHER',certificate_type:'ID_CARD',certificate_no:'RDHS-STAFF-2026-00001',recipient_name:teacher.full_name,recipient_code:teacher.employee_code,issued_at:'2026-12-28',snapshot_data:{school_name:'R D H S School',school_code:'RDHS',teacher_name:teacher.full_name,employee_code:teacher.employee_code,designation:'Teacher',issued_on:'2026-12-28',issued_by:'School Admin'}} :
+    path.startsWith('/school/certificates')?[]:path==='/school/setup/sessions'?[{id:'session',name:'2026-27',is_active:true,end_date:'2099-06-30'}]:path === '/school/setup/classes' ? classes : path === '/school/setup/subjects' ? subjects : path === '/school/setup/sections' || path.endsWith('/documents') ? [] : path === '/school/teachers' ? [teacher] : teacher,
   ))
 })
 
@@ -80,9 +81,10 @@ describe('individual teacher pages', () => {
   it('generates and prints a basic teacher document', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
     render(<MemoryRouter initialEntries={['/teachers/teacher?tab=documents']}><Routes><Route path="/teachers/:teacherId" element={<TeacherProfilePage />} /></Routes></MemoryRouter>)
-    await screen.findByText('No teacher documents generated yet.')
-    const card = screen.getByRole('heading', { name: 'Teacher ID card' }).closest('section')!
-    fireEvent.click(within(card).getByRole('button', { name: 'Generate' }))
+    await screen.findByText('No documents issued yet.')
+    fireEvent.click(screen.getByRole('button',{name:'Issue document'}))
+    chooseDropdown(await within(screen.getByRole('dialog')).findByRole('combobox',{name:'Document type'}),'ID_CARD')
+    fireEvent.submit(within(screen.getByRole('dialog')).getByRole('button',{name:'Issue document'}).closest('form')!)
     await screen.findByText('RDHS-STAFF-2026-00001')
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Print / Save PDF' }))
     expect(print).toHaveBeenCalledOnce()

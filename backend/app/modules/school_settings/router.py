@@ -29,6 +29,7 @@ async def get_settings(db: DbSession, user: SchoolAdmin) -> School:
 async def update_settings(payload: SchoolProfileUpdate, db: DbSession, user: SchoolAdmin) -> School:
     school = await own_school(db, user.school_id)
     school.name = payload.name
+    school.theme_config={**school.theme_config,**{key:getattr(payload,key) for key in ('address','affiliation_no') if getattr(payload,key) is not None}}
     if payload.theme_preset is not None:
         school.theme_config = {**school.theme_config, **THEMES[payload.theme_preset]}
     await db.commit()

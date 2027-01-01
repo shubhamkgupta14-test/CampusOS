@@ -116,7 +116,7 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
         target = enrollment_map.get((student.id, sessions[1].id))
         source.remarks = f'Completed the session and promoted to {sessions[1].name}.' if target else 'Completed Class 7 and passed out of this school.'
         promotions.append(PromotionAction(id=identifier(f'rollover/{student.id}'), school_id=school.id, batch_id=identifier('rollover/batch'), source_enrollment_id=source.id, to_session_id=sessions[1].id, target_enrollment_id=target.id if target else None, action='PROMOTE' if target else 'PASS_OUT'))
-    leads = [a for a in base.admissions if a.status != 'ENROLLED']
+    leads = [a for a in base.admissions if a.status != 'FINAL_ENROLLED']
     for index, app in enumerate(leads):
         app.target_class_id = classes[index % 3].id
     admissions = [app for app, _ in links] + leads
@@ -163,10 +163,11 @@ def student_records_fixture(plan, today=None):
                 results.append(StudentResult(id=uuid.uuid5(plan.school.id, f'result/{enrollment.id}/{subject.id}/{assessment}'), school_id=plan.school.id, enrollment_id=enrollment.id, subject_id=subject.id, assessment_name=assessment, marks_obtained=Decimal(score), maximum_marks=Decimal(100), remarks=remark))
     session = next(item for item in plan.sessions if item.is_active)
     subject_links = {(link['teacher_id'], link['subject_id']) for link in plan.subject_links}
-    teachers = {subject.id: next(teacher for teacher in plan.teachers if teacher.assigned_class_id is None and (teacher.id, subject.id) in subject_links) for subject in plan.subjects}
-    requirements = [dict(class_id=section.class_id, section_id=section.id, subject_id=subject.id, teacher_id=teachers[subject.id].id, periods_per_week=3) for section in plan.sections for subject in plan.subjects]
+    requirements = [dict(class_id=section.class_id, section_id=section.id, subject_id=subject.id, teacher_id=None, periods_per_week=3) for section in plan.sections for subject in plan.subjects]
     payload = TimetableGenerate(academic_session_id=session.id, weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_time='09:00', period_duration=40, lunch_after_period=3, lunch_duration=30, requirements=requirements)
-    generated = generate_schedule(payload, [])
+    options={(subject.id,school_class.id):[teacher.id for teacher in plan.teachers if (teacher.id,subject.id) in subject_links and (teacher.eligible_class_ids is None or str(school_class.id) in teacher.eligible_class_ids)] for subject in plan.subjects for school_class in plan.classes}
+    class_teachers={(section.class_id,section.id):next(t.id for t in plan.teachers if t.assigned_class_id==section.class_id and t.assigned_section_id==section.id) for section in plan.sections}
+    generated = generate_schedule(payload, [], options, class_teachers)
     slots = [TimetableSlot(id=uuid.uuid5(plan.school.id, f'timetable/{session.id}/{slot["class_id"]}/{slot["section_id"]}/{slot["weekday"]}/{slot["period_number"]}'), school_id=plan.school.id, academic_session_id=session.id, **slot) for slot in generated]
     plans = [TimetablePlan(id=uuid.uuid5(plan.school.id, f'timetable-plan/{session.id}/{section.id}'), school_id=plan.school.id, academic_session_id=session.id, class_id=section.class_id, section_id=section.id, configuration=schedule_configuration(payload)) for section in plan.sections]
     return results, plans, slots

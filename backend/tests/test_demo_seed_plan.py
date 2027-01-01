@@ -31,7 +31,7 @@ def test_unique_placements_rolls_and_permanent_student_ids(plan):
 
 def test_admission_coverage_and_rollover_history(plan):
     stages = Counter(a.status for a in plan.admissions)
-    assert stages == {'ENROLLED': 132, 'ENQUIRY': 5, 'APPLIED': 5, 'APPROVED': 5, 'REJECTED': 5}
+    assert stages == {'FINAL_ENROLLED':132,'PENDING':5,'APPROVED':5,'REJECTED':5}
     assert len(plan.admission_links) == 132
     assert len(plan.promotions) == 264
     assert all(p.to_session_id != plan.sessions[3].id for p in plan.promotions)

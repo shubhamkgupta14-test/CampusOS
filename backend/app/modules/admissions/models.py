@@ -51,13 +51,20 @@ class StudentResult(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     remarks: Mapped[str] = mapped_column(String(1000), default='', server_default='')
 
 
+class AdmissionStatus(str, enum.Enum):
+    PENDING = 'PENDING'
+    APPROVED = 'APPROVED'
+    REJECTED = 'REJECTED'
+    FINAL_ENROLLED = 'FINAL_ENROLLED'
+
+
 class AdmissionApplication(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "admission_applications"
     school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
     full_name: Mapped[str] = mapped_column(String(160))
     guardian_name: Mapped[str] = mapped_column(String(160))
     guardian_phone: Mapped[str] = mapped_column(String(30))
-    status: Mapped[str] = mapped_column(String(20), default="ENQUIRY")
+    status: Mapped[AdmissionStatus] = mapped_column(Enum(AdmissionStatus,native_enum=False,create_constraint=True,name='admission_status',length=20),default=AdmissionStatus.PENDING)
     target_class_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('classes.id', ondelete='RESTRICT'), nullable=True)
 
     @property

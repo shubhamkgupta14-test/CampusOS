@@ -4,13 +4,13 @@
 
 Data Explorer (`/data-explorer`) is Global Admin only. Root and every Basic staff role receive 403 from all explorer APIs. Global Admin searches and edits only their own school. Sessions management is visible only to Global Admin and Academic Controller; read-only session lookup APIs remain available for module filters.
 
-Audit Logs is read-only: `/audit-logs` for Global Admin, `/root/audit-logs` for Root. Root can filter all schools by public school code. Global Admin is restricted to their own school. Other roles receive 403. Audit records contain no request payloads, password hashes, Aadhaar, raw JSON diffs or operational record UUIDs in the list response.
+Audit records are immutable. Root and Global Admin may confirm deletion of filtered audit history, retaining a deletion entry. Views: `/audit-logs` for Global Admin, `/root/audit-logs` for Root. Root can filter all schools by public school code. Global Admin is restricted to their own school. Other roles receive 403. Audit records contain no request payloads, password hashes, Aadhaar, raw JSON diffs or operational record UUIDs in the list response.
 
 ## Audit storage
 
 Migration `20261229_0018` adds `audit_logs` and `teacher_attendance`. Migration `20261230_0019` adds sanitized `changes` snapshots. Audit summaries are generated on the backend at write time. ORM changes are captured before flush in the same transaction; a failed transaction rolls back its audit records. Login, teacher attendance upserts and bulk school deletion write explicit summaries. Successful sign-in records LOGIN after authentication/MFA completion.
 
-The platform audit ledger is an intentional exception to the tenant-table cascade rule: nullable `school_id` uses ON DELETE SET NULL so Root retains school-deletion history. A public school-code snapshot remains. Operational attendance tables retain non-null cascading school IDs. Audit records are never editable from the UI or Data Explorer.
+The platform audit ledger is an intentional exception to the tenant-table cascade rule: nullable `school_id` uses ON DELETE SET NULL so Root retains school-deletion history. A public school-code snapshot remains. Operational attendance tables retain non-null cascading school IDs. Audit records are never editable from the UI or Data Explorer. Confirmed deletion uses the dedicated scoped audit API.
 
 Audit list columns: Time, Actor, Role badge, Module, Action badge and a truncated single-line Details summary with a tooltip. Root also sees School. Filters: date range, module, action, role, school code for Root, and summary/actor search. Pagination supports 25/50/100 records. Row click opens a centered read-only change modal: old values in rose and new values in emerald, limited to changed allowlisted fields. No full payload or JSON tree is rendered.
 

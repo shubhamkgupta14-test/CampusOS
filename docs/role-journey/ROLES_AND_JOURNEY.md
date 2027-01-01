@@ -25,7 +25,7 @@ All school routes check permissions in FastAPI dependencies and retain tenant sc
 
 - Global Admin / Viewer: full school overview, students/teachers, active session, attendance and fee totals. During incomplete setup show only summary widgets and progress; after completion show analytics and hide progress.
 - Class Teacher: today's attendance/unmarked summary, class/section quick-mark shortcuts and recent absent records.
-- Office Clerk: pending enquiries/applications, recent admissions, New Enquiry and View Students.
+- Office Clerk: pending enrollment requests, recent admissions, Enroll student and View Students.
 - Fee Collector: today's collection, session collected/due and Collect Fees.
 - Academic Controller: active session and class/section/subject counts, timetable and rollover shortcuts.
 
@@ -35,9 +35,9 @@ Growth portals and future roles (Student, Parent, Principal, IT Admin, Registrar
 
 ## 2. End-to-End User Journey (Phase 1 Scope)
 
-Global Admin sees a school overview with incomplete setup guidance, monthly/annual fees, today's attendance, academic dates and recorded top results. List filters/sorting are in a shared right-side panel; search and pagination remain on the page. See [dashboard and list controls](../phases/phase-1/DASHBOARD_AND_LIST_CONTROLS.md).
+Global Admin sees a school overview with incomplete setup guidance, monthly/annual fees, today's attendance, academic dates and recorded top results. Common filters apply immediately on the page. More filters stays staged until Apply; sorting is on table headers. See [dashboard and list controls](../phases/phase-1/DASHBOARD_AND_LIST_CONTROLS.md).
 
-The office extension adds two-step final enrollment, a full student record page (Overview, Documents, Academic History, Fees, Assessment Results), same-school sibling matching and session/assessment results. Administrators generate and reprint student ID cards, report cards and bonafide certificates. School-wide timetables support lunch, daily/weekly patterns, a teacher assignment table, validated teacher swaps, cell edits and printing. Teacher records open an individual page with employment history, teaching-class eligibility, day-wise schedule and generated documents. Student history supports multiple previous schools with years. See [teacher profiles and timetable swaps](../phases/phase-1/TEACHER_PROFILES_AND_TIMETABLE_SWAPS.md). See [student profiles and timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md) for endpoints, validation and scope.
+The office extension adds three-step admissions, a full student record page (Overview, Documents, Academic History, Fees, Assessment Results), same-school sibling matching and session/assessment results. Administrators generate and reprint student ID cards, report cards and bonafide certificates. School-wide timetables support lunch, daily/weekly patterns, a teacher assignment table, validated teacher swaps, cell edits and printing. Teacher records open an individual page with employment history, teaching-class eligibility, day-wise schedule and generated documents. Student history supports multiple previous schools with years. See [teacher profiles and timetable swaps](../phases/phase-1/TEACHER_PROFILES_AND_TIMETABLE_SWAPS.md). See [student profiles and timetable](../phases/phase-1/STUDENT_PROFILES_AND_TIMETABLE.md) for endpoints, validation and scope.
 ```text
 [1] ROOT (/root/login)
      └─▶ Create School Tenant (generates school_code)
@@ -79,3 +79,10 @@ Every school-role dashboard includes the shared read-only event calendar with it
 Data-dependent screens use page-specific skeleton compositions inside the persistent shell. Dashboard detail cards and calendars share a two-column row on larger screens. Changes to a page layout must include its skeleton update; see the Skeleton Loading System in DESIGN_SYSTEM.md.
 
 Audit detail access follows the same read-only ROOT / own-school GLOBAL_ADMIN boundary as audit lists. Changed values are allowlisted business fields with related display names; credentials, Aadhaar and raw profile data are excluded. Class and subject overview endpoints retain existing Classes/Subjects read permissions and expose public labels only. Promotion review and commit operate only on selected roster rows.
+
+
+Current admissions journey: Enroll (`PENDING`) -> Approve (`APPROVED`) -> Final Enrollment (`FINAL_ENROLLED`), with Reject (`REJECTED`) before finalization. The compact final step captures academic placement only; no repeated personal-details step. Global Admin and Office Clerk operate admissions. Rejected and finally enrolled requests remain locked.
+
+Documents & Certificates (`/certificates`) is the shared document issue/history page. Global Admin issues documents; Office Clerk, Academic Controller and Viewer retain read-only access to issued documents; Class Teacher, Fee Collector and Root cannot use its APIs. Student/teacher profiles show the same certificate history and frozen previews. Bonafide, service, ID, TC and assessment report documents share one immutable certificate store. Theme, school metadata and recipient details are frozen when issued, so future edits do not alter reprints. No PDF blobs are stored; Print / Save PDF renders the saved snapshot on demand. Settings allows the school address and affiliation number used on documents.
+
+Root can confirm deletion of filtered audit logs across schools; Global Admin can delete only their own school's filtered logs. Every deletion retains a compact deletion audit entry. Read-only detail modals have no Edit/Delete actions; actions remain on table rows. Modal opening freezes background page scrolling.

@@ -39,3 +39,12 @@ class Subject(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(100))
     code: Mapped[str] = mapped_column(String(30))
+
+
+class ClassSubject(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = 'class_subjects'
+    __table_args__ = (UniqueConstraint('school_id','academic_session_id','class_id','subject_id',name='uq_class_subject_session'),)
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('schools.id',ondelete='CASCADE'),index=True)
+    academic_session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('academic_sessions.id',ondelete='CASCADE'))
+    class_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('classes.id',ondelete='CASCADE'))
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('subjects.id',ondelete='RESTRICT'))

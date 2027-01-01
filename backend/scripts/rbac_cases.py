@@ -6,6 +6,7 @@ OFFICE = ADMIN | {'OFFICE_CLERK'}
 FEES = ADMIN | {'FEE_COLLECTOR','VIEWER'}
 READ_CASES = [
     ('/school/events', ALL),
+    ('/school/certificates',OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
     ('/school/dashboard', ALL), ('/school/branding', ALL), ('/school/lookups', ALL),
     ('/school/settings', ADMIN), ('/users', ADMIN),
     ('/school/setup/sessions', ALL), ('/school/setup/classes', ALL), ('/school/setup/sections', ALL),
@@ -27,6 +28,7 @@ READ_CASES = [
     ('/school/teachers/{teacher}/documents', OFFICE|{'ACADEMIC_CONTROLLER','VIEWER'}),
 ]
 WRITE_CASES = [
+    ('POST','/school/certificates',ADMIN), ('PUT','/school/setup/classes/{class}/subjects',ACADEMIC),
     ('POST','/school/events',ACADEMIC), ('PUT','/school/events/{subject}',ACADEMIC), ('DELETE','/school/events/{subject}',ACADEMIC),
     ('PATCH','/profile',ADMIN),
     ('PATCH','/school/settings',ADMIN), ('PATCH','/school/theme',ADMIN),

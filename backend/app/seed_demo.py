@@ -13,7 +13,7 @@ from sqlalchemy import insert, select, text
 from app.modules.admissions.models import AdmissionApplication, Gender, Student, StudentStatus
 from app.modules.attendance.models import AttendanceStatus, StudentAttendance
 from app.modules.auth.models import Role, User
-from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
+from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject, ClassSubject
 from app.modules.enrollments.models import PromotionAction, StudentEnrollment
 from app.modules.root.models import Bundle, School, SchoolModule
 from app.modules.users.models import Teacher, teacher_subjects
@@ -84,13 +84,13 @@ def build_plan(year: int, school_code: str = DEFAULT_CODE, students_per_section:
             name = f'{FIRST_NAMES[index % 16]} {LAST_NAMES[(index // 16) % 32]}'
             guardian = f'Guardian {LAST_NAMES[(index // 16) % 32]}'
             phone = f'+1-202-555-01{index % 100:02d}'
-            application = AdmissionApplication(id=identifier(f'admission/enrolled/{index}'), school_id=school_id, full_name=name, guardian_name=guardian, guardian_phone=phone, target_class_id=class_id, status='ENROLLED', documents_checked=True, details={'demo': True})
+            application = AdmissionApplication(id=identifier(f'admission/enrolled/{index}'), school_id=school_id, full_name=name, guardian_name=guardian, guardian_phone=phone, target_class_id=class_id, status='FINAL_ENROLLED', documents_checked=True, details={'demo': True})
             student = Student(id=identifier(f'student/{index}'), school_id=school_id, admission_id=application.id, admission_no=make_human_id(school_code, 'S', year, index + 1), full_name=name, gender=[Gender.MALE, Gender.FEMALE, Gender.OTHER][index % 3], dob=date(year - grade - 5, index % 12 + 1, index % 27 + 1), guardian_name=guardian, guardian_phone=phone)
             admissions.append(application)
             students.append(student)
             admission_links.append((application, student.id))
             placements[student.id] = (class_id, section_id)
-    for status in ['ENQUIRY', 'APPLIED', 'APPROVED', 'REJECTED']:
+    for status in ['PENDING', 'APPROVED', 'REJECTED']:
         for index in range(5):
             admissions.append(AdmissionApplication(id=identifier(f'admission/{status}/{index}'), school_id=school_id, full_name=f'{FIRST_NAMES[index]} Demo {status.title()}', guardian_name=f'Demo Guardian {index + 1}', guardian_phone=f'+1-202-555-01{index:02d}', target_class_id=classes[index % len(classes)].id, status=status, documents_checked=status == 'APPROVED', details={'demo': True}))
     enrollments = []
@@ -132,6 +132,7 @@ async def persist_plan(db, plan, bundle, role, password, *, admin_email=ADMIN_EM
     db.add_all(SchoolModule(school_id=plan.school.id, module_code=module.code) for module in bundle.modules)
     db.add_all([*plan.sessions, *plan.classes, *plan.subjects])
     await db.flush()
+    db.add_all(ClassSubject(id=uuid.uuid5(plan.school.id,f'class-subject/{session.id}/{school_class.id}/{subject.id}'),school_id=plan.school.id,academic_session_id=session.id,class_id=school_class.id,subject_id=subject.id) for session in plan.sessions for school_class in plan.classes for subject in plan.subjects)
     db.add_all(plan.sections)
     await db.flush()
     db.add_all([*plan.teachers, *plan.admissions])

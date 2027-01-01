@@ -1,3 +1,4 @@
+from app.modules.certificates.models import Certificate
 import uuid
 from datetime import date
 
@@ -107,6 +108,8 @@ async def remove_student(student_id: uuid.UUID, db: DbSession, user: SchoolAcces
     student = await student_or_404(db, student_id, user.school_id)
     if await db.scalar(select(FeePayment.id).where(FeePayment.school_id == user.school_id, FeePayment.student_id == student.id).limit(1)):
         raise HTTPException(409, 'This student has fee receipts and cannot be permanently deleted')
+    if await db.scalar(select(Certificate.id).where(Certificate.school_id==user.school_id,Certificate.student_id==student_id).limit(1)):
+        raise HTTPException(409,'This student has issued certificates and cannot be permanently deleted')
     if await db.scalar(select(StudentDocument.id).where(StudentDocument.school_id == user.school_id, StudentDocument.student_id == student.id).limit(1)):
         raise HTTPException(409, 'This student has issued documents and cannot be permanently deleted')
     admission = await db.scalar(select(AdmissionApplication).where(

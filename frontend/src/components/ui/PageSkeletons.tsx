@@ -8,21 +8,21 @@ function Header() {
   return <div className="mb-5 flex min-h-[52px] items-start justify-between gap-3"><div className="space-y-2"><Skeleton className="h-7 w-48"/><Skeleton className="h-4 w-72 max-w-full"/></div><Skeleton className="h-9 w-28"/></div>
 }
 function Cards({ count = 4 }: { count?: number }) {
-  return <div className={`mb-5 grid grid-cols-2 gap-3 ${count===2?'lg:grid-cols-2':count===3?'lg:grid-cols-3':count===6?'md:grid-cols-3 xl:grid-cols-6':'lg:grid-cols-4'}`}>{Array.from({length:count},(_,i)=><div key={i} className="h-[104px] space-y-2 rounded-xl border border-slate-200 bg-white p-4"><div className="flex justify-between"><Skeleton className="h-4 w-24"/><Skeleton className="h-8 w-8 rounded-lg"/></div><Skeleton className="h-7 w-16"/></div>)}</div>
+  return <div className={`mb-5 grid grid-cols-2 gap-3 ${count===2?'lg:grid-cols-2':count===3?'lg:grid-cols-3':count===5?'md:grid-cols-5':count===6?'md:grid-cols-3 xl:grid-cols-6':'lg:grid-cols-4'}`}>{Array.from({length:count},(_,i)=><div key={i} className="h-[104px] space-y-2 rounded-xl border border-slate-200 bg-white p-4"><div className="flex justify-between"><Skeleton className="h-4 w-24"/><Skeleton className="h-8 w-8 rounded-lg"/></div><Skeleton className="h-7 w-16"/></div>)}</div>
 }
 function Toolbar({ search = true, controls = 0 }: { search?: boolean; controls?: number }) {
-  return <div className="flex min-h-[92px] flex-wrap items-end gap-3 border-b p-4">{search&&<div className="min-w-[240px] max-w-sm flex-1 space-y-1"><Skeleton className="h-3 w-14"/><Skeleton className="h-10 w-full"/></div>}{Array.from({length:controls},(_,i)=><div key={i} className="min-w-[180px] space-y-1"><Skeleton className="h-3 w-16"/><Skeleton className="h-10 w-full"/></div>)}{controls>0&&<Skeleton className="h-9 w-24"/>}<Skeleton className="ml-auto h-9 w-20"/></div>
+  return <div className="flex min-h-[92px] flex-wrap items-end gap-3 border-b p-4">{search&&<div className="min-w-[240px] max-w-sm flex-1 space-y-1"><Skeleton className="h-3 w-14"/><Skeleton className="h-10 w-full"/></div>}{Array.from({length:controls},(_,i)=><div key={i} className="min-w-[180px] space-y-1"><Skeleton className="h-3 w-16"/><Skeleton className="h-10 w-full"/></div>)}<Skeleton className="ml-auto h-9 w-20"/></div>
 }
 function Rows({ columns, rows, sticky = false }: { columns: number; rows: number; sticky?: boolean }) {
   return <div className="overflow-x-auto"><div style={{minWidth:sticky?Math.max(1000,columns*120):columns*100}}><div className="flex h-[37px] items-center gap-5 border-b bg-slate-50 px-4">{Array.from({length:columns},(_,i)=><Skeleton key={i} className="h-3 flex-1"/>)}</div>{Array.from({length:rows},(_,r)=><div key={r} className="flex h-[45px] items-center gap-5 border-b px-4 last:border-0">{Array.from({length:columns},(_,c)=><div key={c} className={`flex-1 ${sticky&&c===0?'sticky left-0 bg-white':''}`}><Skeleton className={`h-4 ${c===0?'w-4/5':'w-3/5'}`}/></div>)}</div>)}</div></div>
 }
 function Footer() { return <div className="flex h-[57px] items-center justify-between border-t p-3"><Skeleton className="h-4 w-28"/><Skeleton className="h-8 w-20"/><Skeleton className="h-8 w-40"/></div> }
-export function TablePageSkeleton({ columns = 5, rows = 8, variant = 'table', header = true }: { columns?: number; rows?: number; variant?: 'table'|'classes'|'subjects'|'admissions'|'audit'|'explorer'|'documents'|'sessions'|'students'|'teachers'|'events'; header?: boolean }) {
+export function TablePageSkeleton({ columns = 5, rows = 8, variant = 'table', header = true }: { columns?: number; rows?: number; variant?: 'table'|'classes'|'subjects'|'admissions'|'audit'|'explorer'|'documents'|'sessions'|'students'|'teachers'|'events'|'certificates'; header?: boolean }) {
   return <Loading label={`Loading ${variant==='table'?'records':variant}`}>
-    {header&&<Header/>}{variant==='classes'&&<Cards count={2}/>} {variant==='admissions'&&<Cards count={6}/>}
+    {header&&<Header/>}{variant==='classes'&&<Cards count={2}/>} {variant==='admissions'&&<Cards count={5}/>}
     {variant==='explorer'&&<div className="mb-4 grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-[240px_1fr]"><Skeleton className="h-14"/><Skeleton className="h-14"/></div>}
     {variant==='documents'&&<Cards count={3}/>}
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><Toolbar search={variant!=='explorer'} controls={['classes','sessions','students','teachers','admissions'].includes(variant)?2:variant==='events'?1:0}/><Rows columns={columns} rows={rows}/><Footer/></div>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><Toolbar search={variant!=='explorer'} controls={['classes','sessions','students','teachers','admissions','certificates'].includes(variant)?2:variant==='events'?1:0}/><Rows columns={columns} rows={rows}/><Footer/></div>
   </Loading>
 }
 export function DashboardSkeleton({ role = 'GLOBAL_ADMIN' }: { role?: string }) {
@@ -57,18 +57,19 @@ export function ProfilePageSkeleton({ teacher = false }: { teacher?: boolean }) 
   return <Loading label={`Loading ${teacher?'teacher':'student'} profile`}><Skeleton className="mb-4 h-4 w-28"/><Header/><div className="mb-5 flex h-[104px] items-center gap-4 rounded-xl border bg-white p-4"><Skeleton className="h-12 w-12 rounded-full"/><div className="space-y-2"><Skeleton className="h-5 w-44"/><Skeleton className="h-4 w-64"/></div></div><div className="mb-5 flex h-[54px] gap-3 rounded-xl border bg-white p-2">{Array.from({length:teacher?4:6},(_,i)=><Skeleton key={i} className="h-9 w-28"/>)}</div><div className="space-y-4">{Array.from({length:teacher?4:5},(_,i)=><div key={i} className="space-y-4 rounded-xl border bg-white p-4"><Skeleton className="h-5 w-40"/><div className="grid gap-4 sm:grid-cols-2">{Array.from({length:i===0?6:4},(_,n)=><div key={n} className="space-y-2"><Skeleton className="h-3 w-24"/><Skeleton className="h-5 w-40"/></div>)}</div></div>)}</div></Loading>
 }
 export function FeeStructuresSkeleton() {
-  return <Loading label="Loading fee structures"><Header/><div className="mb-4 flex items-end gap-3"><Skeleton className="h-14 w-64"/><Skeleton className="h-9 w-24"/></div>{[0,1].map(i=><div key={i} className="mb-4 rounded-xl border bg-white"><div className="flex h-[82px] items-center justify-between bg-indigo-50 p-4"><Skeleton className="h-6 w-40"/><Skeleton className="h-8 w-20"/></div><Toolbar/><Rows columns={4} rows={3}/><Footer/></div>)}</Loading>
+  return <Loading label="Loading fee structures"><Header/><div className="mb-4 flex items-end gap-3"><Skeleton className="h-14 w-64"/><Skeleton className="h-14 w-48"/></div>{[0,1].map(i=><div key={i} className="mb-4 rounded-xl border bg-white"><div className="flex h-[82px] items-center justify-between bg-indigo-50 p-4"><Skeleton className="h-6 w-40"/><Skeleton className="h-8 w-20"/></div><Rows columns={4} rows={3}/></div>)}</Loading>
 }
 export function RouteSkeleton({ path, root = false }: { path: string; root?: boolean }) {
   if(path.includes('dashboard')) return <DashboardSkeleton role={root?'ROOT':undefined}/>
   if(path.includes('audit-logs')) return <TablePageSkeleton variant="audit" columns={root?7:6}/>
+  if(path==='/certificates'||path==='/documents') return <TablePageSkeleton variant="certificates" columns={6}/>
   if(path.includes('data-explorer')) return <TablePageSkeleton variant="explorer" columns={6}/>
   if(/^\/students\/[^/]+/.test(path)) return <ProfilePageSkeleton/>
   if(/^\/teachers\/[^/]+/.test(path)) return <ProfilePageSkeleton teacher/>
   if(path==='/admissions') return <TablePageSkeleton variant="admissions" columns={5}/>
-  if(path==='/classes') return <TablePageSkeleton variant="classes" columns={5}/>
+  if(path==='/classes') return <TablePageSkeleton variant="classes" columns={6}/>
   if(path==='/subjects') return <TablePageSkeleton variant="subjects" columns={4}/>
-  if(path==='/students'||path==='/teachers') return <TablePageSkeleton variant={path==='/students'?'students':'teachers'} columns={7}/>
+  if(path==='/students'||path==='/teachers') return <TablePageSkeleton variant={path==='/students'?'students':'teachers'} columns={path==='/teachers'?6:7}/>
   if(path==='/sessions') return <TablePageSkeleton variant="sessions" columns={6}/>
   if(path==='/events') return <TablePageSkeleton variant="events" columns={5}/>
   if(/fees(?!\/structures)|attendance|timetable/.test(path)) return <RegisterGridSkeleton variant={path.includes('timetable')?'timetable':path.includes('attendance')?'attendance':'fees'}/>

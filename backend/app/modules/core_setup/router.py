@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import DbSession, SchoolAccess
 from app.core.permissions import allowed
-from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
+from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject, ClassSubject
 from app.modules.core_setup.schemas import (
     ClassCreate, ClassRead, SectionCreate, SectionRead, SessionCreate, SessionRead, SubjectCreate, SubjectRead,
 )
@@ -203,5 +203,6 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess, s
     for entry in teaching.values():
         entry['period'] = ', '.join(dict.fromkeys(entry['period']))
     role = getattr(user, 'role', 'GLOBAL_ADMIN')
-    return dict(students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor,
+    class_subjects=(await db.execute(select(Subject.code,Subject.name).join(ClassSubject,ClassSubject.subject_id==Subject.id).join(AcademicSession,AcademicSession.id==ClassSubject.academic_session_id).where(ClassSubject.school_id==user.school_id,ClassSubject.class_id==item_id,AcademicSession.is_active.is_(True),AcademicSession.end_date>=date.today()).order_by(Subject.code))).all()
+    return dict(subjects=[dict(code=code,name=name) for code,name in class_subjects] if allowed(role,'subjects') else [],students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor,
         teachers=assignments if allowed(role, 'subjects') else [], timetable_assignments=list(teaching.values()) if allowed(role, 'timetable') else [])

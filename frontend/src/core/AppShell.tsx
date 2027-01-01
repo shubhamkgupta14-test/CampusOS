@@ -11,7 +11,7 @@ const schoolNav = [
  ['/dashboard','Dashboard',LayoutDashboard],
  ['/sessions','Sessions',CalendarDays], ['/classes','Classes',School], ['/subjects','Subjects',BookOpen], ['/timetable','Timetable',CalendarDays],
  ['/admissions','Admissions',GraduationCap], ['/students','Students',Users], ['/teachers','Teachers',Users], ['/sessions/rollover','Promotion / Rollover',GraduationCap],
- ['/attendance','Attendance',ClipboardCheck], ['/events','Events & Holidays',CalendarDays],
+ ['/certificates','Documents & Certificates',BookOpen], ['/attendance','Attendance',ClipboardCheck], ['/events','Events & Holidays',CalendarDays],
  ['/fees','Fees',Wallet],
  ['/settings','Settings',Settings], ['/data-explorer','Data Explorer',BookOpen], ['/audit-logs','Audit Logs',ShieldCheck],
 ] as const
@@ -19,7 +19,7 @@ const rootNav = [['/root/dashboard', 'Dashboard', LayoutDashboard], ['/root/scho
 
 export function AppShell({ root = false, loading = false }: { root?: boolean; loading?: boolean }) {
   const { user, logout } = useAuth(); const links = root ? rootNav : schoolNav.filter(([path]) => can(user?.role, pageResource(path)))
-  const group = (path: string) => path.includes('dashboard') ? 'Overview' : ['/sessions','/classes','/subjects','/timetable'].includes(path) ? 'Academic Setup' : ['/admissions','/students','/teachers','/sessions/rollover'].includes(path) ? 'People & Admissions' : ['/attendance','/events'].includes(path) ? 'Daily Operations' : path === '/fees' ? 'Finance' : 'System'
+  const group = (path: string) => path.includes('dashboard') ? 'Overview' : ['/sessions','/classes','/subjects','/timetable'].includes(path) ? 'Academic Setup' : ['/admissions','/students','/teachers','/sessions/rollover'].includes(path) ? 'People & Admissions' : ['/attendance','/events','/certificates'].includes(path) ? 'Daily Operations' : path === '/fees' ? 'Finance' : 'System'
   const { pathname } = useLocation()
   const { school } = useTheme()
   const activeSession = school?.active_session_name

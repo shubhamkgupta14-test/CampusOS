@@ -27,7 +27,7 @@ Current office extension: Basic administrators have expanded SIS/session assessm
 - **Phase 1 (Current Target — Commercial `BASIC` Bundle):**
   - **Build Step 1:** Root (complete lifecycle: create, bundle, theme, invite, disable, delete) + Global Admin + Sessions + Classes/Sections + Subjects + Teachers + Student Admission (no teacher/student/parent portals yet).
   - **Build Step 2:** Office Attendance and enrollment/session rollover.
-  - **Build Step 3:** Basic Fees Manager (`fees`, enabled by `FEES_BASIC`): class/session fee components, FIFO collection, fee register and printable receipts. See `docs/phases/phase-1/BUILD_STEP_3_BASIC_FEES.md`. Certificates & Notice Board remain subsequent work.
+  - **Build Step 3:** Basic Fees Manager (`fees`, enabled by `FEES_BASIC`): class/session fee components, FIFO collection, fee register and printable receipts. See `docs/phases/phase-1/BUILD_STEP_3_BASIC_FEES.md`. Notice Board remains subsequent work; certificate history is covered by the current office extension.
 The current office extension also includes administrator-managed teacher profiles, multiple employment/previous-school histories, teaching-class eligibility, day-wise teacher schedules, teacher documents and safe timetable teacher swaps. These do not enable teacher self-service portals or HR/payroll. See [teacher profiles and timetable swaps](../phases/phase-1/TEACHER_PROFILES_AND_TIMETABLE_SWAPS.md).
 
 - **Phase 2 (`GROWTH` Bundle):** Teacher, Student & Parent Portals + Timetable + Homework + Exams + Online Fees + Notifications.
@@ -35,3 +35,5 @@ The current office extension also includes administrator-managed teacher profile
 - **Phase 4 (`ADD_ONS`):** Library, Transport, Hostel & Mess, Clinic, Inventory & Assets.
 
 Current Basic office extension includes administrator-only Data Explorer and compact Audit Logs, plus teacher attendance and monthly student attendance history. These do not enable teacher portals or general HR/payroll. See [administrator tools and attendance](../phases/phase-1/ADMIN_TOOLS_AND_TEACHER_ATTENDANCE.md).
+
+Current certificate extension: one school-scoped `certificates` history source supports central issue/search/reprint and student/teacher profile history. Bonafide/service templates, ID cards, student TC and assessment reports use frozen snapshots; no PDF blobs are stored. Class/session subject assignments and mandatory class-teacher first periods are part of Core Setup. See [certificates and class subjects](../phases/phase-1/CERTIFICATES_AND_CLASS_SUBJECTS.md).

@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select, func
 from app.core.deps import DbSession, SchoolAccess
-from app.modules.core_setup.models import SchoolClass, Section, AcademicSession, Subject
+from app.modules.core_setup.models import SchoolClass, Section, AcademicSession, Subject, ClassSubject
 from app.modules.enrollments.models import StudentEnrollment, ClassMonitor
 from app.modules.admissions.models import Student
 from app.modules.users.models import Teacher, teacher_subjects
@@ -19,11 +19,12 @@ async def class_overview(db: DbSession,user: SchoolAccess):
     teachers=(await db.scalars(select(Teacher).where(Teacher.school_id==user.school_id))).all()
     counts=dict(((cid,sid),count) for cid,sid,count in (await db.execute(select(StudentEnrollment.class_id,StudentEnrollment.section_id,func.count()).join(AcademicSession,AcademicSession.id==StudentEnrollment.academic_session_id).where(StudentEnrollment.school_id==user.school_id,AcademicSession.is_active.is_(True),AcademicSession.end_date>=date.today(),StudentEnrollment.status=='ACTIVE').group_by(StudentEnrollment.class_id,StudentEnrollment.section_id))).all())
     monitors=dict(((cid,sid),name) for cid,sid,name in (await db.execute(select(ClassMonitor.class_id,ClassMonitor.section_id,Student.full_name).join(StudentEnrollment,StudentEnrollment.id==ClassMonitor.enrollment_id).join(Student,Student.id==StudentEnrollment.student_id).join(AcademicSession,AcademicSession.id==ClassMonitor.academic_session_id).where(ClassMonitor.school_id==user.school_id,AcademicSession.is_active.is_(True),AcademicSession.end_date>=date.today()))).all())
+    subject_counts=dict((await db.execute(select(ClassSubject.class_id,func.count()).join(AcademicSession,AcademicSession.id==ClassSubject.academic_session_id).where(ClassSubject.school_id==user.school_id,AcademicSession.is_active.is_(True),AcademicSession.end_date>=date.today()).group_by(ClassSubject.class_id))).all())
     result=[]
     for school_class in classes:
         for section in [s for s in sections if s.class_id==school_class.id] or [None]:
             sid=section.id if section else None
-            result.append(dict(id=str(sid or school_class.id),class_id=str(school_class.id),section_id=str(sid) if sid else None,name=school_class.name,section=section.name if section else '',class_teacher=', '.join(t.full_name for t in teachers if t.assigned_class_id==school_class.id and t.assigned_section_id==sid) or '-',monitor=monitors.get((school_class.id,sid),'-'),student_count=counts.get((school_class.id,sid),0)))
+            result.append(dict(id=str(sid or school_class.id),class_id=str(school_class.id),section_id=str(sid) if sid else None,name=school_class.name,section=section.name if section else '',class_teacher=', '.join(t.full_name for t in teachers if t.assigned_class_id==school_class.id and t.assigned_section_id==sid) or '-',monitor=monitors.get((school_class.id,sid),'-'),student_count=counts.get((school_class.id,sid),0),subject_count=subject_counts.get(school_class.id,0)))
     return result
 
 
