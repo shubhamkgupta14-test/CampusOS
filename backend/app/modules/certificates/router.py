@@ -408,15 +408,15 @@ async def create_certificate(payload, db, user, *, commit=True, bulk_request=Non
                     409, "Enable fees and verify fee structures before issuing No Dues"
                 )
             history = await ledgers(db, user.school_id, [payload.student_id])
+            if any(Decimal(row.get("enrollment_due", row["session_due"])) > 0 for row in history):
+                from app.modules.certificates.pending_fees import pending_fee_details
+
+                raise HTTPException(409, pending_fee_details(history, session_id))
             if not history or any(not row["configured"] for row in history):
                 raise HTTPException(
                     409,
                     "Configure fee structures for every recorded session before issuing No Dues",
                 )
-            if any(Decimal(row["session_due"]) > 0 for row in history):
-                from app.modules.certificates.pending_fees import pending_fee_details
-
-                raise HTTPException(409, pending_fee_details(history, session_id))
             snapshot["clearance_sessions"] = [row["session_name"] for row in history]
         else:
             snapshot["clearance_confirmed"] = True

@@ -30,3 +30,10 @@
 - Frontend: 162 suite tests plus the dropdown-option preservation regression passed; ESLint and production TypeScript/Vite build passed.
 - Real Chromium: 207 responsive page/modal checks passed at five viewport widths, including all staff dashboards and mobile navigation scroll locking.
 - Live PostgreSQL/API checks: `verify_basic_rbac` (all roles, document matrix, uploads, results and session replay), `verify_fees`, `verify_attendance`, and `verify_teacher_profiles_swaps` passed. Each uses isolated schools/transactions and retains no test student/school records.
+
+
+## Data Migration extension
+
+Global Admin-only migration endpoints use school-scoped setup/identity lookups, an owned active/upcoming target session, explicit model mapping, bounded memory-only multipart/XLSX/CSV parsing and hardened XML support. Commit locks and refreshes the school, revalidates database state, honors enabled academic/student/fees modules and persists one atomic batch plus one aggregate audit entry. Identical concurrent requests replay safely. Staff and Root cannot import. Opening balances use normal fee allocations, receipts and No Dues checks rather than arbitrary editable dues overrides.
+
+The new openpyxl 3.1.5, defusedxml 0.7.1 and et-xmlfile 2.0.0 packages had no OSV advisories at the time of this update. The earlier Pillow exception remains unchanged. See [Data Migration](DATA_MIGRATION.md) for request bounds, field mappings, deployment, acceptance tests and the pre-existing attendance-index drift found by Alembic comparison.

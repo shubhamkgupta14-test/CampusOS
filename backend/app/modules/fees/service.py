@@ -111,12 +111,15 @@ async def ledgers(db, school_id, student_ids=None):
         session_fees = sum((Decimal(m["charge"]) for m in cells), ZERO) + sum(
             (Decimal(c["charge"]) for c in other), ZERO
         )
+        opening_balance = getattr(enrollment, "opening_balance", ZERO) or ZERO
+        opening_settled = paid[(enrollment.id, None, None)]
+        opening_due = max(ZERO, opening_balance - opening_settled)
         session_due = max(
-            ZERO, session_fees - totals[enrollment.id] - discounts[enrollment.id]
+            ZERO, session_fees - totals[enrollment.id] - discounts[enrollment.id] + opening_settled
         )
         previous_due = sum(
             (
-                Decimal(row["session_due"])
+                Decimal(row["session_due"]) + Decimal(row.get("opening_due", "0"))
                 for row in result
                 if row["student_id"] == str(student.id)
                 and row["start_date"] < session.start_date.isoformat()
@@ -136,12 +139,15 @@ async def ledgers(db, school_id, student_ids=None):
                 "class_name": school_class.name,
                 "section_id": str(section.id) if section else None,
                 "section_name": section.name if section else "-",
-                "previous_due": money(previous_due),
+                "previous_due": money(previous_due + opening_due),
+                "opening_balance": money(opening_balance),
+                "opening_due": money(opening_due),
+                "enrollment_due": money(session_due + opening_due),
                 "session_fees": money(session_fees),
                 "total_collected": money(totals[enrollment.id]),
                 "total_discount": money(discounts[enrollment.id]),
                 "session_due": money(session_due),
-                "due": money(previous_due + session_due),
+                "due": money(previous_due + opening_due + session_due),
                 "monthly_component_id": str(monthly.id) if monthly else None,
                 "monthly_component_name": monthly.name if monthly else None,
                 "monthly_amount": money(monthly.amount) if monthly else "0.00",
@@ -164,6 +170,11 @@ def allocation_preview(payload, ledger):
         }
         for line in monthly_lines
     ]
+    opening_amount = getattr(payload, "opening_amount", ZERO)
+    if opening_amount > Decimal(ledger.get("opening_due", "0")):
+        raise ValueError("Amount exceeds the outstanding opening balance")
+    if opening_amount > ZERO:
+        lines.insert(0, {"component_id": None, "name": "Opening balance", "kind": "OPENING", "month_key": None, "label": "Previous school dues", "amount": money(opening_amount)})
     available = {item["id"]: item for item in ledger["other"]}
     for requested in sorted(payload.other, key=lambda item: str(item.component_id)):
         item = available.get(str(requested.component_id))
@@ -210,6 +221,7 @@ def allocation_preview(payload, ledger):
 
 def request_data(payload):
     return {
+        **({"opening_amount": money(payload.opening_amount)} if getattr(payload, "opening_amount", ZERO) else {}),
         "enrollment_id": str(payload.enrollment_id),
         "tuition_amount": money(payload.tuition_amount),
         "other": sorted(
@@ -331,7 +343,7 @@ async def collect(db, user, payload, *, commit=True):
         FeePaymentAllocation(
             school_id=user.school_id,
             payment_id=payment.id,
-            component_id=uuid.UUID(line["component_id"]),
+            component_id=uuid.UUID(line["component_id"]) if line["component_id"] else None,
             month_key=line["month_key"],
             amount=Decimal(line["amount"]),
             discount_amount=Decimal(line["discount_amount"]),

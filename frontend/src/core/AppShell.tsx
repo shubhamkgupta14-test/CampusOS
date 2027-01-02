@@ -3,6 +3,7 @@ import { RouteSkeleton } from "../components/ui/PageSkeletons";
 import { Badge } from "../components/ui/Badge";
 import { can, pageResource, roleLabel as labelRole } from "./permissions";
 import {
+  Database,
   Menu,
   X,
   Wallet,
@@ -39,6 +40,7 @@ const schoolNav = [
   ["/events", "Events & Holidays", CalendarDays],
   ["/fees", "Fees", Wallet],
   ["/settings", "Settings", Settings],
+  ["/data-migration", "Data Migration", Database],
   ["/data-explorer", "Data Explorer", BookOpen],
   ["/audit-logs", "Audit Logs", ShieldCheck],
 ] as const;

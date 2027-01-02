@@ -16,12 +16,14 @@ def pending_fee_details(history, selected_session_id):
     previous = Decimal("0")
     total = Decimal("0")
     for row in history:
-        due = Decimal(row["session_due"])
+        due = Decimal(row.get("enrollment_due", row["session_due"]))
         if due <= 0:
             continue
         is_previous = bool(selected_start and row["start_date"] < selected_start)
         if is_previous:
             previous += due
+        if not is_previous:
+            previous += Decimal(row.get("opening_due", "0"))
         total += due
         sessions.append(
             dict(
@@ -32,7 +34,7 @@ def pending_fee_details(history, selected_session_id):
                     for m in row["months"]
                     if Decimal(m["due"]) > 0
                 ],
-                other=[
+                other=([dict(name="Opening balance / previous school dues", due=row["opening_due"])] if Decimal(row.get("opening_due", "0")) > 0 else []) + [
                     dict(name=c["name"], due=c["due"])
                     for c in row["other"]
                     if Decimal(c["due"]) > 0

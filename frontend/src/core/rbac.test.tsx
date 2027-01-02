@@ -48,9 +48,9 @@ describe('Basic RBAC shared shell', () => {
    VIEWER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable'],
   }
   const permitted = expected[role].filter(label => label !== 'Sessions' || ['GLOBAL_ADMIN','ACADEMIC_CONTROLLER'].includes(role))
-  if(role==='GLOBAL_ADMIN') permitted.push('Data Explorer','Audit Logs')
+  if(role==='GLOBAL_ADMIN') permitted.push('Data Migration','Data Explorer','Audit Logs')
   if(roles.includes(role))permitted.push('Documents & Certificates')
-  const ordered=['Dashboard','Sessions','Classes','Subjects','Timetable','Admissions','Students','Teachers','Promotion / Rollover','Documents & Certificates','Attendance','Events & Holidays','Fees','Settings','Data Explorer','Audit Logs']
+  const ordered=['Dashboard','Sessions','Classes','Subjects','Timetable','Admissions','Students','Teachers','Promotion / Rollover','Documents & Certificates','Attendance','Events & Holidays','Fees','Settings','Data Migration','Data Explorer','Audit Logs']
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(ordered.filter(label=>permitted.includes(label)))
  })
  it.each(staffRoles)('blocks direct Settings navigation for %s', async (role) => {
@@ -58,6 +58,7 @@ describe('Basic RBAC shared shell', () => {
   await screen.findByText('Access denied')
   expect(screen.queryByRole('button',{name:'Manage Users'})).toBeNull()
  })
+ it.each(staffRoles)('blocks direct Data Migration navigation for %s',async role=>{mocks.role=role;view(<button>Import records</button>,'/data-migration');await screen.findByText('Access denied');expect(screen.queryByRole('button',{name:'Import records'})).toBeNull()})
  it('grants no permissions to unknown roles and no writes to Viewer', () => {
   for (const resource of ['settings','users','admissions','teachers','students','student_profile','documents','fee_collection','fee_structures','timetable','promotion','attendance','sessions','classes','subjects','student_academics']) {
    expect(can('CUSTOM_ADMIN',resource,true)).toBe(false)

@@ -13,7 +13,7 @@ import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
 import { FilterPanel } from '../../components/ui/FilterPanel'
 import { roleLabel } from '../../core/permissions'
-const filterOptions:Record<string,string[]>={module:['Certificates','Audit Logs','Authentication','Schools','Settings','Users','Fees','Students','Admissions','Attendance','Timetable','Teachers','Sessions','Classes','Subjects','Events','Enrollments'],action:['CREATE','UPDATE','DELETE','COLLECT','ENROLL','STATUS_CHANGE','LOGIN'],role:['ROOT','GLOBAL_ADMIN','CLASS_TEACHER','OFFICE_CLERK','FEE_COLLECTOR','ACADEMIC_CONTROLLER','VIEWER']}
+const filterOptions:Record<string,string[]>={module:['Data Migration','Certificates','Audit Logs','Authentication','Schools','Settings','Users','Fees','Students','Admissions','Attendance','Timetable','Teachers','Sessions','Classes','Subjects','Events','Enrollments'],action:['BULK_MIGRATION_COMPLETED','CREATE','UPDATE','DELETE','COLLECT','ENROLL','STATUS_CHANGE','LOGIN'],role:['ROOT','GLOBAL_ADMIN','CLASS_TEACHER','OFFICE_CLERK','FEE_COLLECTOR','ACADEMIC_CONTROLLER','VIEWER']}
 type Log={id:string;time:string;actor:string;role:string;module:string;action:string;summary:string;school?:string}
 export function AuditPage(){
  const [detail,setDetail]=useState<{summary:string;changes:{old?:Record<string,unknown>;new?:Record<string,unknown>}}|null>(null),[detailOpen,setDetailOpen]=useState(false),[detailLoading,setDetailLoading]=useState(false)

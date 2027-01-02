@@ -27,6 +27,7 @@ class OtherAllocation(BaseModel):
 class CollectionInput(BaseModel):
     request_id: uuid.UUID
     enrollment_id: uuid.UUID
+    opening_amount: NonnegativeMoney = Decimal("0")
     tuition_amount: NonnegativeMoney = Decimal("0")
     other: list[OtherAllocation] = Field(default_factory=list, max_length=50)
     discount_amount: NonnegativeMoney = Decimal("0")
@@ -37,18 +38,18 @@ class CollectionInput(BaseModel):
     @model_validator(mode="after")
     def valid_total(self):
         if (
-            self.tuition_amount
+            self.opening_amount + self.tuition_amount
             + sum((item.amount for item in self.other), Decimal("0"))
             <= 0
         ):
             raise ValueError("Enter a positive payment amount")
         if len({item.component_id for item in self.other}) != len(self.other):
             raise ValueError("Select each Other component only once")
-        if self.tuition_amount + sum(
+        if self.opening_amount + self.tuition_amount + sum(
             (item.amount for item in self.other), Decimal("0")
         ) >= Decimal("10000000000"):
             raise ValueError("Payment total exceeds the supported amount")
-        total = self.tuition_amount + sum(
+        total = self.opening_amount + self.tuition_amount + sum(
             (item.amount for item in self.other), Decimal("0")
         )
         if self.discount_amount > total:

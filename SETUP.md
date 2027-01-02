@@ -1,10 +1,22 @@
 # CampusOS Setup
 
+## Existing-school Data Migration
+
+1. In `backend`: `python -m pip install -r requirements.txt`.
+2. In `backend`: `python -m alembic upgrade head` (`20270102_0025`). Restart both services.
+3. Global Admin -> System -> Data Migration -> select active/upcoming session.
+4. Download the template, remove examples, fill records and opening dues.
+5. Upload workbook or entity files (2 MB each) -> Validate -> fix errors -> Confirm & import.
+6. Assign teacher classes/sections and configure session fees. Opening dues are collectable immediately.
+7. Verify with `python -m scripts.verify_migration`. No reseeding is needed.
+
+[Import columns and rules](docs/phases/phase-1/DATA_MIGRATION.md)
+
 ## Latest update
 
 1. Activate the backend virtual environment.
 2. In `backend`: `python -m pip install -r requirements.txt`.
-3. In `backend`: `python -m alembic upgrade head` (latest: `20270102_0024`).
+3. In `backend`: `python -m alembic upgrade head` (latest: `20270102_0025`).
 4. In the repository root: `npm --prefix frontend ci`.
 5. Restart backend and frontend. No reseeding is needed.
 6. Private uploaded files: `backend/storage/documents/<school-id>/`. Back up this folder together with Postgres.

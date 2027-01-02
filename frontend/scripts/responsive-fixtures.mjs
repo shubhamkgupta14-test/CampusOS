@@ -17,6 +17,8 @@ export function installFixtures(){
  const json=value=>new Response(JSON.stringify(value),{status:200,headers:{'Content-Type':'application/json'}})
  window.fetch=async(input,options={})=>{
   const url=new URL(typeof input==='string'?input:input.url,location.href),path=url.pathname.replace(/^\/api\/v1/,'')
+  if(path==='/migration/validate'){const invalid=new URLSearchParams(location.search).get('qa_import')==='errors';return json({summary:{classes:1,subjects:1,teachers:1,students:2},valid_by_entity:{classes:1,subjects:1,teachers:1,students:invalid?1:2},valid_count:invalid?4:5,invalid_count:invalid?1:0,error_count:invalid?1:0,errors:invalid?[{sheet:'Students & Dues',row:3,field:'opening_balance',message:'Enter a nonnegative opening balance with no more than two decimal places.'}]:[],validation_key:'synthetic-validation'})}
+  if(path==='/migration/commit')return json({imported:{classes:1,sections:1,subjects:1,teachers:1,students:2,enrollments:2},opening_total:'2500.00',skipped:0,session_name:session.name,replayed:false})
   if(path==='/auth/me')return role==='LOGIN'?new Response('{}',{status:401}):json(user)
   if(path==='/config/public')return json({app_env:'production',dev_auto_prefill_password:false,dev_fixed_password:'',show_root_login_link:false})
   if(path.startsWith('/root/schools'))return json([school])

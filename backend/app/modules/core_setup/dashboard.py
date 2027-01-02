@@ -26,7 +26,7 @@ def fee_summary(rows, session_id, month_key):
     def total(items, key):
         return str(sum((Decimal(item[key]) for item in items), Decimal('0.00')))
     return {
-        'annual': {'collected': total(current, 'total_collected'), 'due': total(current, 'session_due')},
+        'annual': {'collected': total(current, 'total_collected'), 'due': str(sum((Decimal(row.get('enrollment_due', row['session_due'])) for row in current), Decimal('0.00')))},
         'monthly': {'collected': str(sum((Decimal(m.get('collected',m['paid'])) for m in monthly),Decimal('0.00'))), 'due': total(monthly, 'due')},
     }
 

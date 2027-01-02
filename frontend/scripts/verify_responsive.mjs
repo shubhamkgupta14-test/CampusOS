@@ -23,23 +23,42 @@ try{
  const {targetId}=await send('Target.createTarget',{url:'about:blank'}),{sessionId}=await send('Target.attachToTarget',{targetId,flatten:true})
  const call=(method,params)=>send(method,params,sessionId),evaluate=async(expression)=>{const value=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(value.exceptionDetails)throw new Error(value.exceptionDetails.exception?.description||value.exceptionDetails.text);return value.result.value}
  await call('Page.enable');await call('Runtime.enable');await call('Network.enable');await call('Network.setBlockedURLs',{urls:['*fonts.googleapis.com*','*fonts.gstatic.com*']});await call('Page.addScriptToEvaluateOnNewDocument',{source:`(${installFixtures.toString()})()`})
- const pages=['/dashboard','/sessions','/classes','/subjects','/teachers','/teachers/teacher','/teachers/teacher?tab=documents','/admissions','/students','/students/student','/students/student?tab=documents','/students/student?tab=attendance','/teachers/teacher?tab=schedule','/teachers/teacher?tab=experience','/students/student?tab=academics','/students/student?tab=fees','/students/student?tab=marks','/fees','/fees/structures','/attendance','/timetable','/events','/certificates','/sessions/rollover','/settings','/profile','/data-explorer','/audit-logs']
+ const pages=['/dashboard','/sessions','/classes','/subjects','/teachers','/teachers/teacher','/teachers/teacher?tab=documents','/admissions','/students','/students/student','/students/student?tab=documents','/students/student?tab=attendance','/teachers/teacher?tab=schedule','/teachers/teacher?tab=experience','/students/student?tab=academics','/students/student?tab=fees','/students/student?tab=marks','/fees','/fees/structures','/attendance','/timetable','/events','/certificates','/sessions/rollover','/settings','/profile','/data-explorer','/data-migration','/audit-logs']
  const checks=[];let count=0
- async function visit(path,width,role='GLOBAL_ADMIN',modal){
+ async function visit(path,width,role='GLOBAL_ADMIN',modal,stage){
   errors.length=0
   await call('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:width<1024});await call('Emulation.setTouchEmulationEnabled',{enabled:width<1024})
   await call('Page.navigate',{url:base+path+(path.includes('?')?'&':'?')+'qa_role='+role})
   await evaluate('new Promise(resolve=>setTimeout(resolve,450))')
   if(modal){const opened=await evaluate(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>getComputedStyle(b).visibility!=='hidden'&&[b.textContent.trim().replace('+','').trim(),b.getAttribute('aria-label')].includes(${JSON.stringify(modal)}));b?.click();return !!b})()`);if(!opened)throw new Error(`Missing modal action ${modal} on ${path}`);await evaluate('new Promise(resolve=>setTimeout(resolve,150))')}
+  if(stage){
+   const action=stage==='individual'?`document.querySelectorAll('button')`:`document.querySelector('input[type=file]')`
+   await evaluate(`(()=>{if(${JSON.stringify(stage)}==='individual'){[...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Per-entity files')?.click();return}const input=${action};const items=new DataTransfer();items.items.add(new File(['synthetic workbook'],'migration.xlsx',{type:'application/octet-stream'}));input.files=items.files;input.dispatchEvent(new Event('change',{bubbles:true}))})()`)
+   await evaluate('new Promise(resolve=>setTimeout(resolve,100))')
+   if(stage!=='individual'){
+    await evaluate(`([...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Validate files')).click()`)
+    await evaluate('new Promise(resolve=>setTimeout(resolve,200))')
+    if(stage==='confirm'||stage==='complete'){
+     await evaluate(`([...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Confirm & import')).click()`)
+     await evaluate('new Promise(resolve=>setTimeout(resolve,100))')
+    }
+    if(stage==='complete'){
+     await evaluate(`([...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Import records')).click()`)
+     await evaluate('new Promise(resolve=>setTimeout(resolve,200))')
+    }
+   }
+  }
+  if(stage){const expected={preview:'Validation preview',errors:'Row-level errors',confirm:'Import these school records?',complete:'Import complete',individual:'Classes & sections'}[stage];const found=await evaluate(`document.body.textContent.includes(${JSON.stringify(expected)})`);if(!found)throw new Error('Migration workflow stage did not render: '+stage)}
   const result=await evaluate(`(()=>{const width=${width},main=document.querySelector('[data-app-main]'),dialog=[...document.querySelectorAll('[role=dialog]')].at(-1),panel=dialog?.firstElementChild;const overflowing=[...document.querySelectorAll('[data-app-main] *')].filter(node=>{const r=node.getBoundingClientRect();if(r.width===0||getComputedStyle(node).visibility==='hidden')return false;return r.right>width+1&&!node.closest('.overflow-x-auto')}).slice(0,5).map(node=>({tag:node.tagName,class:node.className,right:Math.round(node.getBoundingClientRect().right)}));return {width,scroll:Math.max(document.body.scrollWidth,document.documentElement.scrollWidth),main:!!main,dialog:panel?{width:Math.round(panel.getBoundingClientRect().width),height:Math.round(panel.getBoundingClientRect().height)}:null,overflowing,text:document.body.innerText.slice(-250)}})()`)
   if(result.scroll>width+1||errors.length||role!=='LOGIN'&&!result.main){mkdirSync(artifacts,{recursive:true});const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(join(artifacts,`failure-${count}.png`),Buffer.from(shot.data,'base64'));throw new Error(JSON.stringify({path,width,role,modal,result,errors:errors.slice(0,2)}))}
   if(width<1024&&path==='/dashboard'&&!modal){const navigation=await evaluate(`(()=>{document.querySelector('[aria-label="Open navigation"]')?.click();return new Promise(resolve=>setTimeout(()=>{const panel=document.querySelector('#app-navigation');const r=panel.getBoundingClientRect();const ok=r.left>=-1&&r.right<=innerWidth&&document.body.style.overflow==='hidden';panel.querySelector('[aria-label="Close navigation"]')?.click();resolve({ok,left:r.left,right:r.right,overflow:document.body.style.overflow})},300))})()`);if(!navigation.ok)throw new Error('Mobile navigation did not fit or freeze the background: '+JSON.stringify(navigation))}
-  checks.push({path,width,role,modal:modal||null});if(++count%10===0)console.log(`Checked ${count} responsive pages/modals`)
+  checks.push({path,width,role,modal:modal||null,stage:stage||null});if(++count%10===0)console.log(`Checked ${count} responsive pages/modals`)
  }
  for(const width of [320,375,768,1024,1440])for(const path of pages)await visit(path,width)
  for(const role of ['CLASS_TEACHER','OFFICE_CLERK','FEE_COLLECTOR','ACADEMIC_CONTROLLER','VIEWER'])for(const width of [375,768])await visit('/dashboard',width,role)
  for(const width of [320,768,1440]){
   for(const [path,modal] of [['/sessions','Add'],['/classes','Add class'],['/subjects','Add subject'],['/teachers','Add teacher'],['/admissions','Enroll student'],['/fees/structures','Add component'],['/events','Add event'],['/certificates','Issue document'],['/students/student?tab=marks','Add result'],['/students/student?tab=documents','Upload document'],['/timetable','Edit Class 5 / A Monday period 1']])await visit(path,width,'GLOBAL_ADMIN',modal)
+  for(const stage of ['preview','errors','confirm','complete','individual'])await visit('/data-migration'+(stage==='errors'?'?qa_import=errors':''),width,'GLOBAL_ADMIN',undefined,stage)
   for(const path of ['/root/dashboard','/root/schools','/root/schools/manage','/root/profile','/root/audit-logs'])await visit(path,width,'ROOT')
   await visit('/root/schools',width,'ROOT','Create school');await visit('/login',width,'LOGIN');await visit('/root/login',width,'LOGIN')
  }

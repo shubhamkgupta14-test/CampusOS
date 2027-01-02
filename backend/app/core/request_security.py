@@ -43,6 +43,8 @@ class RequestSecurity:
             and scope["method"] == "POST"
         )
         maximum = ((settings.document_upload_max_mb + 1) if upload else 4) * 1024 * 1024
+        if scope.get("path") in {"/api/v1/migration/validate", "/api/v1/migration/commit"}:
+            maximum = 9 * 1024 * 1024
         if unsafe:
             try:
                 if int(headers.get(b"content-length", "0")) > maximum:

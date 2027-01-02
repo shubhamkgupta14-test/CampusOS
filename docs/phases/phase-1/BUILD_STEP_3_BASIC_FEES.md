@@ -87,3 +87,8 @@ Pending No Dues now returns structured `NO_DUES_PENDING_FEES` details instead of
 ### Batch structures and revised staff access
 
 Academic Controllers can maintain fee structures; Office Clerks, Fee Collectors and Class Teachers can read them. `POST /school/fees/components/batch` takes one session/class and 1-50 component rows and saves atomically. A duplicate component/monthly tuition rolls back the entire request. Structure locks after collection still apply. Fee collection remains Global Admin/Fee Collector only. Fee Collectors can issue student No Dues after all-session clearance and retrieve automatically saved receipts from document history.
+
+
+## Existing-school opening balances
+
+The Data Migration utility stores pre-CampusOS debt in `StudentEnrollment.opening_balance`; the existing `previous_due` response remains calculated. `CollectionInput.opening_amount` settles that debt with ordinary payments/discounts, frozen receipts and all-session No Dues checks. Opening allocations have a nullable component reference and no month, while normal monthly/Other allocations retain their component IDs. Opening-only payments do not lock class/session fee structures before setup. See [Data Migration](DATA_MIGRATION.md) for mapping, ledger formulas and migration 0025.

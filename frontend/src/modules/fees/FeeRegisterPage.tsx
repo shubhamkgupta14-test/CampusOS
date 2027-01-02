@@ -8,7 +8,7 @@ import { Users, Wallet, CircleDollarSign, BadgeAlert } from 'lucide-react'
 import { StatCard } from '../../components/ui/StatCard'
 import { FilterPanel } from '../../components/ui/FilterPanel'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../core/apiClient'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
@@ -20,12 +20,13 @@ import { MONTHS, currency, paidTone, paise, amount } from './money'
 import type { Ledger, Option, Receipt } from './types'
 
 export function FeeRegisterPage() {
+ const [params]=useSearchParams(),requestedSession=params.get('session')
   const [lookupLoading,setLookupLoading]=useState(true)
   const { canWrite } = usePermissions()
  const [direction,setDirection]=useState(1)
  const currentMonth=new Date().toLocaleDateString('en-CA').slice(0,7)
  const [sessions, setSessions] = useState<Option[]>([]); const [sessionId, setSessionId] = useState(''); const [rows, setRows] = useState<Ledger[]>([]); const [search, setSearch] = useState(''); const [classId, setClassId] = useState<string[]>([]); const [section, setSection] = useState<string[]>([]); const [status, setStatus] = useState<string[]>([]); const [sort, setSort] = useState('name'); const [loading, setLoading] = useState(false); const [refresh, setRefresh] = useState(0); const [collect, setCollect] = useState<{ id: string; enrollment: string } | null>(null); const [receipt, setReceipt] = useState<Receipt | null>(null)
- useEffect(() => { void api<Option[]>('/school/setup/sessions').then((data) => { setSessions(data); setSessionId(data.find((s) => s.is_active && (s.end_date ?? '') >= new Date().toLocaleDateString('en-CA'))?.id ?? '') }).catch(() => undefined).finally(()=>setLookupLoading(false)) }, [])
+ useEffect(() => { void api<Option[]>('/school/setup/sessions').then((data) => { setSessions(data); setSessionId(data.find(s=>s.id===requestedSession)?.id??data.find((s) => s.is_active && (s.end_date ?? '') >= new Date().toLocaleDateString('en-CA'))?.id ?? '') }).catch(() => undefined).finally(()=>setLookupLoading(false)) }, [requestedSession])
  useEffect(() => { let cancelled = false; setRows([]); if (!sessionId) { setLoading(false); return } setLoading(true); void api<Ledger[]>(`/school/fees/register?academic_session_id=${sessionId}`).then((data) => { if (!cancelled) setRows(data) }).catch(() => undefined).finally(() => { if (!cancelled) setLoading(false) }); return () => { cancelled = true } }, [sessionId, refresh])
  const visible = rows.filter((r) => `${r.admission_no} ${r.name} ${r.class_name} ${r.section_name}`.toLowerCase().includes(search.trim().toLowerCase()) && (!classId.length || classId.includes(r.class_id)) && (!section.length || section.includes(r.section_name)) && (!status.length || status.some((value) => value === 'unconfigured' ? !r.configured : value === 'paid' ? r.configured && Number(r.due) === 0 : value === 'partial' ? (Number(r.total_collected)+Number(r.total_discount??0)) > 0 && Number(r.due) > 0 : Number(r.due) > 0))).sort((a,b)=>{const value=(r:Ledger):string|number=>sort==='name'?r.name:sort==='id'?r.admission_no:sort==='class'?`${r.class_name} ${r.section_name}`:sort.startsWith('month:')?Number(r.months.find(m=>m.label===sort.slice(6))?.paid??0):sort==='other'?r.other.reduce((sum,c)=>sum+Number(c.paid),0):Number(r[sort as keyof Ledger]??0);const av=value(a),bv=value(b);return (typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv),undefined,{numeric:true}))*direction})
  const pagination = usePagination(visible, JSON.stringify([sessionId, search, classId, section, status, sort]))

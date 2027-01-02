@@ -1,3 +1,4 @@
+import { MigrationSkeleton } from '../../modules/migration/MigrationSkeleton'
 import type { ReactNode } from 'react'
 import { Skeleton } from './Skeleton'
 
@@ -47,7 +48,7 @@ export function FormSettingsSkeleton({ variant = 'settings', header = true }: { 
   </div>{variant==='promotion'&&<div className="mt-5 rounded-xl border bg-white"><Rows columns={5} rows={8}/></div>}</Loading>
 }
 export function DrawerSkeleton({ variant = 'detail' }: {variant?:'detail'|'class'|'subject'|'audit'}) {
-  if(variant!=='detail')return <Loading label="Loading record details">{variant==='audit'?<div className="grid gap-4 md:grid-cols-2">{[0,1].map(i=><div key={i} className="space-y-4 rounded-lg border p-4"><Skeleton className="h-5 w-28"/>{[0,1,2,3].map(n=><Skeleton key={n} className="h-4 w-full"/>)}</div>)}</div>:<><div className="mb-5 rounded-xl border p-4"><Skeleton className="mb-4 h-5 w-40"/><div className="grid gap-4 sm:grid-cols-2">{Array.from({length:variant==='class'?3:2},(_,i)=><div key={i} className="space-y-2"><Skeleton className="h-3 w-24"/><Skeleton className="h-5 w-32"/></div>)}</div></div><Skeleton className="mb-3 h-5 w-48"/><div className="rounded-lg border"><Rows columns={variant==='class'?9:3} rows={4}/></div></>}</Loading>
+  if(variant!=='detail')return <Loading label="Loading record details">{variant==='audit'?<div className="grid gap-4 md:grid-cols-2">{[0,1].map(i=><div key={i} className="space-y-4 rounded-lg border p-4"><Skeleton className="h-5 w-28"/>{[0,1,2,3].map(n=><Skeleton key={n} className="h-4 w-full"/>)}</div>)}</div>:<><div className="mb-5 rounded-xl border p-4"><Skeleton className="mb-4 h-5 w-40"/><div className={`grid gap-4 ${variant==='class'?'sm:grid-cols-2':'sm:grid-cols-3'}`}>{Array.from({length:variant==='class'?6:3},(_,i)=><div key={i} className="space-y-2"><Skeleton className="h-3 w-24"/><Skeleton className="h-5 w-32"/></div>)}</div></div><Skeleton className="mb-3 h-5 w-48"/><div className="rounded-lg border"><Rows columns={variant==='class'?9:3} rows={4}/></div></>}</Loading>
 
   return <Loading label="Loading record details"><div className="space-y-5"><Skeleton className="h-6 w-48"/><div className="grid gap-4 sm:grid-cols-2">{Array.from({length:6},(_,i)=><div key={i} className="space-y-2"><Skeleton className="h-3 w-20"/><Skeleton className="h-5 w-36"/></div>)}</div><div className="flex justify-end gap-2 border-t pt-5"><Skeleton className="h-9 w-20"/><Skeleton className="h-9 w-24"/></div></div></Loading>
 }
@@ -64,6 +65,7 @@ export function FeeStructuresSkeleton() {
 }
 export function RouteSkeleton({ path, root = false }: { path: string; root?: boolean }) {
   if(path.includes('dashboard')) return <DashboardSkeleton role={root?'ROOT':undefined}/>
+  if(path.includes('data-migration'))return <MigrationSkeleton/>
   if(path.includes('audit-logs')) return <TablePageSkeleton variant="audit" columns={root?7:6}/>
   if(path==='/certificates'||path==='/documents') return <TablePageSkeleton variant="certificates" columns={9}/>
   if(path.includes('data-explorer')) return <TablePageSkeleton variant="explorer" columns={6}/>

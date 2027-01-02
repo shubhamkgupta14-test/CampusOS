@@ -25,7 +25,7 @@ export function openSessionRequests() {
   pending.clear()
 }
 export function privateRequest(path: string) {
-  return path === '/auth/me' || /^\/(school|users|profile|data-explorer|audit-logs)(\/|\?|$)/.test(path) || (path.startsWith('/root/') && !path.startsWith('/root/schools/invitations/'))
+  return path === '/auth/me' || /^\/(school|users|profile|data-explorer|audit-logs|migration)(\/|\?|$)/.test(path) || (path.startsWith('/root/') && !path.startsWith('/root/schools/invitations/'))
 }
 export function trackSessionRequest(path: string, signal?: AbortSignal | null) {
   if (!privateRequest(path)) return { signal, check: () => undefined, done: () => undefined }

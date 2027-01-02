@@ -108,6 +108,7 @@ class FeePaymentAllocation(Base, UUIDPrimaryKeyMixin):
             "amount >= 0 AND discount_amount >= 0 AND amount + discount_amount > 0",
             name="ck_fee_allocation_amount",
         ),
+        CheckConstraint("component_id IS NOT NULL OR month_key IS NULL", name="ck_fee_opening_allocation"),
     )
     school_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("schools.id", ondelete="CASCADE"), index=True
@@ -115,7 +116,7 @@ class FeePaymentAllocation(Base, UUIDPrimaryKeyMixin):
     payment_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("fee_payments.id", ondelete="CASCADE"), index=True
     )
-    component_id: Mapped[uuid.UUID] = mapped_column(
+    component_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("fee_components.id", ondelete="RESTRICT"), index=True
     )
     discount_amount: Mapped[Decimal] = mapped_column(

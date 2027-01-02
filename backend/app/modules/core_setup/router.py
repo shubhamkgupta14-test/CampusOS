@@ -174,7 +174,7 @@ async def session_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess)
 @router.get('/classes/{item_id}/details')
 async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess, section_id: uuid.UUID | None = None):
     from app.modules.timetable.models import TimetableSlot
-    await tenant_item(db, SchoolClass, item_id, user.school_id)
+    school_class = await tenant_item(db, SchoolClass, item_id, user.school_id)
     if section_id:
         section = await tenant_item(db, Section, section_id, user.school_id)
         if section.class_id != item_id:
@@ -204,7 +204,8 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess, s
         entry['period'] = ', '.join(dict.fromkeys(entry['period']))
     role = getattr(user, 'role', 'GLOBAL_ADMIN')
     class_subjects=(await db.execute(select(Subject.code,Subject.name).join(ClassSubject,ClassSubject.subject_id==Subject.id).join(AcademicSession,AcademicSession.id==ClassSubject.academic_session_id).where(ClassSubject.school_id==user.school_id,ClassSubject.class_id==item_id,AcademicSession.is_active.is_(True),AcademicSession.end_date>=date.today()).order_by(Subject.code))).all()
-    return dict(class_teacher_id=str(teachers[0].id) if teachers else None, subjects=[dict(code=code,name=name) for code,name in class_subjects] if allowed(role,'subjects') else [],students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor,
+    metadata = section if section_id else school_class
+    return dict(room_label=getattr(metadata,"room_label",""), seat_limit=getattr(metadata,"seat_limit",None), class_teacher_id=str(teachers[0].id) if teachers else None, subjects=[dict(code=code,name=name) for code,name in class_subjects] if allowed(role,'subjects') else [],students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor,
         teachers=assignments if allowed(role, 'subjects') else [], timetable_assignments=list(teaching.values()) if allowed(role, 'timetable') else [])
 
 

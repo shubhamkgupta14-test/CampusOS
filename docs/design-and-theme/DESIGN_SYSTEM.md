@@ -266,3 +266,14 @@ The shared div-based Dropdown measures its anchor in useLayoutEffect and keeps t
 - Private upload history uses the `uploads` table skeleton (no generated-document action cards). Timetable teacher choices use `teacher-options`, a four-column table skeleton with no search, filters or pagination.
 
 `ProfileDocuments` composes the shared history panel and private uploads for both recipient types. `CertificatesPanel.headerActions` adds the top upload action; `beforeHistory` places recipient action cards and private-upload history above the issued table. `UploadedDocuments` supports controlled `open`/`onOpenChange` and `hideUploadButton` so the profile has a single action row.
+
+
+## Data Migration
+
+Place Data Migration in Global Admin's System navigation before Data Explorer. Use Slate white/bordered cards on the fixed canvas with local primary `#0F766E` and accent `#14B8A6`. Keep the shared shell/header and role presentation unchanged.
+
+Use a compact responsive five-step strip, target-session/download bar, workbook/per-entity upload modes, horizontal entity tabs, bounded file-drop zone, removable file rows, validation counts table and paginated row-error table. Required controls use red markers. Valid counts use emerald, errors rose, skipped-row confirmation amber. Common div Dropdown, DataTable, badges, Modal and compact buttons are reused; no native select popups.
+
+`MigrationSkeleton` matches the initial heading, step strip, session/download card and upload card. `MigrationValidationSkeleton` mirrors the preview header, four-column/four-row counts table and import footer. Completion replaces the workflow with aggregate cards, opening total and four quick links. Controls wrap on mobile/tablet, tabs and tables scroll within their containers, and import confirmation freezes the background.
+
+See [Data Migration](../phases/phase-1/DATA_MIGRATION.md) for API and field mappings. Fee collection adds a separate opening-balance amount area when an imported enrollment has opening debt; fee history includes opening amounts and its own outstanding total.

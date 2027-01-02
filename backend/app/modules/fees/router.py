@@ -7,7 +7,7 @@ from app.modules.root.models import School, SchoolModule, SchoolStatus
 from app.modules.admissions.models import Student
 from app.modules.core_setup.models import AcademicSession, SchoolClass
 from app.modules.enrollments.models import StudentEnrollment
-from app.modules.fees.models import FeeComponent, FeePayment
+from app.modules.fees.models import FeeComponent, FeePayment, FeePaymentAllocation
 from app.modules.fees.schemas import ComponentInput, CollectionInput
 from pydantic import BaseModel, Field
 from decimal import Decimal
@@ -33,7 +33,7 @@ async def fee_scope(db, school_id, session_id, class_id):
         raise HTTPException(400, str(exc)) from exc
 
 async def locked_structure(db, school_id, session_id, class_id):
-    return bool(await db.scalar(select(FeePayment.id).join(StudentEnrollment, StudentEnrollment.id == FeePayment.enrollment_id).where(FeePayment.school_id == school_id, StudentEnrollment.school_id == school_id, StudentEnrollment.academic_session_id == session_id, StudentEnrollment.class_id == class_id).limit(1)))
+    return bool(await db.scalar(select(FeePayment.id).join(StudentEnrollment, StudentEnrollment.id == FeePayment.enrollment_id).join(FeePaymentAllocation, FeePaymentAllocation.payment_id == FeePayment.id).where(FeePaymentAllocation.school_id == school_id, FeePaymentAllocation.component_id.is_not(None), FeePayment.school_id == school_id, StudentEnrollment.school_id == school_id, StudentEnrollment.academic_session_id == session_id, StudentEnrollment.class_id == class_id).limit(1)))
 
 def component_read(item, locked=False):
     return dict(id=str(item.id), academic_session_id=str(item.academic_session_id), class_id=str(item.class_id), name=item.name, kind=item.kind, amount=money(item.amount), locked=locked)

@@ -11,7 +11,7 @@ export function can(role: string | undefined, resource: string, editing = false)
 export function usePermissions(){const {user}=useAuth();const role=user?.role;const canRead=useCallback((resource:string)=>can(role,resource),[role]);const canWrite=useCallback((resource:string)=>can(role,resource,true),[role]);return {role,canRead,canWrite}}
 export function pageResource(path: string) {
  if (path === '/certificates'||path === '/documents') return 'documents'
- if (path === '/audit-logs' || path === '/data-explorer') return 'admin_tools'
+ if (path === '/audit-logs' || path === '/data-explorer' || path === '/data-migration') return 'admin_tools'
  if (path === '/sessions') return 'session_management'
  if (path.startsWith('/sessions/rollover')) return 'promotion'
  if (path.startsWith('/fees/structures')) return 'fee_structures'

@@ -3,6 +3,8 @@ import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/r
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {MemoryRouter} from 'react-router-dom'
 import {chooseDropdown} from '../../components/ui/dropdownTest'
+import {SetupDetails} from './SetupDetails'
+import {SubjectDetails} from './SubjectDetails'
 import {RoleDashboard} from './RoleDashboard'
 import {BulkIdCardsModal} from '../certificates/BulkIdCardsModal'
 import {FeeStructuresPage} from '../fees/FeeStructuresPage'
@@ -55,4 +57,16 @@ it('fee structure creation sends the common scope once with all added rows',asyn
  await waitFor(()=>expect(mocks.api.mock.calls.some(([path])=>path==='/school/fees/components/batch')).toBe(true))
  const body=JSON.parse(mocks.api.mock.calls.find(([path])=>path==='/school/fees/components/batch')![1].body)
  expect(body).toEqual({academic_session_id:'session',class_id:'five',components:[{name:'Tuition',kind:'MONTHLY',amount:'150'},{name:'Exam',kind:'OTHER',amount:'50'}]})
+})
+
+it('shows imported room and capacity in the class detail modal',async()=>{
+ mocks.api.mockResolvedValue({students:2,class_teacher:null,monitor:null,room_label:'Room 101',seat_limit:40,subjects:[{code:'MATH',name:'Mathematics'}],timetable_assignments:[]})
+ render(<SetupDetails resource="classes" id="five" sectionId="five-a"/>)
+ expect(await screen.findByText('Room 101')).toBeTruthy()
+ expect(screen.getByText('40')).toBeTruthy()
+})
+it('shows imported subject category in subject details',async()=>{
+ mocks.api.mockResolvedValue({code:'SPORTS',category:'ACTIVITY',teacher_count:0,teachers:[]})
+ render(<SubjectDetails id="sports"/>)
+ expect(await screen.findByText('ACTIVITY')).toBeTruthy()
 })

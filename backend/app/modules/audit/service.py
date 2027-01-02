@@ -89,6 +89,8 @@ def audit(db, user, module, action, summary, school_code='Platform', changes=Non
 
 @event.listens_for(Session, 'before_flush')
 def record_changes(session, context, instances):
+    if session.info.get('bulk_migration'):
+        return
     actor = session.info.get('audit_actor')
     if not actor:
         return
