@@ -108,6 +108,8 @@ async def delete_school(db: AsyncSession, school: School) -> None:
         audit(db,actor,'Schools','DELETE',f'Deleted school {school.name} ({school.school_code})',school.school_code)
     await db.execute(delete(School).where(School.id == school.id))
     await db.commit()
+    from app.modules.uploads.storage import remove_school_files
+    await remove_school_files(school_id)
     try:
         await clear_school_cache(school_id)
     except Exception:
@@ -115,12 +117,16 @@ async def delete_school(db: AsyncSession, school: School) -> None:
 
 
 async def delete_all_schools(db: AsyncSession) -> None:
+    from app.modules.uploads.storage import remove_school_files
+    school_ids = (await db.scalars(select(School.id))).all()
     actor=db.info.get('audit_actor')
     if actor:
         from app.modules.audit.service import audit
         audit(db,actor,'Schools','DELETE','Deleted all schools')
     await db.execute(delete(School))
     await db.commit()
+    for school_id in school_ids:
+        await remove_school_files(school_id)
     try:
         await clear_school_cache("*")
     except Exception:

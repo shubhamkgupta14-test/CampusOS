@@ -1,3 +1,4 @@
+import { FieldLabel } from './FieldLabel'
 import { Badge } from './Badge'
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
@@ -50,5 +51,5 @@ export function FilterPanel({ children, active = 0, onClear, onApply }: { childr
 }
 
 export function MultiFilter({ label, value, options, onChange }: { label: string; value: string[]; options: { id: string; name: string }[]; onChange: (value: string[]) => void }) {
-  return <fieldset><legend className="mb-2 text-xs font-semibold text-slate-600">{label}</legend><div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2">{options.map((option) => <label key={option.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={value.includes(option.id)} onChange={(event) => onChange(event.target.checked ? [...value, option.id] : value.filter((item) => item !== option.id))} />{option.name}</label>)}{!options.length && <p className="p-2 text-xs text-slate-400">No options available.</p>}</div></fieldset>
+  return <fieldset><legend className="mb-2 text-xs font-semibold text-slate-600">{label}</legend><div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2">{options.map((option) => <FieldLabel key={option.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={value.includes(option.id)} onChange={(event) => onChange(event.target.checked ? [...value, option.id] : value.filter((item) => item !== option.id))} />{option.name}</FieldLabel>)}{!options.length && <p className="p-2 text-xs text-slate-400">No options available.</p>}</div></fieldset>
 }

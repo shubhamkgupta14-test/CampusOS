@@ -42,7 +42,7 @@ describe('Basic RBAC shared shell', () => {
   const expected: Record<string, string[]> = {
    GLOBAL_ADMIN: ['Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable','Settings'],
    CLASS_TEACHER: ['Teachers','Fees','Events & Holidays','Dashboard','Sessions','Classes','Subjects','Attendance','Students','Timetable'],
-   OFFICE_CLERK: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Students'],
+   OFFICE_CLERK: ['Fees','Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Students'],
    FEE_COLLECTOR: ['Events & Holidays','Dashboard','Sessions','Classes','Fees','Students'],
    ACADEMIC_CONTROLLER: ['Fees','Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Attendance','Students','Timetable'],
    VIEWER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable'],

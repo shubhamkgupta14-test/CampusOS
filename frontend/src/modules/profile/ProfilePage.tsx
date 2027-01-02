@@ -1,3 +1,4 @@
+import { FieldLabel } from '../../components/ui/FieldLabel'
 import { FormSettingsSkeleton, DrawerSkeleton } from '../../components/ui/PageSkeletons'
 import { roleLabel } from '../../core/permissions'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -71,7 +72,7 @@ function MfaSection({ mfa, setup, setupStep, setSetupStep, passwordAction, actio
 function RecoveryCodes({ codes, copied, onCopy, onDone }: { codes: string[]; copied: boolean; onCopy: () => void; onDone: () => void }) { return <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-amber-900">Save your recovery codes</h3><p className="mt-1 text-xs text-amber-800">These codes are shown once. Store them somewhere safe.</p></div><div className="flex gap-2"><Button size="sm" variant="secondary" onClick={onCopy}>{copied ? 'Copied' : 'Copy codes'}</Button><Button size="sm" onClick={onDone}>Yes, I copied</Button></div></div><div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-white p-3 font-mono text-sm text-slate-700">{codes.map((code) => <span key={code}>{code}</span>)}</div></div> }
 function SectionHeading({ title, description }: { title: string; description: string }) { return <div className="mb-5 border-b border-slate-100 pb-4"><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-sm text-slate-500">{description}</p></div> }
 function EmptySection() { return <><SectionHeading title="Notifications" description="Notification preferences will be available in a future release." /><div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">Notification controls are coming soon.</div></> }
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block text-xs font-medium text-slate-600">{label}<div className="mt-1">{children}</div></label> }
+function Field({ label, children }: { label: string; children: React.ReactNode }) { return <FieldLabel className="block text-xs font-medium text-slate-600">{label}<div className="mt-1">{children}</div></FieldLabel> }
 
 
 

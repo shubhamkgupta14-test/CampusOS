@@ -19,3 +19,9 @@ frontend/dist/
 frontend/vite.config.js
 frontend/vite.config.d.ts
 *.log
+
+# Private uploaded school documents
+backend/storage/
+
+# Browser verification artifacts
+frontend/.responsive-artifacts/

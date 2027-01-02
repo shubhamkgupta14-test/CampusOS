@@ -11,7 +11,9 @@ export class ApiError extends Error {
 
 type ApiRequestInit = RequestInit & { suppressToast?: boolean }
 
-export async function api<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
+export async function api<T>(path: string, init: ApiRequestInit = {}): Promise<T> { return request<T>(path,init,false) }
+export async function apiBlob(path:string,init:ApiRequestInit={}):Promise<Blob>{return request<Blob>(path,init,true)}
+async function request<T>(path:string,init:ApiRequestInit,blob:boolean):Promise<T>{
   const { suppressToast, ...requestInit } = init
   const tracked = trackSessionRequest(path, requestInit.signal)
   try {
@@ -23,7 +25,7 @@ export async function api<T>(path: string, init: ApiRequestInit = {}): Promise<T
         ...requestInit,
         signal: tracked.signal,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...init.headers },
+        headers: { ...(requestInit.body instanceof FormData ? {} : {'Content-Type':'application/json'}), ...init.headers },
       })
     } catch (error) {
       tracked.check()
@@ -41,7 +43,7 @@ export async function api<T>(path: string, init: ApiRequestInit = {}): Promise<T
       throw new ApiError(response.status, message, body.detail)
     }
     if (response.status === 204) return undefined as T
-    const body = await response.json() as T
+    const body = (blob ? await response.blob() : await response.json()) as T
     tracked.check()
     return body
   } finally { tracked.done() }

@@ -97,6 +97,8 @@ async def update_account(user_id: uuid.UUID, payload: AccountUpdate, db: DbSessi
     if payload.role != current_role:
         raise HTTPException(409, detail={'code': 'ROLE_IMMUTABLE', 'message': 'A user role cannot be changed after creation.'})
     await check_slot(db, admin.school_id, current_role, exclude=user.id)
+    if user.is_active != payload.is_active or payload.password:
+        user.session_version += 1
     user.full_name, user.email, user.is_active = payload.full_name, str(payload.email).lower(), payload.is_active
     if payload.password:
         user.password_hash = hash_password(payload.password)

@@ -418,6 +418,11 @@ async def main():
                     f'/api/v1/users/{viewer["id"]}', headers=admin, json=edit
                 )
             ).status_code == 200
+            # Reactivation does not revive a previously issued session.
+            assert (await client.get('/api/v1/auth/me',headers=headers['VIEWER'])).status_code==401
+            async with SessionLocal() as db:
+                refreshed = await db.get(User,uuid.UUID(viewer['id']))
+                headers['VIEWER']={'Authorization':'Bearer '+create_access_token(user_id=viewer['id'],role='VIEWER',school_id=str(ids['school']),session_version=refreshed.session_version)}
             for role in ["GLOBAL_ADMIN", "ROOT", "CUSTOM_ADMIN"]:
                 assert (await create(role)).status_code == 403
             spoofed = token(accounts["CLASS_TEACHER"]["id"], "GLOBAL_ADMIN")
@@ -574,7 +579,7 @@ async def main():
                     headers=credentials,
                 )
                 assert receipt.status_code == (
-                    200 if role in {"GLOBAL_ADMIN", "FEE_COLLECTOR", "VIEWER", "CLASS_TEACHER", "ACADEMIC_CONTROLLER"} else 403
+                    200 if role in {"GLOBAL_ADMIN", "FEE_COLLECTOR", "VIEWER", "CLASS_TEACHER", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"} else 403
                 )
             subject = await client.post(
                 "/api/v1/school/setup/subjects",
@@ -1118,10 +1123,7 @@ async def main():
                 ).json()
                 assert dashboard["role"] == role
                 if role == "OFFICE_CLERK":
-                    assert dashboard["fees"]["annual"] == {
-                        "collected": "0.00",
-                        "due": "0.00",
-                    }
+                    assert dashboard["fees_enabled"]
                 if role == "FEE_COLLECTOR":
                     assert dashboard["today_collected"] == "50.00"
             other = token(ids["other_admin"], "GLOBAL_ADMIN", ids["foreign"])
@@ -1393,6 +1395,8 @@ async def main():
             ).json()["total"] >= 1
             from scripts.verify_operational_updates import verify_operational_updates
             await verify_operational_updates(client, headers, ids, today)
+            from scripts.verify_secure_documents_and_results import verify_secure_documents_and_results
+            await verify_secure_documents_and_results(client, headers, ids, root_headers)
             root_removed = await client.delete(
                 "/api/v1/audit-logs",
                 headers=root_headers,
@@ -1415,6 +1419,9 @@ async def main():
                 delete(School).where(School.id.in_([ids["school"], ids["foreign"]]))
             )
             await db.commit()
+        from app.modules.uploads.storage import remove_school_files
+        for school_id in [ids['school'],ids['foreign']]:
+            await remove_school_files(school_id)
         await engine.dispose()
 
 

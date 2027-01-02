@@ -9,6 +9,7 @@ STAFF_ROLES = (
 )
 SCHOOL_ROLES = ("GLOBAL_ADMIN", *STAFF_ROLES)
 RESOURCES = {
+    "document_uploads",
     "dashboard",
     "sessions",
     "classes",
@@ -59,6 +60,7 @@ READ = {
         "sessions",
         "subjects",
         "fee_structures",
+        "fees",
         "teacher_profile",
         "events",
         "documents",
@@ -170,6 +172,8 @@ def request_resource(path, method):
     area = parts[1] if len(parts) > 1 else ""
     if area in {"settings", "theme"}:
         return "settings"
+    if area == "uploaded-documents":
+        return "document_uploads"
     if area == "certificates":
         return "documents" if method in {"GET", "HEAD"} else "document_issuance"
     if area == "setup":
@@ -241,3 +245,8 @@ def can_read_document(role, certificate_type):
         if role == "FEE_COLLECTOR"
         else False
     )
+
+# Uploaded identity files are more restricted than generated certificate history.
+for _role in ('OFFICE_CLERK', 'ACADEMIC_CONTROLLER'):
+    READ[_role].add('document_uploads')
+    WRITE[_role].add('document_uploads')

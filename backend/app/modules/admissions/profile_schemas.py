@@ -58,7 +58,7 @@ class EnrollmentProfile(StudentProfileFields):
     father_name: Name
     father_aadhaar: Aadhaar
     mother_name: Name
-    mother_aadhaar: Aadhaar
+    mother_aadhaar: Aadhaar | None = None
     emergency_contact_name: Name
     emergency_contact_phone: Phone
 
@@ -94,3 +94,30 @@ class ResultInput(BaseModel):
 
 class AcademicRemarks(BaseModel):
     remarks: str = Field(max_length=1000)
+
+
+class AssessmentRow(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    subject_id: uuid.UUID
+    maximum_marks: Decimal = Field(gt=0, max_digits=7, decimal_places=2, allow_inf_nan=False)
+    marks_obtained: Decimal = Field(ge=0, max_digits=7, decimal_places=2, allow_inf_nan=False)
+    remarks: str = Field(default='', max_length=1000)
+
+    @model_validator(mode='after')
+    def valid_marks(self):
+        if self.marks_obtained > self.maximum_marks:
+            raise ValueError('Marks obtained cannot exceed maximum marks')
+        return self
+
+
+class AssessmentInput(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    enrollment_id: uuid.UUID
+    assessment_name: str = Field(min_length=2, max_length=80)
+    results: list[AssessmentRow] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode='after')
+    def distinct_subjects(self):
+        if len({row.subject_id for row in self.results}) != len(self.results):
+            raise ValueError('Enter each subject once')
+        return self

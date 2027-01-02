@@ -19,8 +19,8 @@ async def ensure_allowed(key: str) -> None:
     except HTTPException:
         raise
     except Exception:
-        # Authentication remains available if Redis is temporarily unavailable.
-        return
+        if get_settings().app_env != 'development':
+            raise HTTPException(503, 'Sign-in protection is temporarily unavailable') from None
 
 
 async def record_failure(key: str) -> None:
@@ -29,7 +29,8 @@ async def record_failure(key: str) -> None:
         if count == 1:
             await redis_client.expire(key, get_settings().auth_rate_limit_window_seconds)
     except Exception:
-        return
+        if get_settings().app_env != 'development':
+            raise HTTPException(503, 'Sign-in protection is temporarily unavailable') from None
 
 
 async def clear_failures(key: str) -> None:

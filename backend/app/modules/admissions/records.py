@@ -10,14 +10,14 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.deps import DbSession, SchoolAccess
 from app.modules.admissions.models import Student, StudentResult
-from app.modules.admissions.profile_schemas import AcademicRemarks, EnrollmentProfile, ResultInput, StudentProfileUpdate
+from app.modules.admissions.profile_schemas import AcademicRemarks, EnrollmentProfile, ResultInput, StudentProfileUpdate, AssessmentInput
 from app.modules.admissions.router import display_status, student_or_404
-from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject
+from app.modules.core_setup.models import AcademicSession, SchoolClass, Section, Subject, ClassSubject
 from app.modules.enrollments.models import StudentEnrollment, PromotionAction
 from app.modules.root.models import School
 
 router = APIRouter(prefix='/school/students', tags=['Student records'])
-REQUIRED_PROFILE = ('aadhaar', 'father_name', 'father_aadhaar', 'mother_name', 'mother_aadhaar', 'emergency_contact_name', 'emergency_contact_phone')
+REQUIRED_PROFILE = ('aadhaar', 'father_name', 'father_aadhaar', 'mother_name', 'emergency_contact_name', 'emergency_contact_phone')
 
 
 async def student_enrollments(db, school_id, student_id):
@@ -126,7 +126,8 @@ async def edit_result(student_id: uuid.UUID, result_id: uuid.UUID, payload: Resu
 
 
 async def save_result(student_id, payload, db, user, result_id=None):
-    await owned_enrollment(student_id, payload.enrollment_id, db, user)
+    enrollment = await owned_enrollment(student_id, payload.enrollment_id, db, user)
+    await require_class_subjects(db, user.school_id, enrollment, {payload.subject_id})
     if not await db.scalar(select(Subject.id).where(Subject.id == payload.subject_id, Subject.school_id == user.school_id)):
         raise HTTPException(404, 'Subject not found')
     if result_id:
@@ -157,3 +158,36 @@ async def delete_result(student_id: uuid.UUID, result_id: uuid.UUID, db: DbSessi
     await db.delete(await owned_result(student_id, result_id, db, user))
     await db.commit()
     return Response(status_code=204)
+
+
+async def require_class_subjects(db, school_id, enrollment, requested):
+    assigned = set((await db.scalars(select(ClassSubject.subject_id).where(ClassSubject.school_id == school_id, ClassSubject.academic_session_id == enrollment.academic_session_id, ClassSubject.class_id == enrollment.class_id))).all())
+    if not assigned or not requested.issubset(assigned):
+        raise HTTPException(422, 'Results must use subjects assigned to this class and session')
+    return assigned
+
+
+@router.get('/{student_id}/results/entry')
+async def result_entry(student_id: uuid.UUID, enrollment_id: uuid.UUID, db: DbSession, user: SchoolAccess):
+    enrollment = await owned_enrollment(student_id, enrollment_id, db, user)
+    subjects = (await db.execute(select(Subject.id, Subject.name, Subject.code).join(ClassSubject, ClassSubject.subject_id == Subject.id).where(Subject.school_id == user.school_id, ClassSubject.school_id == user.school_id, ClassSubject.class_id == enrollment.class_id, ClassSubject.academic_session_id == enrollment.academic_session_id).order_by(Subject.name))).all()
+    return {'subjects': [dict(id=str(id), name=name, code=code) for id, name, code in subjects]}
+
+
+@router.post('/{student_id}/results/batch')
+async def save_assessment(student_id: uuid.UUID, payload: AssessmentInput, db: DbSession, user: SchoolAccess):
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    enrollment = await owned_enrollment(student_id, payload.enrollment_id, db, user)
+    subject_ids = {row.subject_id for row in payload.results}
+    assigned = await require_class_subjects(db, user.school_id, enrollment, subject_ids)
+    if assigned != subject_ids:
+        raise HTTPException(422, 'Enter one result for every subject assigned to this class')
+    existing = {row.subject_id: row for row in (await db.scalars(select(StudentResult).where(StudentResult.school_id == user.school_id, StudentResult.enrollment_id == enrollment.id, StudentResult.assessment_name == payload.assessment_name))).all()}
+    for row in payload.results:
+        item = existing.get(row.subject_id)
+        if item:
+            item.maximum_marks, item.marks_obtained, item.remarks = row.maximum_marks, row.marks_obtained, row.remarks
+        else:
+            db.add(StudentResult(school_id=user.school_id, enrollment_id=enrollment.id, assessment_name=payload.assessment_name, **row.model_dump()))
+    await db.commit()
+    return {'saved': len(payload.results)}

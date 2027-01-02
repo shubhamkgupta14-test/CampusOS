@@ -34,10 +34,18 @@ async def get_current_user(
         user_id = uuid.UUID(payload["sub"])
     except (jwt.InvalidTokenError, KeyError, ValueError) as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from exc
+    from app.core.session_tokens import require_live_session
+    await require_live_session(token)
     user = await db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account is unavailable")
-    if payload.get("mfa_setup_required") and not user.mfa_enabled and not (
+    if payload.get("sv", 0) != getattr(user, "session_version", 0):
+        raise HTTPException(401, "Session has ended. Sign in again")
+    password_required = bool(user.must_set_password and get_settings().force_first_login_password_set)
+    if password_required and not (request.url.path.startswith("/api/v1/profile") or request.url.path in {"/api/v1/auth/me", "/api/v1/auth/logout"}):
+        raise HTTPException(403, "Set your permanent password to continue")
+    mfa_setup_required = not user.mfa_enabled and (bool(payload.get("mfa_setup_required")) or get_settings().app_env != 'development')
+    if mfa_setup_required and not (
         request.url.path.startswith("/api/v1/profile") or request.url.path in {"/api/v1/auth/me", "/api/v1/auth/logout"}
     ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Complete MFA setup to continue")
@@ -52,7 +60,7 @@ async def get_current_user(
             raise HTTPException(403, 'This school role is unavailable')
     if hasattr(db, 'info'):
         db.info['audit_actor'] = AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name)
-    return AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name, bool(payload.get("mfa_setup_required")))
+    return AuthenticatedUser(user.id, user.school_id, role, user.email, user.full_name, mfa_setup_required, password_required)
 
 
 CurrentUserDep = Annotated[AuthenticatedUser, Depends(get_current_user)]

@@ -1,11 +1,11 @@
 import { AppShell } from './AppShell'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { can, pageResource, staffRoles, type Role } from './permissions'
 import { Navigate, useLocation } from 'react-router-dom'
 import { api } from './apiClient'
 import { closeSessionRequests, openSessionRequests, trackLogout } from './sessionRequests'
 
-export type User = { id: string; school_id: string | null; email: string; full_name: string; role: Role }
+export type User = { id: string; school_id: string | null; email: string; full_name: string; role: Role; must_set_password?:boolean; mfa_setup_required?:boolean }
 type AuthValue = { user: User | null; loading: boolean; login: () => Promise<User>; logout: () => void }
 const AuthContext = createContext<AuthValue | null>(null)
 
@@ -25,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     return () => { version.current += 1; controller.abort() }
   }, [])
-  async function login() {
+  const login = useCallback(async () => {
     await loggingOut.current
     const current = ++version.current
     openSessionRequests()
@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (current === version.current) { setUser(null); setLoading(false) }
       throw error
     }
-  }
+  }, [])
   function logout() {
     if (loggingOut.current) return
     version.current += 1
@@ -55,6 +55,8 @@ export function ProtectedRoute({ role, children }: { role: User['role']; childre
   const { pathname } = useLocation()
   if (loading) return <AppShell root={role === 'ROOT'} loading />
   if (!user || (role === 'ROOT' ? user.role !== 'ROOT' : user.role !== 'GLOBAL_ADMIN' && !staffRoles.includes(user.role as typeof staffRoles[number]))) return <Navigate to={role === 'ROOT' ? '/root/login' : '/login'} replace />
+  if(user.must_set_password)return <Navigate to="/setup/password" replace/>
+  if(user.mfa_setup_required)return <Navigate to="/setup/mfa" replace/>
   if (role !== 'ROOT' && pageResource(pathname) !== 'self' && !can(user.role, pageResource(pathname))) return <section className="rounded-xl border bg-white p-6"><h1 className="text-base font-semibold">Access denied</h1><p className="mt-2 text-sm text-slate-500">Your role does not have access to this page.</p></section>
   return children
 }

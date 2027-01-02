@@ -20,8 +20,8 @@ class ProfileUpdate(BaseModel):
 
 
 class PasswordUpdate(BaseModel):
-    current_password: str = Field(min_length=8)
-    new_password: str = Field(min_length=8)
+    current_password: str = Field(min_length=8,max_length=128)
+    new_password: str = Field(min_length=8,max_length=128)
 
 
 class MfaStatus(BaseModel):
@@ -30,7 +30,7 @@ class MfaStatus(BaseModel):
 
 
 class MfaPasswordRequest(BaseModel):
-    password: str | None = Field(default=None, min_length=8)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
 class MfaSetupResponse(MfaStatus):
@@ -50,3 +50,7 @@ class MfaEnableResponse(MfaStatus):
 class RecoveryCodesResponse(BaseModel):
     recovery_codes: list[str]
 
+
+
+class InitialPassword(BaseModel):
+    new_password: str = Field(min_length=8,max_length=128)

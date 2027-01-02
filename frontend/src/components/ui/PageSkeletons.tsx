@@ -5,18 +5,18 @@ function Loading({ label, children }: { label: string; children: ReactNode }) {
   return <div role="status" aria-label={label} aria-busy="true" className="space-y-5"><span className="sr-only">{label}</span><div aria-hidden="true">{children}</div></div>
 }
 function Header() {
-  return <div className="mb-5 flex min-h-[52px] items-start justify-between gap-3"><div className="space-y-2"><Skeleton className="h-7 w-48"/><Skeleton className="h-4 w-72 max-w-full"/></div><Skeleton className="h-9 w-28"/></div>
+  return <div className="mb-5 flex min-h-[52px] min-w-0 flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1 space-y-2"><Skeleton className="h-7 w-48 max-w-full"/><Skeleton className="h-4 w-72 max-w-full"/></div><Skeleton className="h-9 w-28"/></div>
 }
 function Cards({ count = 4 }: { count?: number }) {
   return <div className={`mb-5 grid grid-cols-2 gap-3 ${count===2?'lg:grid-cols-2':count===3?'lg:grid-cols-3':count===5?'md:grid-cols-5':count===6?'md:grid-cols-3 xl:grid-cols-6':'lg:grid-cols-4'}`}>{Array.from({length:count},(_,i)=><div key={i} className="h-[104px] space-y-2 rounded-xl border border-slate-200 bg-white p-4"><div className="flex justify-between"><Skeleton className="h-4 w-24"/><Skeleton className="h-8 w-8 rounded-lg"/></div><Skeleton className="h-7 w-16"/></div>)}</div>
 }
 function Toolbar({ search = true, controls = 0 }: { search?: boolean; controls?: number }) {
-  return <div className="flex min-h-[92px] flex-wrap items-end gap-3 border-b p-4">{search&&<div className="min-w-[240px] max-w-sm flex-1 space-y-1"><Skeleton className="h-3 w-14"/><Skeleton className="h-10 w-full"/></div>}{Array.from({length:controls},(_,i)=><div key={i} className="min-w-[180px] space-y-1"><Skeleton className="h-3 w-16"/><Skeleton className="h-10 w-full"/></div>)}<Skeleton className="ml-auto h-9 w-20"/></div>
+  return <div className="flex min-h-[92px] flex-wrap items-end gap-3 border-b p-4">{search&&<div className="w-full min-w-0 flex-1 sm:min-w-[240px] sm:max-w-sm space-y-1"><Skeleton className="h-3 w-14"/><Skeleton className="h-10 w-full"/></div>}{Array.from({length:controls},(_,i)=><div key={i} className="w-full min-w-0 space-y-1 sm:w-auto sm:min-w-[180px]"><Skeleton className="h-3 w-16"/><Skeleton className="h-10 w-full"/></div>)}<Skeleton className="ml-auto h-9 w-20"/></div>
 }
 function Rows({ columns, rows, sticky = false }: { columns: number; rows: number; sticky?: boolean }) {
   return <div className="overflow-x-auto"><div style={{minWidth:sticky?Math.max(1000,columns*120):columns*100}}><div className="flex h-[37px] items-center gap-5 border-b bg-slate-50 px-4">{Array.from({length:columns},(_,i)=><Skeleton key={i} className="h-3 flex-1"/>)}</div>{Array.from({length:rows},(_,r)=><div key={r} className="flex h-[45px] items-center gap-5 border-b px-4 last:border-0">{Array.from({length:columns},(_,c)=><div key={c} className={`flex-1 ${sticky&&c===0?'sticky left-0 bg-white':''}`}><Skeleton className={`h-4 ${c===0?'w-4/5':'w-3/5'}`}/></div>)}</div>)}</div></div>
 }
-function Footer() { return <div className="flex h-[57px] items-center justify-between border-t p-3"><Skeleton className="h-4 w-28"/><Skeleton className="h-8 w-20"/><Skeleton className="h-8 w-40"/></div> }
+function Footer() { return <div className="flex min-h-[57px] flex-wrap items-center justify-between gap-3 border-t p-3"><Skeleton className="h-4 w-28"/><Skeleton className="h-8 w-20"/><Skeleton className="h-8 w-40"/></div> }
 export function TablePageSkeleton({ columns = 5, rows = 8, variant = 'table', header = true }: { columns?: number; rows?: number; variant?: 'table'|'classes'|'subjects'|'admissions'|'audit'|'explorer'|'documents'|'sessions'|'students'|'teachers'|'events'|'certificates'; header?: boolean }) {
   return <Loading label={`Loading ${variant==='table'?'records':variant}`}>
     {header&&<Header/>}{variant==='classes'&&<Cards count={2}/>} {variant==='admissions'&&<Cards count={5}/>}

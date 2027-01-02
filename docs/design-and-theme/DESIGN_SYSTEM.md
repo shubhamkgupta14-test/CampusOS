@@ -242,3 +242,15 @@ The shared div-based Dropdown measures its anchor in useLayoutEffect and keeps t
 - Student and teacher attendance correction confirmation adds a required reason textarea only for existing marks that change. Disable Confirm until a valid reason is entered. Keep Save disabled until records change.
 - Document recipients use searchable div dropdowns with both name and human-readable ID. Bulk ID generation offers Students/Teachers and explicit class/section checkbox multi-selects, Select all/Clear all, orientation and optional identity QR. Continue using true-size CR80 HTML/CSS cards, cut lines and gaps on A4 sheets. Every generated card enters frozen document history.
 - Update dashboard, settings, class and document skeletons with the corresponding layout. Keep AppShell visible throughout loading; skeletons remain within content/modals.
+
+
+## Responsive forms, assessment entry and private attachments
+
+- Every required control uses `FieldLabel` and native `required` (or `aria-required`). Render one rose `*`, preserve the accessible field name, and leave optional/disabled fields unmarked. Mother Aadhaar is optional. Keep explicit existing stars single.
+- Keep the 56px shared header visible. Show the role beside the page name; omit the role beneath the profile name. Use the persistent sidebar from `lg`; below it use a focus-trapped drawer, dismissible by backdrop/Escape, with background scrolling frozen.
+- Page actions wrap; filters and pagination stack on narrow screens. Tabs scroll horizontally within their container. Inputs, labels and fieldsets must shrink within their cards. Registers/tables have their own horizontal scrolling; the page itself must not overflow.
+- Modal panels use dynamic viewport height, internal vertical scrolling and responsive padding. Forms default to one column, expand at `sm`, and preserve print-only physical dimensions. File inputs must fit their container. Coarse-pointer controls use readable 16px inputs and at least 44px height.
+- Assessment entry places Assessment at the top, followed by the class's full subject list. Each row has Maximum, Obtained and optional Remarks (presets plus Other). Mobile uses labeled subject cards; desktop aligns columns. Saving an existing assessment asks for confirmation. Its skeleton mirrors the assessment selector and subject rows.
+- Fee component modal places common Session/Class side by side from `sm`, then repeatable component rows. Teacher creation includes a searchable teaching-subject picker.
+- Student/Teacher Documents includes a separate private Uploaded documents section for Global Admin, Office and Academic. Upload uses a compact titled/category/file modal; removal uses the shared confirmation. Loading uses a documents-table skeleton; failure stays inside that section. Generated certificate history remains separate.
+- Update page-specific skeletons whenever page geometry changes. Verify the production build at 320, 375, 768, 1024 and 1440px, including role dashboards, detail tabs, navigation drawers and open modals. Run `npm --prefix frontend run test:responsive` after building (Chromium required; `BROWSER_BIN` can select the browser).

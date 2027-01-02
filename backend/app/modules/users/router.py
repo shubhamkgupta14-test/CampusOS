@@ -91,7 +91,7 @@ async def teacher_details(teacher_id: uuid.UUID, db: DbSession, user: SchoolAcce
 @router.post("", response_model=TeacherRead, status_code=201)
 async def add_teacher(payload: TeacherCreate, db: DbSession, user: SchoolAccess):
     school = await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
-    if getattr(user, 'role', 'GLOBAL_ADMIN') == 'OFFICE_CLERK' and (payload.subject_ids or payload.assigned_class_id or payload.eligible_class_ids or payload.eligible_class_sections):
+    if getattr(user, 'role', 'GLOBAL_ADMIN') == 'OFFICE_CLERK' and (payload.assigned_class_id or payload.eligible_class_ids or payload.eligible_class_sections):
         raise HTTPException(403, 'Office clerks can create teacher information, not teaching assignments')
     await validate_links(payload, db, user.school_id)
     if payload.assigned_section_id and await db.scalar(select(Teacher.id).where(Teacher.school_id == user.school_id, Teacher.assigned_section_id == payload.assigned_section_id).limit(1)):
@@ -178,6 +178,9 @@ async def edit_teacher(teacher_id: uuid.UUID, payload: TeacherCreate, db: DbSess
 @router.delete("/{teacher_id}", status_code=204)
 async def remove_teacher(teacher_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    from app.modules.uploads.models import UploadedDocument
+    if await db.scalar(select(UploadedDocument.id).where(UploadedDocument.school_id == user.school_id, UploadedDocument.teacher_id == teacher_id).limit(1)):
+        raise HTTPException(409, 'Remove uploaded documents before deleting this record')
     if await db.scalar(select(Certificate.id).where(Certificate.school_id==user.school_id,Certificate.teacher_id==teacher_id).limit(1)):
         raise HTTPException(409,'This teacher has issued certificates and cannot be permanently deleted')
     if await db.scalar(select(TeacherDocument.id).where(TeacherDocument.school_id == user.school_id, TeacherDocument.teacher_id == teacher_id).limit(1)):

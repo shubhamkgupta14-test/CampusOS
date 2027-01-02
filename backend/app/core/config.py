@@ -12,6 +12,10 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
+    document_storage_dir: Path = BACKEND_DIR / "storage" / "documents"
+    document_upload_max_mb: int = Field(default=10, ge=1, le=25)
+    document_storage_quota_mb: int = Field(default=500, ge=10, le=10000)
+
     app_env: Literal["development", "test", "production"] = "development"
     backend_host: str = "0.0.0.0"
     backend_port: int = 8000

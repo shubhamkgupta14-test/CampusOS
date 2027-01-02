@@ -9,7 +9,7 @@ def profile():
         mother_name='Verification Mother', mother_aadhaar='900000000003', emergency_contact_name='Verification Contact', emergency_contact_phone='9999999999')
 
 
-@pytest.mark.parametrize('field', ['aadhaar', 'father_name', 'father_aadhaar', 'mother_name', 'mother_aadhaar', 'emergency_contact_name', 'emergency_contact_phone'])
+@pytest.mark.parametrize('field', ['aadhaar', 'father_name', 'father_aadhaar', 'mother_name', 'emergency_contact_name', 'emergency_contact_phone'])
 def test_final_enrollment_requires_family_and_emergency_details(field):
     data = profile()
     data.pop(field)
@@ -39,3 +39,11 @@ def test_student_and_parent_aadhaar_are_distinct():
 def test_invalid_subject_scores_are_rejected(obtained, maximum):
     with pytest.raises(ValidationError):
         ResultInput(enrollment_id=uuid.uuid4(), subject_id=uuid.uuid4(), assessment_name='Annual exam', marks_obtained=obtained, maximum_marks=maximum)
+
+
+def test_mother_aadhaar_is_optional_but_supplied_value_is_validated():
+    data=profile()
+    data.pop('mother_aadhaar')
+    assert EnrollmentProfile.model_validate(data).mother_aadhaar is None
+    with pytest.raises(ValidationError):
+        EnrollmentProfile.model_validate({**data,'mother_aadhaar':'123'})

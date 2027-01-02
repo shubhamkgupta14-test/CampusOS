@@ -1,3 +1,5 @@
+from app.core.request_security import RequestSecurity
+from app.modules.uploads.router import router as uploads_router
 from app.modules.certificates.router import router as certificates_router
 from app.modules.core_setup.class_subjects import router as class_subjects_router
 from app.modules.core_setup.overview import router as overview_router
@@ -44,6 +46,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="CampusOS API", version="0.1.0", lifespan=lifespan)
+app.include_router(uploads_router, prefix='/api/v1')
 app.include_router(certificates_router, prefix='/api/v1')
 app.include_router(audit_router, prefix='/api/v1')
 app.include_router(explorer_router, prefix='/api/v1')
@@ -63,6 +66,7 @@ app.include_router(teacher_documents_router, prefix='/api/v1')
 app.include_router(dashboard_router, prefix='/api/v1')
 app.include_router(accounts_router, prefix='/api/v1')
 app.include_router(school_context_router, prefix='/api/v1')
+app.add_middleware(RequestSecurity)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,

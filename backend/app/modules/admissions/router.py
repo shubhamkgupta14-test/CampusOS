@@ -105,6 +105,9 @@ async def edit_student(student_id: uuid.UUID, payload: StudentCreate, db: DbSess
 @router.delete("/{student_id}", status_code=204)
 async def remove_student(student_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    from app.modules.uploads.models import UploadedDocument
+    if await db.scalar(select(UploadedDocument.id).where(UploadedDocument.school_id == user.school_id, UploadedDocument.student_id == student_id).limit(1)):
+        raise HTTPException(409, 'Remove uploaded documents before deleting this record')
     student = await student_or_404(db, student_id, user.school_id)
     if await db.scalar(select(FeePayment.id).where(FeePayment.school_id == user.school_id, FeePayment.student_id == student.id).limit(1)):
         raise HTTPException(409, 'This student has fee receipts and cannot be permanently deleted')

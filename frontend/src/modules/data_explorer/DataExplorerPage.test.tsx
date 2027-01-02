@@ -22,6 +22,6 @@ it('shows only human columns and confirms quick edits without sending immutable 
 it('switches to global match counts without exposing record IDs',async()=>{
  render(<DataExplorerPage/>);await screen.findByText('Aarav Sharma')
  chooseDropdown(screen.getByRole('combobox',{name:'Table'}), '')
- await screen.findByRole('button',{name:'Students 1'})
+ await screen.findByRole('button',{name:/Students\s*1/})
  expect(screen.queryByText(identifier)).toBeNull()
 })

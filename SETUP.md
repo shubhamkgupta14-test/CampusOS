@@ -1,15 +1,17 @@
 # CampusOS Setup
 
-## Latest documents and discount update
+## Latest update
 
-1. From `backend`, run `python -m alembic upgrade head` (`20270101_0021`).
-2. Restart backend and frontend. Existing payment receipts are added to Documents automatically.
-3. Global Admin: Settings -> School & appearance -> add a logo/login cover -> Save changes.
-4. Collect Fees: enter fees to settle, optional discount and its reason. The receipt separates cash and discount.
-5. Student/Teacher -> Documents -> Issue document -> No Dues (Global Admin).
-6. Verify: `python -m scripts.verify_fees` and `python -m scripts.verify_basic_rbac`.
-
-
+1. Activate the backend virtual environment.
+2. In `backend`: `python -m pip install -r requirements.txt`.
+3. In `backend`: `python -m alembic upgrade head` (latest: `20270102_0024`).
+4. In the repository root: `npm --prefix frontend ci`.
+5. Restart backend and frontend. No reseeding is needed.
+6. Private uploaded files: `backend/storage/documents/<school-id>/`. Back up this folder together with Postgres.
+7. Optional backend configuration: `DOCUMENT_STORAGE_DIR`, `DOCUMENT_UPLOAD_MAX_MB=10`, `DOCUMENT_STORAGE_QUOTA_MB=500`.
+8. Keep Redis running for sessions and sign-in protection. Password resets/deactivation end previous sessions.
+9. Backend checks: `python -m pytest -q` and `python -m scripts.verify_basic_rbac`.
+10. Frontend checks: `npm --prefix frontend run lint`, `npm --prefix frontend test`, `npm --prefix frontend run build`, then `npm --prefix frontend run test:responsive` (Chrome/Edge required).
 
 Administrator tools update: from `backend`, run `python -m alembic upgrade head` (migration `20261229_0018`). For teacher self-attendance, set the teacher record email to the Class Teacher login email; exactly one record must match. New Audit Logs start recording after this update.
 
@@ -37,7 +39,7 @@ This verification removes its temporary schools and does not reseed existing sch
 
 - Docker Desktop
 - Python 3.11+
-- Node.js 20+
+- Node.js 22.13+ (22.x), 24.x, or 26+
 - npm
 
 ## 1. Configure environment files

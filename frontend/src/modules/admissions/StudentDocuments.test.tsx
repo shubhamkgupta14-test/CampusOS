@@ -14,7 +14,7 @@ const record: AcademicRecord = { id: 'enrollment', academic_session_id: 'session
 const student: StudentProfile = { id: 'student', admission_no: 'RDHS-S-26-0001-3', full_name: 'Synthetic Student', gender: null, dob: null, guardian_name: 'Guardian', guardian_phone: '9999999999', profile: { aadhaar: '000001000001' }, profile_complete: false, siblings: [], enrollments: [record] }
 beforeEach(()=>{
  mocks.role='GLOBAL_ADMIN';mocks.api.mockReset()
- mocks.api.mockImplementation((path:string,init?:RequestInit)=>{
+ mocks.api.mockImplementation((path:string,init?:RequestInit)=>{if(path.startsWith('/school/uploaded-documents'))return Promise.resolve([]);
   if(path==='/school/setup/sessions')return Promise.resolve([{id:'session',name:'2026-27',is_active:true,end_date:'2099-06-30'}])
   if(init?.method==='POST'){
    const body=JSON.parse(init.body as string)
@@ -51,7 +51,7 @@ describe.each([['Student ID card','ID_CARD'],['Report card','REPORT_CARD'],['Bon
 it('groups results by session then assessment with only the current session expanded', async () => {
   const historical = { ...record, id: 'old-enrollment', session_name: '2025-26', is_active: false, results: [{ ...result, id: 'old-score', assessment_name: 'Annual examination' }] }
   render(<StudentMarks studentId="student" records={[record, historical]} onChanged={vi.fn()} />)
-  await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('/school/setup/subjects'))
+  expect(mocks.api.mock.calls.some(([path])=>path==='/school/setup/subjects')).toBe(false)
   const current = screen.getByRole('heading', { name: 'Session 2026-27' }).closest('details')!
   const old = screen.getByRole('heading', { name: 'Session 2025-26' }).closest('details')!
   expect(current.open).toBe(true)

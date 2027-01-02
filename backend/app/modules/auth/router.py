@@ -91,9 +91,13 @@ async def verify_login_mfa(
 
 
 @router.post("/logout", status_code=204)
-async def logout(response: Response) -> Response:
-    response.status_code = 204
+async def logout(response: Response, request: Request) -> Response:
+    from app.core.session_tokens import revoke_session
     settings = get_settings()
+    authorization = request.headers.get("authorization", "")
+    token = authorization[7:] if authorization.lower().startswith("bearer ") else request.cookies.get(settings.session_cookie_name)
+    await revoke_session(token)
+    response.status_code = 204
     response.delete_cookie(
         key=settings.session_cookie_name,
         path="/",
@@ -112,6 +116,8 @@ async def me(user: CurrentUserDep) -> CurrentUser:
         email=user.email,
         full_name=user.full_name,
         role=user.role,
+        must_set_password=getattr(user, "must_set_password", False),
+        mfa_setup_required=getattr(user, "mfa_setup_required", False),
     )
 
 

@@ -17,19 +17,19 @@ def issue_token(user: User, role: str) -> TokenResponse:
     settings = get_settings()
     if settings.app_env != "development" and not user.mfa_enabled:
         setup_token = create_access_token(
-            user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None, mfa_setup_required=True
+            user_id=str(user.id), session_version=getattr(user,"session_version",0) or 0, role=role, school_id=str(user.school_id) if user.school_id else None, mfa_setup_required=True
         )
-        return TokenResponse(access_token=setup_token, must_set_password=user.must_set_password, mfa_setup_required=True)
+        return TokenResponse(access_token=setup_token, must_set_password=user.must_set_password and get_settings().force_first_login_password_set, mfa_setup_required=True)
     if user.mfa_enabled and settings.mfa_enabled:
         challenge = create_access_token(
-            user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None, mfa_pending=True
+            user_id=str(user.id), session_version=getattr(user,"session_version",0) or 0, role=role, school_id=str(user.school_id) if user.school_id else None, mfa_pending=True
         )
-        return TokenResponse(access_token=challenge, must_set_password=user.must_set_password, mfa_required=True, mfa_challenge_token=challenge)
+        return TokenResponse(access_token=challenge, must_set_password=user.must_set_password and get_settings().force_first_login_password_set, mfa_required=True, mfa_challenge_token=challenge)
     return TokenResponse(
         access_token=create_access_token(
-            user_id=str(user.id), role=role, school_id=str(user.school_id) if user.school_id else None
+            user_id=str(user.id), session_version=getattr(user,"session_version",0) or 0, role=role, school_id=str(user.school_id) if user.school_id else None
         ),
-        must_set_password=user.must_set_password,
+        must_set_password=user.must_set_password and get_settings().force_first_login_password_set,
     )
 
 
@@ -87,6 +87,10 @@ async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest, request: 
     user = await db.get(User, claims["sub"])
     if not user or not user.is_active or not user.mfa_enabled:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA verification is unavailable")
+    from app.core.session_tokens import require_live_session
+    await require_live_session(payload.challenge_token)
+    if claims.get("sv", 0) != user.session_version:
+        raise HTTPException(401, "Session has ended. Sign in again")
     if claims.get("role") not in {role.code for role in user.roles}:
         raise HTTPException(401, "Role is no longer assigned")
     if user.school_id:
@@ -108,6 +112,6 @@ async def verify_mfa_login(db: AsyncSession, payload: MfaLoginRequest, request: 
     await clear_failures(key)
     await db.commit()
     return TokenResponse(
-        access_token=create_access_token(user_id=str(user.id), role=claims["role"], school_id=claims.get("school_id")),
-        must_set_password=user.must_set_password,
+        access_token=create_access_token(user_id=str(user.id), session_version=getattr(user,"session_version",0) or 0, role=claims["role"], school_id=claims.get("school_id")),
+        must_set_password=user.must_set_password and get_settings().force_first_login_password_set,
     )

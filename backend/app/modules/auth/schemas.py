@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 class RootLoginRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8)
+    password: str = Field(min_length=8,max_length=128)
 
 
 class SchoolLoginRequest(RootLoginRequest):
@@ -28,6 +28,8 @@ class MfaLoginRequest(BaseModel):
 
 
 class CurrentUser(BaseModel):
+    must_set_password: bool = False
+    mfa_setup_required: bool = False
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     school_id: uuid.UUID | None
@@ -37,10 +39,11 @@ class CurrentUser(BaseModel):
 
 
 class AuthenticatedUser:
-    def __init__(self, user_id: uuid.UUID, school_id: uuid.UUID | None, role: str, email: str, full_name: str, mfa_setup_required: bool = False):
+    def __init__(self, user_id: uuid.UUID, school_id: uuid.UUID | None, role: str, email: str, full_name: str, mfa_setup_required: bool = False, must_set_password: bool = False):
         self.id = user_id
         self.school_id = school_id
         self.role = role
         self.email = email
         self.full_name = full_name
         self.mfa_setup_required = mfa_setup_required
+        self.must_set_password = must_set_password

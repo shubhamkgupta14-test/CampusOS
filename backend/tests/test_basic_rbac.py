@@ -131,7 +131,7 @@ WRITE = {
 }
 # Expanded operational role boundaries (January 2027).
 READ['CLASS_TEACHER'].update({'teachers','fees','fee_structures','documents'})
-READ['OFFICE_CLERK'].add('fee_structures')
+READ['OFFICE_CLERK'].update({'fee_structures','fees'})
 READ['FEE_COLLECTOR'].add('documents')
 READ['ACADEMIC_CONTROLLER'].update({'fees','fee_structures'})
 WRITE['CLASS_TEACHER'].update({'student_academics','document_issuance'})
@@ -228,7 +228,8 @@ def test_every_school_and_user_route_has_a_permission_or_admin_dependency():
             *[call for child in dependant.dependencies for call in checks(child)],
         ]
 
-    for route in app.routes:
+    routes = [route for item in app.routes for route in (item.effective_route_contexts() if hasattr(item,"effective_route_contexts") else [item])]
+    for route in routes:
         if route.path.startswith(("/api/v1/school/", "/api/v1/users")):
             dependencies = checks(route.dependant)
             assert (
