@@ -8,7 +8,7 @@
 4. In the repository root: `npm --prefix frontend ci`.
 5. Restart backend and frontend. No reseeding is needed.
 6. Private uploaded files: `backend/storage/documents/<school-id>/`. Back up this folder together with Postgres.
-7. Optional backend configuration: `DOCUMENT_STORAGE_DIR`, `DOCUMENT_UPLOAD_MAX_MB=10`, `DOCUMENT_STORAGE_QUOTA_MB=500`.
+7. Optional backend configuration: `DOCUMENT_STORAGE_DIR`, `DOCUMENT_UPLOAD_MAX_MB=2`, `DOCUMENT_STORAGE_QUOTA_MB=500`.
 8. Keep Redis running for sessions and sign-in protection. Password resets/deactivation end previous sessions.
 9. Backend checks: `python -m pytest -q` and `python -m scripts.verify_basic_rbac`.
 10. Frontend checks: `npm --prefix frontend run lint`, `npm --prefix frontend test`, `npm --prefix frontend run build`, then `npm --prefix frontend run test:responsive` (Chrome/Edge required).

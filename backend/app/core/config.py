@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
     document_storage_dir: Path = BACKEND_DIR / "storage" / "documents"
-    document_upload_max_mb: int = Field(default=10, ge=1, le=25)
+    document_upload_max_mb: int = Field(default=2, ge=1, le=25)
     document_storage_quota_mb: int = Field(default=500, ge=10, le=10000)
 
     app_env: Literal["development", "test", "production"] = "development"
@@ -46,6 +46,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def enforce_environment_safety(self) -> "Settings":
+        self.document_upload_max_mb = min(self.document_upload_max_mb, 2)
         if self.app_env != "development":
             self.dev_fixed_password_enabled = False
             self.dev_auto_prefill_password = False

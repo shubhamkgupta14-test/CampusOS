@@ -75,6 +75,8 @@ describe('school-wide timetable grids', () => {
     expect(within(dialog).queryByRole('combobox', { name: 'Available teacher' })).toBeNull()
     expect(within(dialog).getByText('Assigned elsewhere')).toBeTruthy()
     expect(within(dialog).getAllByRole('row')[1].textContent).toContain('Math Teacher')
+    expect(within(dialog).getByRole('heading',{name:'Current assignment'})).toBeTruthy()
+    expect(within(dialog).getByText(/first period is reserved/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign Available Teacher' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm update' }))
     await waitFor(() => expect(mocks.api.mock.calls.some(([path]) => path === '/school/timetable/cell')).toBe(true))

@@ -177,13 +177,22 @@ async def available_teachers(db: DbSession, user: SchoolAccess, academic_session
         probes = [dict(class_id=class_id, section_id=section_id, teacher_id=teacher.id, weekday=day, **window) for day in days]
         busy = any(conflicts(probe, {key: getattr(row, key) for key in SLOT_FIELDS}) for probe in probes for row in remaining)
         qualified = (teacher.id, subject_id) in qualifications and can_teach_class(teacher, class_id, section_id)
-        if not qualified or (period_number==1 and (teacher.assigned_class_id,teacher.assigned_section_id)!=(class_id,section_id)):
+        is_class_teacher = period_number == 1 and (teacher.assigned_class_id, teacher.assigned_section_id) == (class_id, section_id)
+        first_period_allowed = period_number != 1 or is_class_teacher
+        # Always show the saved teacher, even when their eligibility has changed.
+        # First-period edits also explain why the class teacher cannot teach a subject.
+        if teacher.id != current_teacher and not (qualified and first_period_allowed) and not (period_number == 1 and is_class_teacher):
             continue
-        if qualified:
+        assignable = qualified and first_period_allowed
+        if assignable:
             (unavailable if busy else available).append(dict(id=str(teacher.id), name=teacher.full_name))
         assignments = [row for row in remaining if row.teacher_id == teacher.id and any(overlaps(slot_values(row), probe) for probe in probes)]
         can_swap, reason = False, ''
-        if assignments and current_teacher != teacher.id:
+        if not first_period_allowed:
+            reason = 'The first period must be taught by the assigned class teacher'
+        elif not qualified:
+            reason = 'This teacher is not qualified for the selected subject and class/section'
+        if assignments and current_teacher != teacher.id and assignable:
             try:
                 proposal=swap_proposal(SimpleNamespace(class_id=class_id, section_id=section_id, subject_id=subject_id, weekday=weekday), teacher.id, edited, remaining, by_id, qualifications, plans)
                 for target,new_teacher,new_subject in proposal:
@@ -191,9 +200,9 @@ async def available_teachers(db: DbSession, user: SchoolAccess, academic_session
                 can_swap = True
             except HTTPException as exc:
                 reason = exc.detail
-        table.append(dict(id=str(teacher.id), name=teacher.full_name, status='CURRENT' if current_teacher == teacher.id else 'AVAILABLE' if qualified and not busy else 'BUSY' if assignments else 'INELIGIBLE',
-            can_assign=qualified and not busy, can_swap=can_swap, reason=reason,
-            assignments=[dict(id=str(row.id), class_name=classes.get(row.class_id, '-'), section_name=sections.get(row.section_id), subject_name=subjects.get(row.subject_id, '-'), weekday=row.weekday, start_minute=row.start_minute, end_minute=row.end_minute) for row in (edited if current_teacher == teacher.id else assignments)]))
+        table.append(dict(id=str(teacher.id), name=teacher.full_name, status='CURRENT' if current_teacher == teacher.id else 'INELIGIBLE' if not assignable else 'BUSY' if assignments else 'AVAILABLE',
+            can_assign=assignable and not busy, can_swap=can_swap, reason=reason,
+            assignments=[dict(id=str(row.id), class_name=classes.get(row.class_id, '-'), section_name=sections.get(row.section_id), subject_name=subjects.get(row.subject_id, '-'), weekday=row.weekday, start_minute=row.start_minute, end_minute=row.end_minute) for row in (edited if current_teacher == teacher.id else assignments) if row.teacher_id == teacher.id]))
     order = {'CURRENT': 0, 'AVAILABLE': 1, 'BUSY': 2, 'INELIGIBLE': 3}
     table.sort(key=lambda row: (order[row['status']], row['name']))
     return dict(available=available, unavailable=unavailable, teachers=table, current_teacher_id=str(current_teacher) if current_teacher else None, current_slot_id=str(source.id) if source else None, applies_to_days=days, **window)

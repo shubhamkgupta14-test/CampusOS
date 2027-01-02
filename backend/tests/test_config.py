@@ -43,3 +43,10 @@ def test_test_environment_forces_strict_security_flags() -> None:
     assert settings.mfa_required_for_root is True
     assert settings.force_first_login_password_set is True
     assert settings.show_root_login_link_on_school_login is False
+
+
+def test_document_upload_limit_is_capped_at_two_mb():
+    settings = settings_for("development")
+    assert settings.document_upload_max_mb == 2
+    updated = Settings(**{**settings.model_dump(), "document_upload_max_mb": 10})
+    assert updated.document_upload_max_mb == 2

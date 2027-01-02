@@ -46,6 +46,7 @@ export function installFixtures(){
   if(path==='/school/events')return json([{id:'event',title:'Annual sports day',description:'School sports and activities',start_date:today,end_date:today,is_holiday:false,location:'School ground'}])
   if(path==='/school/attendance/teachers')return json({teachers:[teacher],records:[]})
   if(path==='/school/attendance'||path==='/school/attendance/month')return json([])
+  if(path==='/school/timetable/available-teachers')return json({current_teacher_id:'teacher',current_slot_id:slots[0].id,applies_to_days:[0,1,2,3,4],teachers:[{id:'teacher',name:teacher.full_name,status:'CURRENT',can_assign:true,can_swap:false,reason:'',assignments:slots.filter(slot=>slot.period_number===1)}]})
   if(path==='/school/timetable/plans')return json([plan])
   if(path==='/school/timetable')return json(slots)
   if(path==='/school/enrollments/roster')return json([{...student,id:'enrollment',processed_action:null}])

@@ -254,3 +254,15 @@ The shared div-based Dropdown measures its anchor in useLayoutEffect and keeps t
 - Fee component modal places common Session/Class side by side from `sm`, then repeatable component rows. Teacher creation includes a searchable teaching-subject picker.
 - Student/Teacher Documents includes a separate private Uploaded documents section for Global Admin, Office and Academic. Upload uses a compact titled/category/file modal; removal uses the shared confirmation. Loading uses a documents-table skeleton; failure stays inside that section. Generated certificate history remains separate.
 - Update page-specific skeletons whenever page geometry changes. Verify the production build at 320, 375, 768, 1024 and 1440px, including role dashboards, detail tabs, navigation drawers and open modals. Run `npm --prefix frontend run test:responsive` after building (Chromium required; `BROWSER_BIN` can select the browser).
+
+
+### Required stars and profile document actions
+
+- `FieldLabel` renders both existing literal asterisks and inferred required markers in `text-rose-600`; no black required stars. Standalone field-group/header stars use the same color.
+- Add Class/Subject modals show a Remove row action on each draft row. Keep at least one row; removing an unsaved row never calls a delete API.
+- Student/Teacher Documents has one top action row: Issue document, Upload document (each role-gated). Upload history precedes Issued documents; both retain independent table skeletons. Upload accepts PDF/PNG/JPEG/WebP up to 2 MB, enforced in frontend and backend.
+- Timetable cell editing shows the saved teacher/subject before subject selection, including the first period. Preserve the current teacher in the options table even when no longer eligible, show the reason, and disable invalid assignment/swap actions. First-period class-teacher rules remain enforced on writes.
+
+- Private upload history uses the `uploads` table skeleton (no generated-document action cards). Timetable teacher choices use `teacher-options`, a four-column table skeleton with no search, filters or pagination.
+
+`ProfileDocuments` composes the shared history panel and private uploads for both recipient types. `CertificatesPanel.headerActions` adds the top upload action; `beforeHistory` places recipient action cards and private-upload history above the issued table. `UploadedDocuments` supports controlled `open`/`onOpenChange` and `hideUploadButton` so the profile has a single action row.

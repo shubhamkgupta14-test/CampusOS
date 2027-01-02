@@ -8,7 +8,7 @@
 - Assessment batches are scoped to the student's school/enrollment and exact class/session subject list; invalid or partial batches fail without saving any marks.
 - JWT sessions have unique IDs and a database session version. Logout revokes the session in Redis; password changes/resets and deactivation invalidate existing sessions. Password/MFA setup gates school endpoints; MFA skip is development-only. Password confirmation and MFA attempts use Redis limits. Non-development authentication fails closed when rate-limit Redis is unavailable.
 - Unsafe browser requests validate Origin/Referer/Fetch Metadata. APIs use HttpOnly session cookies, configured SameSite, production Secure, no-store responses and nosniff headers. Non-upload request bodies are bounded to 4 MB.
-- Private attachments are school-scoped, quota-limited, bounded by size, and accept validated PDF/PNG/JPEG/WebP only. Client filenames never determine storage paths. Downloads require authentication and use attachment disposition plus sandbox/no-store/nosniff headers. Deletion is confirmed; school removal cleans its bounded storage directory. Uploaded files are not publicly served.
+- Private attachments are school-scoped, quota-limited, capped at 2 MB/file, and accept validated PDF/PNG/JPEG/WebP only. Client filenames never determine storage paths. Downloads require authentication and use attachment disposition plus sandbox/no-store/nosniff headers. Deletion is confirmed; school removal cleans its bounded storage directory. Uploaded files are not publicly served.
 - No PDF blobs are stored in Postgres. Generated certificate snapshots remain frozen and reprints use the saved snapshot.
 
 ## Dependency results
@@ -26,7 +26,7 @@
 
 ## Completed verification
 
-- Backend: 180 unit/API tests passed; Ruff passed.
-- Frontend: 156 tests passed; ESLint and production TypeScript/Vite build passed.
-- Real Chromium: 204 responsive page/modal checks passed at five viewport widths, including all staff dashboards and mobile navigation scroll locking.
+- Backend: 183 unit/API tests passed; Ruff passed.
+- Frontend: 162 suite tests plus the dropdown-option preservation regression passed; ESLint and production TypeScript/Vite build passed.
+- Real Chromium: 207 responsive page/modal checks passed at five viewport widths, including all staff dashboards and mobile navigation scroll locking.
 - Live PostgreSQL/API checks: `verify_basic_rbac` (all roles, document matrix, uploads, results and session replay), `verify_fees`, `verify_attendance`, and `verify_teacher_profiles_swaps` passed. Each uses isolated schools/transactions and retains no test student/school records.

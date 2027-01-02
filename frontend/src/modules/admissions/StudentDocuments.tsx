@@ -1,8 +1,7 @@
 import { FieldLabel } from '../../components/ui/FieldLabel'
-import { UploadedDocuments } from '../uploads/UploadedDocuments'
 import { useRef, useState, type FormEvent } from 'react'
 import { CreditCard, FileBadge, GraduationCap } from 'lucide-react'
-import { CertificatesPanel } from '../certificates/CertificatesPanel'
+import { ProfileDocuments } from '../certificates/ProfileDocuments'
 import { CertificateSheet } from '../certificates/CertificateSheet'
 import { documentLabel, type Certificate } from '../certificates/types'
 import { canGenerateDocument, usePermissions } from '../../core/permissions'
@@ -19,7 +18,7 @@ const cards=[{kind:'ID_CARD' as const,label:'Student ID card',description:'Confi
 export function StudentDocuments({student}:{student:StudentProfile}){
  const {role}=usePermissions()
  const [kind,setKind]=useState<Kind|null>(null),[revision,setRevision]=useState(0),[preview,setPreview]=useState<Certificate|null>(null)
- return <><div className="mb-5 grid gap-3 sm:grid-cols-3">{cards.map(({kind,label,description,Icon})=><section key={kind} className="flex min-h-[184px] flex-col rounded-xl border border-slate-200 bg-white p-4"><Icon size={21} className="mb-3 text-[var(--color-primary)]"/><h2 className="text-sm font-semibold">{label}</h2><p className="mb-4 mt-2 flex-1 text-xs leading-5 text-slate-500">{description}</p>{canGenerateDocument(role,'STUDENT',kind)&&<Button type="button" size="sm" variant="secondary" disabled={!student.enrollments.length} onClick={()=>setKind(kind)}>Generate</Button>}</section>)}</div><CertificatesPanel recipient={{type:'STUDENT',id:student.id,name:student.full_name}} student={student} externalRefresh={revision} heading="Generated documents"/><UploadedDocuments recipientType="STUDENT" recipientId={student.id}/>{kind&&<StudentDocumentModal student={student} kind={kind} onClose={()=>setKind(null)} onGenerated={value=>{setKind(null);setPreview(value);setRevision(n=>n+1)}}/>}{preview&&<PrintPreview size="xl" title={documentLabel(preview.certificate_type)} onClose={()=>setPreview(null)}><CertificateSheet document={preview}/></PrintPreview>}</>
+ return <><ProfileDocuments recipient={{type:'STUDENT',id:student.id,name:student.full_name}} student={student} externalRefresh={revision}><div className="mb-5 grid gap-3 sm:grid-cols-3">{cards.map(({kind,label,description,Icon})=><section key={kind} className="flex min-h-[184px] flex-col rounded-xl border border-slate-200 bg-white p-4"><Icon size={21} className="mb-3 text-[var(--color-primary)]"/><h2 className="text-sm font-semibold">{label}</h2><p className="mb-4 mt-2 flex-1 text-xs leading-5 text-slate-500">{description}</p>{canGenerateDocument(role,'STUDENT',kind)&&<Button type="button" size="sm" variant="secondary" disabled={!student.enrollments.length} onClick={()=>setKind(kind)}>Generate</Button>}</section>)}</div></ProfileDocuments>{kind&&<StudentDocumentModal student={student} kind={kind} onClose={()=>setKind(null)} onGenerated={value=>{setKind(null);setPreview(value);setRevision(n=>n+1)}}/>}{preview&&<PrintPreview size="xl" title={documentLabel(preview.certificate_type)} onClose={()=>setPreview(null)}><CertificateSheet document={preview}/></PrintPreview>}</>
 }
 function StudentDocumentModal({student,kind,onClose,onGenerated}:{student:StudentProfile;kind:Kind;onClose:()=>void;onGenerated:(value:Certificate)=>void}){
  const {role}=usePermissions()

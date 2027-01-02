@@ -380,7 +380,7 @@ async def verify_secure_documents_and_results(client, headers, ids, root_headers
         "OFFICE_CLERK",
         413,
         data=data,
-        files={"file": ("large.pdf", b"x" * (10 * 1024 * 1024 + 1), "application/pdf")},
+        files={"file": ("large.pdf", b"x" * (2 * 1024 * 1024 + 1), "application/pdf")},
     )
     for record in uploaded:
         await call(
