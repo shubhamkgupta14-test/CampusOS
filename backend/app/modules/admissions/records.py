@@ -56,6 +56,7 @@ async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: School
         .join(StudentEnrollment, StudentEnrollment.id == StudentResult.enrollment_id)
         .where(StudentResult.school_id == user.school_id, StudentEnrollment.student_id == student.id, StudentEnrollment.school_id == user.school_id)
         .order_by(StudentResult.assessment_name, Subject.name))).all()
+    assessment_names = {enrollment.id: sorted({result.assessment_name for result, _ in scores if result.enrollment_id == enrollment.id}) for enrollment, *_ in history} if getattr(user, 'role', 'GLOBAL_ADMIN') != 'FEE_COLLECTOR' else {}
     if getattr(user, 'role', 'GLOBAL_ADMIN') in {'OFFICE_CLERK', 'FEE_COLLECTOR'}:
         scores = []
     enrollments = []
@@ -69,7 +70,7 @@ async def get_student_profile(student_id: uuid.UUID, db: DbSession, user: School
             start_date=session.start_date, end_date=session.end_date, is_active=session.is_active and session.end_date >= date.today(),
             class_id=str(school_class.id), class_name=school_class.name, section_id=str(section.id) if section else None,
             section_name=section.name if section else None, roll_no=enrollment.roll_no,
-            status=display_status(enrollment, session, outcomes.get(enrollment.id)), remarks=enrollment.remarks, results=results,
+            status=display_status(enrollment, session, outcomes.get(enrollment.id)), remarks=enrollment.remarks, results=results, assessment_names=assessment_names.get(enrollment.id, []),
             marks_obtained=str(obtained) if results else None, maximum_marks=str(maximum) if results else None,
             percentage=str(round(obtained / maximum * 100, 2)) if maximum else None))
     return dict(id=str(student.id), admission_no=student.admission_no, full_name=student.full_name,

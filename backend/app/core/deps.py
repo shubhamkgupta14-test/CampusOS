@@ -75,10 +75,6 @@ async def require_school_access(request: Request, user: CurrentUserDep, db: DbSe
     resource = request_resource(request.url.path, request.method)
     if not user.school_id or not allowed(user.role, resource, request.method not in {'GET', 'HEAD', 'OPTIONS'}):
         raise HTTPException(403, 'Insufficient permissions')
-    if resource == 'student_academics' and '/results' in request.url.path and request.method not in {'GET', 'HEAD'} and user.role == 'ACADEMIC_CONTROLLER':
-        from app.modules.root.models import SchoolModule
-        if not await db.scalar(select(SchoolModule.school_id).where(SchoolModule.school_id == user.school_id, SchoolModule.module_code == 'EXAMS')):
-            raise HTTPException(403, 'Exams is not enabled for this school')
     return user
 
 

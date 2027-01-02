@@ -60,12 +60,12 @@ it('groups results by session then assessment with only the current session expa
   expect(assessmentGroups([result, { ...result, id: 'second', marks_obtained: '75' }])[0].obtained).toBe(160)
 })
 
-it.each([['GLOBAL_ADMIN',3],['OFFICE_CLERK',2],['ACADEMIC_CONTROLLER',1],['VIEWER',0]])('gates Student document generation for %s',async(role,count)=>{
+it.each([['GLOBAL_ADMIN',3],['OFFICE_CLERK',3],['ACADEMIC_CONTROLLER',3],['CLASS_TEACHER',1],['FEE_COLLECTOR',0],['VIEWER',0]])('gates Student document generation for %s',async(role,count)=>{
  mocks.role=role
  render(<StudentDocuments student={student}/>)
  await screen.findByText('No documents issued yet.')
  expect(screen.queryAllByRole('button',{name:'Generate'})).toHaveLength(Number(count))
- if(role==='OFFICE_CLERK')expect(within(screen.getByRole('heading',{name:'Report card'}).closest('section')!).queryByRole('button',{name:'Generate'})).toBeNull()
+ if(role==='CLASS_TEACHER')expect(within(screen.getByRole('heading',{name:'Report card'}).closest('section')!).getByRole('button',{name:'Generate'})).toBeTruthy()
  if(role==='ACADEMIC_CONTROLLER')expect(within(screen.getByRole('heading',{name:'Report card'}).closest('section')!).getByRole('button',{name:'Generate'})).toBeTruthy()
 })
 it('views and prints saved details instead of rebuilding from a promoted student',async()=>{

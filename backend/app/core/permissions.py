@@ -32,88 +32,120 @@ RESOURCES = {
     "lookups",
     "events",
     "document_issuance",
+    "teaching_assignments",
 }
 READ = {
     "CLASS_TEACHER": {
-        "student_profile",
-        "student_academics",
-        "dashboard",
-        "sessions",
-        "classes",
-        "subjects",
-        "students",
-        "attendance",
         "timetable",
         "branding",
-        "lookups",
+        "attendance",
+        "sessions",
+        "subjects",
+        "fees",
+        "teacher_profile",
+        "fee_structures",
         "events",
+        "student_academics",
+        "documents",
+        "lookups",
+        "classes",
+        "students",
+        "teachers",
+        "student_profile",
+        "dashboard",
     },
     "OFFICE_CLERK": {
-        "dashboard",
-        "sessions",
-        "classes",
-        "subjects",
-        "students",
-        "student_profile",
-        "teachers",
-        "teacher_profile",
-        "admissions",
-        "documents",
         "branding",
-        "lookups",
+        "sessions",
+        "subjects",
+        "fee_structures",
+        "teacher_profile",
         "events",
+        "documents",
+        "lookups",
+        "classes",
+        "students",
+        "admissions",
+        "teachers",
+        "student_profile",
+        "dashboard",
     },
     "FEE_COLLECTOR": {
-        "students",
-        "student_profile",
-        "dashboard",
-        "sessions",
-        "classes",
-        "fees",
-        "fee_structures",
         "fee_collection",
         "branding",
-        "lookups",
-        "events",
-    },
-    "ACADEMIC_CONTROLLER": {
-        "dashboard",
         "sessions",
+        "fees",
+        "fee_structures",
+        "events",
+        "documents",
+        "lookups",
         "classes",
-        "subjects",
         "students",
         "student_profile",
+        "dashboard",
+    },
+    "ACADEMIC_CONTROLLER": {
+        "timetable",
+        "branding",
+        "attendance",
+        "sessions",
+        "subjects",
+        "promotion",
+        "teacher_profile",
+        "fees",
+        "fee_structures",
+        "events",
+        "student_academics",
+        "documents",
+        "lookups",
+        "classes",
+        "students",
+        "teachers",
+        "student_profile",
+        "dashboard",
+    },
+    "VIEWER": {
+        "fees",
+        "timetable",
+        "students",
+        "branding",
+        "subjects",
+        "events",
+        "dashboard",
+        "fee_collection",
+        "teacher_profile",
         "student_academics",
         "teachers",
-        "teacher_profile",
-        "attendance",
-        "timetable",
-        "promotion",
         "documents",
-        "branding",
+        "fee_structures",
         "lookups",
-        "events",
+        "student_profile",
+        "attendance",
+        "classes",
+        "sessions",
+        "admissions",
     },
-    "VIEWER": RESOURCES - {"settings", "users", "promotion", "document_issuance"},
 }
 WRITE = {
-    "CLASS_TEACHER": {"attendance"},
+    "CLASS_TEACHER": {"attendance", "student_academics", "document_issuance"},
     "OFFICE_CLERK": {
-        "admissions",
-        "student_profile",
         "teacher_profile",
+        "student_profile",
+        "admissions",
         "document_issuance",
     },
-    "FEE_COLLECTOR": {"fee_collection"},
+    "FEE_COLLECTOR": {"fee_collection", "document_issuance"},
     "ACADEMIC_CONTROLLER": {
-        "events",
         "sessions",
-        "classes",
         "subjects",
-        "timetable",
         "promotion",
+        "events",
         "student_academics",
         "document_issuance",
+        "teaching_assignments",
+        "classes",
+        "timetable",
+        "fee_structures",
     },
     "VIEWER": set(),
 }
@@ -166,6 +198,8 @@ def request_resource(path, method):
             return "student_profile"
         return "students"
     if area == "teachers":
+        if "assignments" in parts:
+            return "teaching_assignments"
         if "documents" in parts:
             return "documents" if method in {"GET", "HEAD"} else "document_issuance"
         return "teacher_profile" if method in {"POST", "PUT", "PATCH"} else "teachers"
@@ -174,11 +208,36 @@ def request_resource(path, method):
     return area if area in RESOURCES else None
 
 
+DOCUMENT_TYPES = {
+    "BONAFIDE",
+    "NO_DUES",
+    "TC",
+    "ID_CARD",
+    "REPORT_CARD",
+    "EXPERIENCE_LETTER",
+    "RELIEVING_LETTER",
+    "EMPLOYMENT_CERTIFICATE",
+}
+
+
 def can_issue_document(role, recipient_type, certificate_type):
-    if role == "GLOBAL_ADMIN":
-        return True
-    if recipient_type != "STUDENT":
+    if certificate_type not in DOCUMENT_TYPES:
         return False
-    return (role == "OFFICE_CLERK" and certificate_type in {"ID_CARD", "BONAFIDE"}) or (
-        role == "ACADEMIC_CONTROLLER" and certificate_type == "REPORT_CARD"
+    if role in {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"}:
+        return recipient_type in {"STUDENT", "TEACHER"}
+    return recipient_type == "STUDENT" and (
+        (role == "CLASS_TEACHER" and certificate_type == "REPORT_CARD")
+        or (role == "FEE_COLLECTOR" and certificate_type == "NO_DUES")
+    )
+
+
+def can_read_document(role, certificate_type):
+    if role in {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK", "VIEWER"}:
+        return True
+    return (
+        certificate_type == "REPORT_CARD"
+        if role == "CLASS_TEACHER"
+        else certificate_type in {"FEE_RECEIPT", "NO_DUES"}
+        if role == "FEE_COLLECTOR"
+        else False
     )

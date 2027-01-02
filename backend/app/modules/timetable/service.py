@@ -68,8 +68,8 @@ def generate_schedule(payload, existing, teacher_options=None, class_teachers=No
             [load.teacher_id]
             if load.teacher_id
             else (teacher_options or {}).get(
-                (load.subject_id, load.class_id),
-                (teacher_options or {}).get(load.subject_id, []),
+                (load.subject_id, load.class_id, load.section_id),
+                (teacher_options or {}).get((load.subject_id, load.class_id), (teacher_options or {}).get(load.subject_id, [])),
             )
         )
         if not teachers:

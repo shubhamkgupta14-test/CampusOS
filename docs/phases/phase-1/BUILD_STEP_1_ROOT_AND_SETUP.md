@@ -71,3 +71,8 @@ Automated exit-gate runner: after migration and seeding, run `python -m scripts.
 `POST /school/admissions`, `PATCH /school/admissions/{id}`, and `POST /school/admissions/{id}/enroll` enforce this flow. The final request contains placement only; identity is taken from the saved admission. Downstream modules continue to reference students/enrollments. Migration `20261230_0020` maps ENQUIRY/APPLIED to PENDING and ENROLLED to FINAL_ENROLLED without recreating records.
 
 Class subjects are assigned per class/session through `PUT /school/setup/classes/{class_id}/subjects`; all sections share them. The class table includes subject count and its detail modal shows subject-code pills before timetable-derived teacher assignments. Generation requires exactly one class teacher per class/section and sufficient teaching load for that teacher to occupy period 1 on every selected weekday. Cell changes, swaps and deletion preserve this rule.
+
+
+### School profile setup refinement
+
+Root school creation accepts optional `board_type`, stored in `theme_config`. School Settings stores board, affiliation, address, contact details, logo and login cover; School details and Theme & appearance have separate tabs. On an incomplete Global Admin dashboard, Update school details appears directly above setup progress. Read-only staff branding includes the uploaded logo, board and affiliation without granting Settings access.

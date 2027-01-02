@@ -39,9 +39,9 @@ def swap_proposal(payload, target_teacher_id, sources, others, teachers, qualifi
     target_teacher, source_teacher = teachers.get(target_teacher_id), teachers.get(source_teacher_id)
     if not target_teacher or not source_teacher:
         raise HTTPException(404, 'Teacher not found')
-    if (target_teacher_id, payload.subject_id) not in qualifications or not can_teach_class(target_teacher, payload.class_id):
+    if (target_teacher_id, payload.subject_id) not in qualifications or not can_teach_class(target_teacher, payload.class_id, payload.section_id):
         raise HTTPException(409, 'The requested teacher is not eligible for this subject and class')
-    if any((source_teacher_id, target.subject_id) not in qualifications or not can_teach_class(source_teacher, target.class_id) for target in targets):
+    if any((source_teacher_id, target.subject_id) not in qualifications or not can_teach_class(source_teacher, target.class_id, target.section_id) for target in targets):
         raise HTTPException(409, 'The currently assigned teacher is not eligible for the other lesson’s subject or class')
     changes = [(row, target_teacher_id, payload.subject_id) for row in sources] + [(row, source_teacher_id, row.subject_id) for row in targets]
     proposals = [{**slot_values(row), 'teacher_id': teacher_id, 'subject_id': subject_id} for row, teacher_id, subject_id in changes]

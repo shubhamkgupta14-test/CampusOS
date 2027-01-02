@@ -58,7 +58,7 @@ describe('individual teacher pages', () => {
     const onSaved = vi.fn()
     render(<TeacherForm classes={classes} sections={[]} subjects={subjects} onSaved={onSaved} onCancel={vi.fn()} />)
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'New Teacher' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Class 5' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Class 5 -' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mathematics' }))
     for (let index = 0; index < 2; index++) fireEvent.click(screen.getByRole('button', { name: 'Add experience' }))
     for (let index = 0; index < 2; index++) {
@@ -73,6 +73,7 @@ describe('individual teacher pages', () => {
     const request = mocks.api.mock.calls.find(([path, init]) => path === '/school/teachers' && init?.method === 'POST')!
     const body = JSON.parse(request[1].body)
     expect(body.eligible_class_ids).toEqual(['five'])
+    expect(body.eligible_class_sections).toEqual([{class_id:'five',section_id:null}])
     expect(body.subject_ids).toEqual(['math'])
     expect(body.profile.experience).toHaveLength(2)
     expect(body.profile.experience[1].end_year).toBe(2019)

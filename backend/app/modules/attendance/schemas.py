@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.attendance.models import AttendanceStatus
 
@@ -13,6 +13,7 @@ class AttendanceEntry(BaseModel):
 
 
 class AttendanceSave(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
     academic_session_id: uuid.UUID
     class_id: uuid.UUID
     section_id: uuid.UUID | None = None

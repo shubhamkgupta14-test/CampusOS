@@ -7,15 +7,15 @@ Applies to `bundle_code == 'BASIC'`. Root is a separate platform role. School st
 | Role | Write | Read |
 | --- | --- | --- |
 | GLOBAL_ADMIN | All school operations, Settings/theme and staff accounts | All school modules |
-| CLASS_TEACHER | Attendance mark/update | Dashboard, Sessions, Classes/Sections, Subjects, Students roster, Attendance, Timetable |
-| OFFICE_CLERK | Admissions and student/teacher information | Dashboard, Sessions, Classes/Sections, Subjects, Admissions, student/teacher profiles and document history |
-| FEE_COLLECTOR | Fee collection, payments, receipts | Dashboard, Sessions, Classes/Sections, fee structures, Fee Register and fee student lookup/history |
-| ACADEMIC_CONTROLLER | Sessions, Classes/Sections, Subjects, Timetable, Promotion/Rollover, academic remarks; assessment results when EXAMS is enabled | Dashboard, academic setup, Teachers, Students, Attendance and document history |
+| CLASS_TEACHER | Student/teacher attendance, student marks, report cards only | Academic structure, Timetable, teacher profiles, student information/history/results/fees, fee structures, Events |
+| OFFICE_CLERK | Admissions/final enrollment, student/teacher information, document issuance | Academic structure, Admissions, student/teacher profiles, fee structures, Events and saved documents |
+| FEE_COLLECTOR | Fee collection, payments/receipts, student No Dues | Student information/placement and fees, fee structures, Events |
+| ACADEMIC_CONTROLLER | Academic setup, section-specific teaching assignments, Timetable, Promotion, marks, fee structures, Events/Holidays and document issuance | Teachers, students/results/fees and Attendance |
 | VIEWER | None | Every Basic module except Settings and user management |
 
 All unspecified access is denied. No custom roles, permission grants or Global Admin assignments exist in the staff management API. The existing Root school-creation/invitation flow remains the way to establish the school administrator.
 
-Office clerks update permanent student information through `PATCH /school/students/{id}/profile`; they cannot delete students, change existing placement through the legacy student PUT endpoint, modify marks or perform rollover. Admissions enrollment still creates placement atomically. Teacher information edits cannot change employee IDs, subject qualification, eligible classes or class-teacher assignments. New teacher information records may be created without teaching assignments.
+Office clerks update permanent student information through `PATCH /school/students/{id}/profile`; they cannot delete students, change existing placement through the legacy student PUT endpoint, modify marks or perform rollover. Admissions enrollment still creates placement atomically. Office Clerk information edits cannot change employee IDs or teaching assignments. Academic Controllers use `PUT /school/teachers/{id}/assignments` for subject qualifications, exact class-section eligibility and class-teacher assignments, without personal profile mutation. New teacher information records may be created without teaching assignments.
 
 Viewer and other read-only users can view existing document snapshots/receipts, but cannot generate new documents, edit fee structures or collect payments. Fee preview POST requires collection permission even though it does not persist a payment. Personal account information is managed by Global Admin; each user retains access to their own password/MFA security maintenance. Those self-service security endpoints cannot assign roles or target other users.
 
@@ -24,8 +24,8 @@ Viewer and other read-only users can view existing document snapshots/receipts, 
 - Every school feature route uses the `SchoolAccess` FastAPI dependency. It maps the actual path/method to the fixed permission matrix; unknown scopes fail closed. Settings/theme and account management retain explicit Global Admin dependencies.
 - Authentication checks active user, current database role membership, active school and Basic eligibility for staff roles on every request. Deactivation invalidates access immediately; role membership is checked on every request, and the management API cannot change an existing role. MFA challenges also recheck account/role/school state.
 - All records and queries retain school scoping. A role never changes the tenant used by a query.
-- Read-only roster access does not grant access to full student family profiles. Fee Collectors use fee lookup, not the general student roster/profile endpoint. Clerk teacher profiles omit timetable lessons; clerk student profiles omit assessment results.
-- The Academic Controller assessment-results write permission additionally requires the school's `EXAMS` module. The corresponding UI actions use the same feature gate.
+- All permitted student profile views mask Aadhaar outside Global Admin/Office Clerk. Fee Collectors see information and placement with fee history; assessment results are omitted for Fee Collectors and Office Clerks. Clerk teacher profiles omit timetable lessons.
+- Academic Controllers and Class Teachers can maintain Basic student assessment results; no EXAMS add-on is required for these Basic profile/result workflows.
 - Staff cannot read any `/school/settings` or theme management endpoints. `GET /school/branding` supplies only name/code/theme/logo and enabled module codes for the shared shell.
 
 ## Settings -> Users
@@ -77,4 +77,17 @@ From `frontend`: `npm test`, `npm run build`, `npm run lint`. Role tests cover a
 
 ## Current staff access refinements
 
-Class Teacher can read student profiles and assessment results; Fee Collector can read the student roster, profile information and academic placement history in addition to fees. Their mutation permissions remain unchanged. Read-only staff receive masked Aadhaar in profile API responses. Viewer can read documents and fee structures, but cannot access promotion. All school staff read events; only Global Admin/Academic Controller manage events and holidays. These refinements supersede older roster/profile restrictions above. See ROLES_AND_JOURNEY.md for the current matrix.
+Class Teacher can read student profiles and assessment results; Fee Collector can read the student roster, profile information and academic placement history in addition to fees. Class Teachers can also maintain student marks and issue report cards; Fee Collectors can issue cleared student No Dues and view saved receipts. Read-only staff receive masked Aadhaar in profile API responses. Viewer can read documents and fee structures, but cannot access promotion. All school staff read events; only Global Admin/Academic Controller manage events and holidays. These refinements supersede older roster/profile restrictions above. See ROLES_AND_JOURNEY.md for the current matrix.
+
+
+## Operational API boundaries
+
+- `POST /school/fees/components/batch`: Global Admin / Academic Controller only; session/class once and up to 50 components, one transaction, existing structure locks apply.
+- `PUT /school/teachers/{id}/assignments`: Global Admin / Academic Controller; only subject IDs, eligible class-section scopes and class-teacher assignment fields. Foreign class/section/subject IDs are rejected.
+- `PUT /school/setup/classes/{id}/quick-assignment`: Global Admin / Academic Controller; validates active-session monitor placement and class-teacher qualification/availability, preserving timetable first-period rules.
+- Student and teacher attendance saves require `reason` when an existing status changes. Reasons are persisted and audited; initial marks need no reason. Class Teacher can mark the school teacher roster.
+- `POST /school/certificates/bulk-id-cards`: Global Admin / Academic Controller / Office Clerk. `recipient_type` selects students/teachers; `class_ids` and `section_ids` are multi-select filters. Saved snapshot generation is atomic and request-ID retries are idempotent.
+- Certificates are filtered per role and recipient on the backend. Fee Collector sees student receipts/No Dues; Class Teacher sees report cards. Root cannot access school operations.
+- School branding exposes logo data, theme preset, board and affiliation to all school roles; school Settings and staff accounts stay Global Admin only.
+
+Run `python -m scripts.verify_basic_rbac` after migrations. It creates isolated schools, verifies all six role boundaries plus operational workflows, and removes its own records. It does not replace demo or real school data.

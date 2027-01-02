@@ -41,15 +41,15 @@ describe('Basic RBAC shared shell', () => {
   await screen.findByRole('link',{name:'Dashboard'})
   const expected: Record<string, string[]> = {
    GLOBAL_ADMIN: ['Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable','Settings'],
-   CLASS_TEACHER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Attendance','Students','Timetable'],
+   CLASS_TEACHER: ['Teachers','Fees','Events & Holidays','Dashboard','Sessions','Classes','Subjects','Attendance','Students','Timetable'],
    OFFICE_CLERK: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Students'],
    FEE_COLLECTOR: ['Events & Holidays','Dashboard','Sessions','Classes','Fees','Students'],
-   ACADEMIC_CONTROLLER: ['Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Attendance','Students','Timetable'],
+   ACADEMIC_CONTROLLER: ['Fees','Events & Holidays','Dashboard','Sessions','Classes','Promotion / Rollover','Subjects','Teachers','Attendance','Students','Timetable'],
    VIEWER: ['Events & Holidays','Dashboard','Sessions','Classes','Subjects','Teachers','Admissions','Attendance','Fees','Students','Timetable'],
   }
   const permitted = expected[role].filter(label => label !== 'Sessions' || ['GLOBAL_ADMIN','ACADEMIC_CONTROLLER'].includes(role))
   if(role==='GLOBAL_ADMIN') permitted.push('Data Explorer','Audit Logs')
-  if(['GLOBAL_ADMIN','OFFICE_CLERK','ACADEMIC_CONTROLLER','VIEWER'].includes(role))permitted.push('Documents & Certificates')
+  if(roles.includes(role))permitted.push('Documents & Certificates')
   const ordered=['Dashboard','Sessions','Classes','Subjects','Timetable','Admissions','Students','Teachers','Promotion / Rollover','Documents & Certificates','Attendance','Events & Holidays','Fees','Settings','Data Explorer','Audit Logs']
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(ordered.filter(label=>permitted.includes(label)))
  })

@@ -574,7 +574,7 @@ async def main():
                     headers=credentials,
                 )
                 assert receipt.status_code == (
-                    200 if role in {"GLOBAL_ADMIN", "FEE_COLLECTOR", "VIEWER"} else 403
+                    200 if role in {"GLOBAL_ADMIN", "FEE_COLLECTOR", "VIEWER", "CLASS_TEACHER", "ACADEMIC_CONTROLLER"} else 403
                 )
             subject = await client.post(
                 "/api/v1/school/setup/subjects",
@@ -772,10 +772,10 @@ async def main():
                 await db.commit()
             for role, credentials in headers.items():
                 for kind, permitted in [
-                    ("ID_CARD", {"GLOBAL_ADMIN", "OFFICE_CLERK"}),
-                    ("BONAFIDE", {"GLOBAL_ADMIN", "OFFICE_CLERK"}),
-                    ("REPORT_CARD", {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER"}),
-                    ("TC", {"GLOBAL_ADMIN"}),
+                    ("ID_CARD", {"GLOBAL_ADMIN", "OFFICE_CLERK", "ACADEMIC_CONTROLLER"}),
+                    ("BONAFIDE", {"GLOBAL_ADMIN", "OFFICE_CLERK", "ACADEMIC_CONTROLLER"}),
+                    ("REPORT_CARD", {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK", "CLASS_TEACHER"}),
+                    ("TC", {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"}),
                 ]:
                     candidate = {
                         **issue_payload,
@@ -840,7 +840,7 @@ async def main():
                                 row["issue_date"] == candidate["issue_date"]
                                 and row["details"] == "Scholarship"
                             )
-                if role != "GLOBAL_ADMIN":
+                if role not in {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"}:
                     assert (
                         await client.post(
                             "/api/v1/school/certificates",
@@ -863,7 +863,7 @@ async def main():
                 include_qr=True,
             )
             for role, credentials in headers.items():
-                if role in {"GLOBAL_ADMIN", "OFFICE_CLERK"}:
+                if role in {"GLOBAL_ADMIN", "OFFICE_CLERK", "ACADEMIC_CONTROLLER"}:
                     continue
                 denied = await client.post(
                     "/api/v1/school/certificates/bulk-id-cards",
@@ -951,7 +951,7 @@ async def main():
                     ),
                 )
                 assert teacher_clearance.status_code == (
-                    201 if role == "GLOBAL_ADMIN" else 403
+                    201 if role in {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"} else 403
                 ), (role, teacher_clearance.text)
                 student_clearance = await client.post(
                     "/api/v1/school/certificates",
@@ -965,7 +965,7 @@ async def main():
                     ),
                 )
                 assert student_clearance.status_code == (
-                    409 if role == "GLOBAL_ADMIN" else 403
+                    409 if role in {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK", "FEE_COLLECTOR"} else 403
                 ), (role, student_clearance.text)
             report_search = await client.get(
                 "/api/v1/school/certificates",
@@ -1100,7 +1100,8 @@ async def main():
                     headers=headers["ACADEMIC_CONTROLLER"],
                     json=result,
                 )
-            ).status_code == 403
+            ).status_code == 201
+            result["assessment_name"] = "Test enabled module"
             async with SessionLocal() as db:
                 db.add(SchoolModule(school_id=ids["school"], module_code="EXAMS"))
                 await db.commit()
@@ -1116,7 +1117,7 @@ async def main():
                     await client.get("/api/v1/school/dashboard", headers=credentials)
                 ).json()
                 assert dashboard["role"] == role
-                if role in {"CLASS_TEACHER", "OFFICE_CLERK", "ACADEMIC_CONTROLLER"}:
+                if role == "OFFICE_CLERK":
                     assert dashboard["fees"]["annual"] == {
                         "collected": "0.00",
                         "due": "0.00",
@@ -1348,7 +1349,7 @@ async def main():
                         "attendance_date": (today - timedelta(days=1)).isoformat(),
                     },
                 )
-            ).status_code == 403
+            ).status_code == (409 if (today-timedelta(days=1)).weekday()==6 else 200)
             assert (
                 await client.get(
                     f'/api/v1/school/students/{ids["student"]}/attendance',
@@ -1390,6 +1391,8 @@ async def main():
                     "/api/v1/audit-logs", headers=admin, params={"module": "Audit Logs"}
                 )
             ).json()["total"] >= 1
+            from scripts.verify_operational_updates import verify_operational_updates
+            await verify_operational_updates(client, headers, ids, today)
             root_removed = await client.delete(
                 "/api/v1/audit-logs",
                 headers=root_headers,

@@ -1,3 +1,4 @@
+from app.core.permissions import can_read_document
 import uuid
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
@@ -31,6 +32,8 @@ def document_read(item):
 
 @router.get("/{teacher_id}/documents")
 async def list_documents(teacher_id: uuid.UUID, db: DbSession, user: SchoolAccess):
+    if user.role == "FEE_COLLECTOR":
+        raise HTTPException(403, "Teacher documents are unavailable to fee collectors")
     from app.modules.certificates.models import Certificate
 
     await teacher_or_404(db, teacher_id, user.school_id)
@@ -52,7 +55,7 @@ async def list_documents(teacher_id: uuid.UUID, db: DbSession, user: SchoolAcces
             created_at=row.issued_at,
         )
         for row in rows
-        if row.certificate_type != "FEE_RECEIPT" or user.role in {"GLOBAL_ADMIN","VIEWER","FEE_COLLECTOR"}
+        if can_read_document(user.role, row.certificate_type)
     ]
 
 
@@ -62,6 +65,8 @@ async def get_document(
 ):
     from app.modules.certificates.models import Certificate
 
+    if user.role == "FEE_COLLECTOR":
+        raise HTTPException(403, "Teacher documents are unavailable to fee collectors")
     row = await db.scalar(
         select(Certificate).where(
             Certificate.school_id == user.school_id,
@@ -71,11 +76,13 @@ async def get_document(
     )
     if not row:
         raise HTTPException(404, "Teacher document not found")
+    if not can_read_document(user.role, row.certificate_type):
+        raise HTTPException(403, "Document access is not permitted for this role")
     return document_read(row)
 
 
 async def require_teacher_issuer(user: SchoolAccess):
-    if user.role != "GLOBAL_ADMIN":
+    if user.role not in {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"}:
         raise HTTPException(403, "Teacher documents require a school administrator")
 
 

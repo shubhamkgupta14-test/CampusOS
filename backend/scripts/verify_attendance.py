@@ -54,6 +54,8 @@ async def main():
                         assert (await client.get('/api/v1/school/attendance', params={**params, 'attendance_date': '2026-12-27'})).json() == []
                         assert (await client.get('/api/v1/school/attendance', params={**params, 'attendance_date': 'invalid'})).status_code == 422
                         body['entries'][0]['status'] = 'ABSENT'
+                        assert (await client.post('/api/v1/school/attendance', json=body)).status_code == 422
+                        body['reason'] = 'Corrected after checking classroom register'
                         assert (await client.post('/api/v1/school/attendance', json=body)).status_code == 200
                         assert len((await client.get('/api/v1/school/attendance', params=params)).json()) == 4
                         without_section = {key: value for key, value in params.items() if key != 'section_id'}

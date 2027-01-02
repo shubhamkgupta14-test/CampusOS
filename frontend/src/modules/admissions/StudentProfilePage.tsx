@@ -21,10 +21,10 @@ import { informationDraft, informationPayload, placementLabel, statusLabel, type
 
 const tabs = [['info', 'Overview', UserRound], ['documents', 'Documents', FileText], ['academics', 'Academic History', GraduationCap], ['fees', 'Fees', Wallet], ['attendance', 'Attendance', BookOpen], ['marks', 'Assessment Results', BookOpen]] as const
 export function StudentProfilePage() {
-  const { canRead, canWrite } = usePermissions()
+  const { role, canRead, canWrite } = usePermissions()
   const { studentId = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const availableTabs = tabs.filter(([key]) => key === 'info' || canRead(({ attendance: 'attendance', fees: 'fees', marks: 'student_academics', academics: 'student_profile', documents: 'documents' } as Record<string, string>)[key]))
+  const availableTabs = tabs.filter(([key]) => (role!=='FEE_COLLECTOR'||key!=='academics') && (key === 'info' || canRead(({ attendance: 'attendance', fees: 'fees', marks: 'student_academics', academics: 'student_profile', documents: 'documents' } as Record<string, string>)[key])))
   const tab = availableTabs.some(([key]) => key === params.get('tab')) ? params.get('tab')! : 'info'
   const [student, setStudent] = useState<StudentProfile | null>(null)
   const [loading, setLoading] = useState(true)

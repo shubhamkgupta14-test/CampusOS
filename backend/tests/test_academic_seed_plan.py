@@ -107,4 +107,4 @@ def test_updated_seed_has_multiple_schools_teacher_experience_and_class_eligibil
             assert set(teacher.eligible_class_ids) == {str(item.id) for item in plan.classes}
     _, _, slots = student_records_fixture(plan, today=date(2026, 12, 28))
     teachers = {teacher.id: teacher for teacher in plan.teachers}
-    assert all(can_teach_class(teachers[slot.teacher_id], slot.class_id) for slot in slots)
+    assert all(can_teach_class(teachers[slot.teacher_id], slot.class_id, slot.section_id) for slot in slots)

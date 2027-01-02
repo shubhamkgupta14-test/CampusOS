@@ -4,7 +4,7 @@ from datetime import date
 from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from app.core.deps import DbSession, SchoolAccess
 from app.modules.attendance.models import TeacherAttendance
@@ -24,16 +24,13 @@ class Entry(BaseModel):
 
 class TeacherSave(BaseModel):
     attendance_date: date
+    reason: str | None = Field(default=None, max_length=500)
     entries: list[Entry] = Field(min_length=1)
 
 
 async def roster(db, user):
     query = select(Teacher).where(Teacher.school_id == user.school_id)
-    if user.role == 'CLASS_TEACHER':
-        query = query.where(func.lower(Teacher.email) == user.email.lower())
     rows = (await db.scalars(query.order_by(Teacher.full_name))).all()
-    if user.role == 'CLASS_TEACHER' and len(rows) != 1:
-        raise HTTPException(409, 'Ask your administrator to link exactly one teacher record to your login email')
     return rows
 
 
@@ -53,19 +50,21 @@ async def save_teacher_attendance(payload: TeacherSave, db: DbSession, user: Sch
     allowed_ids = {t.id for t in teachers}
     if len({e.teacher_id for e in payload.entries}) != len(payload.entries) or any(e.teacher_id not in allowed_ids for e in payload.entries):
         raise HTTPException(403,'You can only mark authorized teacher records')
-    if user.role == 'CLASS_TEACHER' and payload.attendance_date != date.today():
-        raise HTTPException(403,'Teachers can mark only their own attendance for today')
     holiday = await db.scalar(select(SchoolEvent.id).where(SchoolEvent.school_id==user.school_id,SchoolEvent.is_holiday.is_(True),SchoolEvent.start_date<=payload.attendance_date,SchoolEvent.end_date>=payload.attendance_date).limit(1))
     if payload.attendance_date.weekday()==6 or holiday:
         raise HTTPException(409,'Attendance is closed on Sundays and holidays')
     from app.modules.audit.service import audit
     from collections import Counter
     previous = (await db.scalars(select(TeacherAttendance.status).where(TeacherAttendance.school_id==user.school_id,TeacherAttendance.attendance_date==payload.attendance_date,TeacherAttendance.teacher_id.in_([entry.teacher_id for entry in payload.entries])))).all()
+    existing = {row.teacher_id: row for row in (await db.scalars(select(TeacherAttendance).where(TeacherAttendance.school_id == user.school_id, TeacherAttendance.attendance_date == payload.attendance_date, TeacherAttendance.teacher_id.in_(allowed_ids)))).all()}
+    reason = (payload.reason or '').strip()
+    if any(entry.teacher_id in existing and existing[entry.teacher_id].status != entry.status for entry in payload.entries) and len(reason) < 3:
+        raise HTTPException(422, 'Provide a reason for updating recorded attendance')
     for entry in payload.entries:
         statement = insert(TeacherAttendance).values(id=uuid.uuid4(),school_id=user.school_id,attendance_date=payload.attendance_date,**entry.model_dump())
-        await db.execute(statement.on_conflict_do_update(constraint='uq_teacher_attendance_date',set_={'status':entry.status}))
+        await db.execute(statement.on_conflict_do_update(constraint='uq_teacher_attendance_date',set_={'status':entry.status, 'update_reason': reason if entry.teacher_id in existing and existing[entry.teacher_id].status != entry.status else existing[entry.teacher_id].update_reason if entry.teacher_id in existing else None}))
     counts=', '.join(f'{count} {status.title()}' for status,count in Counter(e.status for e in payload.entries).items())
     school=await db.get(School,user.school_id)
-    audit(db,user,'Attendance','UPDATE',f'Marked teacher attendance on {payload.attendance_date} ({counts})',school.school_code, changes={'old':dict(Counter(previous)), 'new':dict(Counter(e.status for e in payload.entries))})
+    audit(db,user,'Attendance','UPDATE',f'Marked teacher attendance on {payload.attendance_date} ({counts})' + (f'; reason: {reason}' if reason else ''),school.school_code, changes={'old':dict(Counter(previous)), 'new':dict(Counter(e.status for e in payload.entries))})
     await db.commit()
     return {'saved':len(payload.entries)}

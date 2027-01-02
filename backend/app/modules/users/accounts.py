@@ -116,7 +116,7 @@ async def branding(db: DbSession, user: SchoolAccess):
         raise HTTPException(404, 'School not found')
     modules = list((await db.scalars(select(SchoolModule.module_code).where(SchoolModule.school_id == user.school_id))).all())
     active = await db.scalar(select(AcademicSession.name).where(AcademicSession.school_id == user.school_id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today()).limit(1))
-    return dict(active_session_name=active, id=str(school.id), school_code=school.school_code, name=school.name, bundle_code=school.bundle_code, module_codes=modules, theme_config={key: value for key, value in school.theme_config.items() if key in {'preset', 'logo_url'}})
+    return dict(active_session_name=active, id=str(school.id), school_code=school.school_code, name=school.name, bundle_code=school.bundle_code, module_codes=modules, theme_config={key: value for key, value in school.theme_config.items() if key in {'preset', 'logo_url', 'logo_data', 'board_type', 'affiliation_no'}})
 
 
 @school_router.get('/lookups')

@@ -58,6 +58,7 @@ async def update_settings(
             for key in (
                 "address",
                 "affiliation_no",
+                "board_type",
                 "email",
                 "phone",
                 "website",

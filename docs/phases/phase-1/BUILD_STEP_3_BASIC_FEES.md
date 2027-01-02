@@ -82,3 +82,8 @@ No Dues issuance is Global Admin-only. Student certificates require configured s
 
 
 Pending No Dues now returns structured `NO_DUES_PENDING_FEES` details instead of the former outstanding-fees message. The UI shows previous-session due, unpaid month/component lines grouped by session, and the total in a compact nested modal; it suppresses the expected validation toast. The issue form also exposes Fee receipt as a saved-document chooser (GET-only, All sessions by default), preserving payment/receipt immutability and finance role boundaries.
+
+
+### Batch structures and revised staff access
+
+Academic Controllers can maintain fee structures; Office Clerks, Fee Collectors and Class Teachers can read them. `POST /school/fees/components/batch` takes one session/class and 1-50 component rows and saves atomically. A duplicate component/monthly tuition rolls back the entire request. Structure locks after collection still apply. Fee collection remains Global Admin/Fee Collector only. Fee Collectors can issue student No Dues after all-session clearance and retrieve automatically saved receipts from document history.

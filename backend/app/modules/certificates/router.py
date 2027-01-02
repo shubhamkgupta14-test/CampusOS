@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_
 from app.core.deps import DbSession, SchoolAccess
-from app.core.permissions import can_issue_document
+from app.core.permissions import can_issue_document, can_read_document
 from app.modules.documents.router import require_documents
 from app.modules.certificates.models import Certificate
 from app.modules.root.models import School
@@ -149,8 +149,10 @@ async def list_certificates(
     q: str = Query("", max_length=160),
 ):
     query = select(Certificate).where(Certificate.school_id == user.school_id)
-    if user.role not in {"GLOBAL_ADMIN", "VIEWER", "FEE_COLLECTOR"}:
-        query = query.where(Certificate.certificate_type != "FEE_RECEIPT")
+    if user.role == "CLASS_TEACHER":
+        query = query.where(Certificate.certificate_type == "REPORT_CARD")
+    elif user.role == "FEE_COLLECTOR":
+        query = query.where(Certificate.certificate_type.in_(["FEE_RECEIPT", "NO_DUES"]), Certificate.recipient_type == "STUDENT")
     for field, value in [
         (Certificate.student_id, student_id),
         (Certificate.teacher_id, teacher_id),
@@ -192,12 +194,8 @@ async def get_certificate(certificate_id: uuid.UUID, db: DbSession, user: School
     )
     if not row:
         raise HTTPException(404, "Certificate not found")
-    if row.certificate_type == "FEE_RECEIPT" and user.role not in {
-        "GLOBAL_ADMIN",
-        "VIEWER",
-        "FEE_COLLECTOR",
-    }:
-        raise HTTPException(403, "Fee receipt access is not permitted for this role")
+    if not can_read_document(user.role, row.certificate_type) or (user.role == "FEE_COLLECTOR" and row.recipient_type != "STUDENT"):
+        raise HTTPException(403, "Your role cannot access this document type")
     return detail(row)
 
 
@@ -494,83 +492,58 @@ def result_grade(obtained, maximum):
 
 class BulkIdCards(BaseModel):
     request_id: uuid.UUID
-    academic_session_id: uuid.UUID
-    class_id: uuid.UUID
+    recipient_type: Literal['STUDENT', 'TEACHER'] = 'STUDENT'
+    academic_session_id: uuid.UUID | None = None
+    class_id: uuid.UUID | None = None
     section_id: uuid.UUID | None = None
-    orientation: Literal["LANDSCAPE", "PORTRAIT"] = "LANDSCAPE"
+    class_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
+    section_ids: list[uuid.UUID] = Field(default_factory=list, max_length=500)
+    orientation: Literal['LANDSCAPE', 'PORTRAIT'] = 'LANDSCAPE'
     include_qr: bool = False
 
 
-@router.post("/bulk-id-cards", status_code=201)
+@router.post('/bulk-id-cards', status_code=201)
 async def bulk_id_cards(payload: BulkIdCards, db: DbSession, user: SchoolAccess):
-    if not can_issue_document(user.role, "STUDENT", "ID_CARD"):
-        raise HTTPException(403, "Your role cannot generate student ID cards")
+    if not can_issue_document(user.role, payload.recipient_type, 'ID_CARD'):
+        raise HTTPException(403, 'Your role cannot generate ID cards')
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
-    batch = {
-        "bulk_request_id": str(payload.request_id),
-        "bulk_options": payload.model_dump(mode="json"),
-    }
-    previous = (
-        await db.scalars(
-            select(Certificate)
-            .where(
-                Certificate.school_id == user.school_id,
-                Certificate.request_data["bulk_request_id"].as_string()
-                == str(payload.request_id),
-            )
-            .order_by(Certificate.sequence_no)
-        )
-    ).all()
+    options = payload.model_dump(mode='json')
+    batch = {'bulk_request_id': str(payload.request_id), 'bulk_options': options}
+    previous = (await db.scalars(select(Certificate).where(Certificate.school_id == user.school_id, Certificate.request_data['bulk_request_id'].as_string() == str(payload.request_id)).order_by(Certificate.sequence_no))).all()
     if previous:
-        if previous[0].request_data.get("bulk_options") != batch["bulk_options"]:
-            raise HTTPException(
-                409, "This bulk request was already used for other details"
-            )
+        if BulkIdCards.model_validate(previous[0].request_data['bulk_options']).model_dump(mode='json') != options:
+            raise HTTPException(409, 'This bulk request was already used for other details')
         return [detail(row) for row in previous]
-    query = (
-        select(StudentEnrollment)
-        .join(Student, Student.id == StudentEnrollment.student_id)
-        .where(
-            StudentEnrollment.school_id == user.school_id,
-            Student.school_id == user.school_id,
-            StudentEnrollment.academic_session_id == payload.academic_session_id,
-            StudentEnrollment.class_id == payload.class_id,
-            StudentEnrollment.status == "ACTIVE",
-        )
-    )
-    if payload.section_id:
-        query = query.where(StudentEnrollment.section_id == payload.section_id)
-    enrollments = (
-        await db.scalars(query.order_by(Student.full_name, Student.id))
-    ).all()
-    if not enrollments:
-        raise HTTPException(
-            404, "No enrolled students match the selected class and section"
-        )
-    if len(enrollments) > 1000:
-        raise HTTPException(
-            422, "Select a section to print at most 1000 cards per batch"
-        )
+    class_ids = set(payload.class_ids or ([payload.class_id] if payload.class_id else []))
+    section_ids = set(payload.section_ids or ([payload.section_id] if payload.section_id else []))
+    if class_ids:
+        valid = set((await db.scalars(select(SchoolClass.id).where(SchoolClass.school_id == user.school_id, SchoolClass.id.in_(class_ids)))).all())
+        if valid != class_ids:
+            raise HTTPException(404, 'One or more classes were not found')
+    if section_ids:
+        valid = set((await db.scalars(select(Section.id).where(Section.school_id == user.school_id, Section.id.in_(section_ids), Section.class_id.in_(class_ids)))).all())
+        if valid != section_ids:
+            raise HTTPException(400, 'Sections must belong to the selected classes')
+    if payload.recipient_type == 'STUDENT':
+        if not payload.academic_session_id or not class_ids:
+            raise HTTPException(422, 'Choose an academic session and at least one class')
+        query = select(Student.id).join(StudentEnrollment, StudentEnrollment.student_id == Student.id).where(Student.school_id == user.school_id, StudentEnrollment.school_id == user.school_id, StudentEnrollment.academic_session_id == payload.academic_session_id, StudentEnrollment.class_id.in_(class_ids), StudentEnrollment.status == 'ACTIVE')
+        if section_ids:
+            query = query.where(StudentEnrollment.section_id.in_(section_ids))
+        recipients = list(dict.fromkeys((await db.scalars(query.order_by(Student.full_name, Student.id))).all()))
+    else:
+        teachers = (await db.scalars(select(Teacher).where(Teacher.school_id == user.school_id).order_by(Teacher.full_name, Teacher.id))).all()
+        from app.modules.users.eligibility import can_teach_class
+        sections = (await db.scalars(select(Section).where(Section.school_id == user.school_id, Section.class_id.in_(class_ids)))).all() if class_ids else []
+        scopes = [(class_id, section.id) for class_id in class_ids for section in sections if section.class_id == class_id and (not section_ids or section.id in section_ids)]
+        scopes += [(class_id, None) for class_id in class_ids if not any(section.class_id == class_id for section in sections)]
+        recipients = [teacher.id for teacher in teachers if not class_ids or any(can_teach_class(teacher, class_id, section_id) for class_id, section_id in scopes)]
+    if not recipients:
+        raise HTTPException(404, 'No recipients match the selected filters')
+    if len(recipients) > 1000:
+        raise HTTPException(422, 'Select fewer classes to print at most 1000 cards per batch')
     documents = []
-    for enrollment in enrollments:
-        documents.append(
-            await create_certificate(
-                IssueCertificate(
-                    request_id=uuid.uuid5(
-                        payload.request_id, str(enrollment.student_id)
-                    ),
-                    recipient_type="STUDENT",
-                    student_id=enrollment.student_id,
-                    academic_session_id=payload.academic_session_id,
-                    certificate_type="ID_CARD",
-                    orientation=payload.orientation,
-                    include_qr=payload.include_qr,
-                ),
-                db,
-                user,
-                commit=False,
-                bulk_request=batch,
-            )
-        )
+    for recipient_id in recipients:
+        documents.append(await create_certificate(IssueCertificate(request_id=uuid.uuid5(payload.request_id, str(recipient_id)), recipient_type=payload.recipient_type, student_id=recipient_id if payload.recipient_type == 'STUDENT' else None, teacher_id=recipient_id if payload.recipient_type == 'TEACHER' else None, academic_session_id=payload.academic_session_id, certificate_type='ID_CARD', orientation=payload.orientation, include_qr=payload.include_qr), db, user, commit=False, bulk_request=batch))
     await db.commit()
     return documents

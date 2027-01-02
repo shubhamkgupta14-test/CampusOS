@@ -67,7 +67,7 @@ async def dashboard(db: DbSession, user: SchoolAccess):
         top_students = [dict(id=str(student_id), name=name, class_name=class_name, percentage=round(float(percentage), 1)) for student_id, name, class_name, percentage in results]
     fees_enabled = allowed(role, 'fees') and bool(await db.scalar(select(SchoolModule.school_id).where(SchoolModule.school_id == sid, SchoolModule.module_code == 'FEES_BASIC')))
     fees = fee_summary(await ledgers(db, sid) if fees_enabled and active else [], active.id if active else None, today.strftime('%Y-%m'))
-    events = sorted([dict(date=value.isoformat(), title=f'{session.name} · {label}') for session in sessions for value, label in [(session.start_date, 'Session begins'), (session.end_date, 'Session ends')]], key=lambda event: event['date'])
+    events = sorted([dict(date=value.isoformat(), title=f'{session.name} · {label}') for session in sessions for value, label in [(session.start_date, 'Session begins')]], key=lambda event: event['date'])
     calendar_entries = (await db.scalars(select(SchoolEvent).where(SchoolEvent.school_id == sid))).all()
     events.extend(dict(date=entry.start_date.isoformat(), title=entry.title + (' (Holiday)' if entry.is_holiday else '')) for entry in calendar_entries)
     events.sort(key=lambda event: event['date'])
@@ -78,7 +78,8 @@ async def dashboard(db: DbSession, user: SchoolAccess):
     if not full:
         fields = {'CLASS_TEACHER': {'students', 'classes', 'sections'}, 'OFFICE_CLERK': {'students', 'admissions'}, 'FEE_COLLECTOR': {'students'}, 'ACADEMIC_CONTROLLER': {'students', 'teachers', 'classes', 'sections', 'subjects'}}.get(role, set())
         summary['counts'] = {key: value for key, value in counts.items() if key in fields}
-        summary['setup'] = []
+        if role!='ACADEMIC_CONTROLLER':
+            summary['setup'] = []
     summary['role'] = role
     if role == 'CLASS_TEACHER':
         summary['recent_absent_count'] = await db.scalar(select(func.count()).select_from(StudentAttendance).where(StudentAttendance.school_id == sid, StudentAttendance.academic_session_id == active.id, StudentAttendance.attendance_date.between(today - timedelta(days=6), today), StudentAttendance.status.in_(['ABSENT', 'LEAVE']))) if active else 0

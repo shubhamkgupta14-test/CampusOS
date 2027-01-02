@@ -583,19 +583,15 @@ async def main():
                     transport=httpx.ASGITransport(app=app),
                     base_url=f"http://{settings.backend_host}:{settings.backend_port}",
                 ) as client:
-                    user.role = "OFFICE_CLERK"
-                    listed = await client.get("/api/v1/school/certificates")
-                    assert listed.status_code == 200 and all(
-                        r["certificate_type"] != "FEE_RECEIPT" for r in listed.json()
-                    )
-                    assert (
-                        await client.get("/api/v1/school/certificates/" + proof_id)
-                    ).status_code == 403
-                    assert (
-                        await client.get(
-                            f"/api/v1/school/students/{alice_id}/documents/{proof_id}"
-                        )
-                    ).status_code == 403
+                    for role in ['OFFICE_CLERK', 'ACADEMIC_CONTROLLER']:
+                        user.role = role
+                        listed = await client.get('/api/v1/school/certificates')
+                        assert listed.status_code == 200 and any(row['certificate_type']=='FEE_RECEIPT' for row in listed.json())
+                        assert (await client.get('/api/v1/school/certificates/'+proof_id)).status_code == 200
+                    user.role = 'CLASS_TEACHER'
+                    assert all(row['certificate_type']=='REPORT_CARD' for row in (await client.get('/api/v1/school/certificates')).json())
+                    assert (await client.get('/api/v1/school/certificates/'+proof_id)).status_code == 403
+                    assert (await client.get(f'/api/v1/school/students/{alice_id}/documents/{proof_id}')).status_code == 403
                     user.role = "VIEWER"
                     assert (
                         await client.get("/api/v1/school/certificates/" + proof_id)
@@ -612,7 +608,7 @@ async def main():
                     ).status_code == 200
                     assert (
                         await client.get("/api/v1/school/certificates/" + proof_id)
-                    ).status_code == 403
+                    ).status_code == 200
             finally:
                 app.dependency_overrides.clear()
                 app.dependency_overrides.update(old_overrides)

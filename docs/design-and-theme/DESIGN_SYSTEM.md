@@ -230,3 +230,15 @@ Student Documents refinement: keep three compact action cards at the top. Each G
 ### Dropdown first-paint positioning
 
 The shared div-based Dropdown measures its anchor in useLayoutEffect and keeps the portal hidden until its position is ready. Clear stored coordinates on close so reopening cannot reveal stale placement. No visible frame may show a menu at the viewport origin. Keyboard navigation adjusts only the listbox scrollTop; avoid scrollIntoView, which can scroll modal/page ancestors. Preserve viewport clamping, upward opening, outside-click dismissal and keyboard behavior. Dropdown changes do not add a loading skeleton because positioning finishes before paint.
+
+
+### Operational forms and role dashboards
+
+- Dashboard shortcut cards fill a single full-width responsive row; Academic shortcuts must not be squeezed into one half-width card. New-school admin profile update appears immediately above setup progress. Academic setup progress covers session, classes/sections and subjects. Remove synthetic session-end calendar entries.
+- Shared sidebar branding uses the uploaded logo for all roles. Place school name, board type, then affiliation below the logo. Settings has separate School details, Theme & appearance and Users tabs.
+- Admission and teacher forms use grouped information sections and repeatable education/experience rows. All collected values, including blood group and both parent identities, must appear in the saved profile overview; preserve Aadhaar masking permissions.
+- Class add rows have individual class subject checkboxes and Select all/Clear all. Teaching eligibility labels include section (`5 A`, `5 B`); a class-only selection must not silently grant every new section. Class detail values offer compact pencil shortcuts for class teacher and monitor.
+- Fee component create modal uses common session/class selectors followed by repeated Type / Component / Amount rows, Remove and + Add row. Save all rows atomically. Edit still confirms at save time.
+- Student and teacher attendance correction confirmation adds a required reason textarea only for existing marks that change. Disable Confirm until a valid reason is entered. Keep Save disabled until records change.
+- Document recipients use searchable div dropdowns with both name and human-readable ID. Bulk ID generation offers Students/Teachers and explicit class/section checkbox multi-selects, Select all/Clear all, orientation and optional identity QR. Continue using true-size CR80 HTML/CSS cards, cut lines and gaps on A4 sheets. Every generated card enters frozen document history.
+- Update dashboard, settings, class and document skeletons with the corresponding layout. Keep AppShell visible throughout loading; skeletons remain within content/modals.

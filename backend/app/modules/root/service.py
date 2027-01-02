@@ -52,7 +52,7 @@ async def create_school(db: AsyncSession, payload: SchoolCreate) -> tuple[School
         school_code=payload.school_code,
         name=payload.name,
         bundle_code=payload.bundle_code,
-        theme_config=THEMES[payload.theme_preset],
+        theme_config={**THEMES[payload.theme_preset], "board_type": payload.board_type},
     )
     db.add(school)
     await db.flush()

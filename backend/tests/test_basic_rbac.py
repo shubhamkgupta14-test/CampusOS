@@ -129,6 +129,14 @@ WRITE = {
     },
     "VIEWER": set(),
 }
+# Expanded operational role boundaries (January 2027).
+READ['CLASS_TEACHER'].update({'teachers','fees','fee_structures','documents'})
+READ['OFFICE_CLERK'].add('fee_structures')
+READ['FEE_COLLECTOR'].add('documents')
+READ['ACADEMIC_CONTROLLER'].update({'fees','fee_structures'})
+WRITE['CLASS_TEACHER'].update({'student_academics','document_issuance'})
+WRITE['FEE_COLLECTOR'].add('document_issuance')
+WRITE['ACADEMIC_CONTROLLER'].add('fee_structures')
 IDENTIFIER = str(uuid.uuid4())
 READ_PATHS = {
     "dashboard": "/school/dashboard",

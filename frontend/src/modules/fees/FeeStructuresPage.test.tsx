@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { FeeStructuresPage } from './FeeStructuresPage'
 const mocks=vi.hoisted(()=>({api:vi.fn()}))
 vi.mock('../../core/apiClient',()=>({api:(...args:unknown[])=>mocks.api(...args)}))
-vi.mock('../../core/permissions',()=>({usePermissions:()=>({canWrite:()=>false})}))
+vi.mock('../../core/permissions',()=>({usePermissions:()=>({canWrite:()=>false,canRead:()=>true})}))
 const sessions=[{id:'old',name:'2025-26',start_date:'2025-07-01',end_date:'2026-06-30',is_active:false},{id:'current',name:'2026-27',start_date:'2026-07-01',end_date:'2099-06-30',is_active:true}]
 const components=[{id:'old-tuition',academic_session_id:'old',class_id:'five',name:'Old tuition',kind:'MONTHLY',amount:'150',locked:false},{id:'current-tuition',academic_session_id:'current',class_id:'five',name:'Current tuition',kind:'MONTHLY',amount:'200',locked:false}]
 beforeEach(()=>{mocks.api.mockReset();mocks.api.mockImplementation((path:string)=>Promise.resolve(path==='/school/setup/sessions'?sessions:path==='/school/setup/classes'?[{id:'five',name:'5'}]:path==='/school/branding'?{name:'R D H S School',school_code:'RDHS'}:path.includes('?academic_session_id=')?components.filter(c=>c.academic_session_id===path.split('=')[1]):components))})

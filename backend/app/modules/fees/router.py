@@ -9,6 +9,9 @@ from app.modules.core_setup.models import AcademicSession, SchoolClass
 from app.modules.enrollments.models import StudentEnrollment
 from app.modules.fees.models import FeeComponent, FeePayment
 from app.modules.fees.schemas import ComponentInput, CollectionInput
+from pydantic import BaseModel, Field
+from decimal import Decimal
+from typing import Literal
 from app.modules.fees.calculations import money, session_months
 from app.modules.fees.service import ledgers, receipt, collect, allocation_preview
 
@@ -50,7 +53,7 @@ async def components(db: DbSession, user: SchoolAccess, academic_session_id: uui
         result.append(component_read(item, locked[key]))
     return result
 
-async def save_component(payload, db, user, item_id=None):
+async def save_component(payload, db, user, item_id=None, commit=True):
     await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
     await fee_scope(db, user.school_id, payload.academic_session_id, payload.class_id)
     item = None
@@ -75,7 +78,10 @@ async def save_component(payload, db, user, item_id=None):
     else:
         item = FeeComponent(school_id=user.school_id, **values)
         db.add(item)
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
     return component_read(item)
 
 @router.post('/components', status_code=201)
@@ -156,3 +162,29 @@ async def payment(payload: CollectionInput, db: DbSession, user: SchoolAccess):
 @router.get('/receipts/{payment_id}')
 async def get_receipt(payment_id: uuid.UUID, db: DbSession, user: SchoolAccess):
     return await receipt(db, user.school_id, payment_id)
+
+
+class BatchComponentRow(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    kind: Literal['MONTHLY', 'OTHER']
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+class BatchComponents(BaseModel):
+    academic_session_id: uuid.UUID
+    class_id: uuid.UUID
+    components: list[BatchComponentRow] = Field(min_length=1, max_length=50)
+
+@router.post('/components/batch', status_code=201)
+async def create_components(payload: BatchComponents, db: DbSession, user: SchoolAccess):
+    try:
+        result = []
+        for row in payload.components:
+            component = ComponentInput(academic_session_id=payload.academic_session_id, class_id=payload.class_id, **row.model_dump())
+            result.append(await save_component(component, db, user, commit=False))
+        await db.commit()
+        return result
+    except (IntegrityError, HTTPException) as exc:
+        await db.rollback()
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(409, 'Only one monthly tuition component is allowed; component names must be unique') from exc

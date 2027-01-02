@@ -10,6 +10,7 @@ class SchoolProfileUpdate(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     theme_preset: ThemePreset | None = None
     address: str | None = Field(default=None, max_length=500)
+    board_type: str | None = Field(default=None, max_length=80)
     affiliation_no: str | None = Field(default=None, max_length=100)
 
     school_code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{2,32}$")

@@ -25,6 +25,7 @@ class Teacher(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     assigned_class_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("classes.id", ondelete="SET NULL"), nullable=True)
     assigned_section_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"), nullable=True)
     profile_data: Mapped[dict] = mapped_column(JSON, default=dict, server_default='{}')
+    eligible_class_sections: Mapped[list | None] = mapped_column(JSON, nullable=True)
     eligible_class_ids: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
 

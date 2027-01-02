@@ -12,7 +12,7 @@ from app.core.security import create_access_token, hash_password
 from app.main import app
 from app.modules.root.models import School, SchoolModule
 from app.modules.auth.models import User, Role
-from app.modules.core_setup.models import AcademicSession, SchoolClass, Subject
+from app.modules.core_setup.models import AcademicSession, SchoolClass, Subject, Section
 from app.modules.admissions.models import Student
 from app.modules.enrollments.models import StudentEnrollment
 from app.modules.timetable.service import conflicts
@@ -36,6 +36,10 @@ async def main():
             student = Student(school_id=schools[0], admission_no='HISTORY-TEST', full_name='School History Student', guardian_name='Guardian', guardian_phone='9999999999')
             db.add_all([session, *classes, *subjects, student])
             await db.flush()
+            sections = [Section(school_id=schools[0],class_id=school_class.id,name='A') for school_class in classes]
+            db.add_all(sections)
+            await db.flush()
+            section_ids = [str(section.id) for section in sections]
             db.add(StudentEnrollment(school_id=schools[0], student_id=student.id, academic_session_id=session.id, class_id=classes[0].id, roll_no=1))
             await db.commit()
             session_id, class_ids, subject_ids = str(session.id), [str(item.id) for item in classes], [str(item.id) for item in subjects]
@@ -46,7 +50,7 @@ async def main():
             profile = dict(joining_date=f'{year - 1}-07-01', designation='Subject teacher', qualifications='B.Ed.', experience=[dict(school_name='Previous School One', designation='Assistant teacher', start_year=2015, end_year=2018), dict(school_name='Previous School Two', designation='Teacher', start_year=2018, end_year=2024)])
             bodies, teacher_ids = [], []
             for index in range(2):
-                body = dict(full_name=f'Profile Teacher {index}', subject_ids=subject_ids, eligible_class_ids=[class_ids[index]], profile=profile)
+                body = dict(full_name=f'Profile Teacher {index}', subject_ids=subject_ids, eligible_class_ids=[class_ids[index]], eligible_class_sections=[dict(class_id=class_ids[index],section_id=section_ids[index])], assigned_class_id=class_ids[index],assigned_section_id=section_ids[index], profile=profile)
                 response = await client.post('/api/v1/school/teachers', json=body)
                 assert response.status_code == 201, response.text
                 assert f'-T-{str(year - 1)[-2:]}-' in response.json()['employee_code']
@@ -56,40 +60,45 @@ async def main():
             details = (await client.get(f'/api/v1/school/teachers/{teacher_ids[0]}')).json()
             assert len(details['profile']['experience']) == 2 and details['eligible_class_ids'] == [class_ids[0]]
             assert (await client.get(f'/api/v1/school/teachers/{teacher_ids[0]}', headers=foreign)).status_code == 404
-            invalid = await client.put(f'/api/v1/school/teachers/{teacher_ids[0]}', json={**bodies[0], 'eligible_class_ids': [str(uuid.uuid4())]})
+            invalid = await client.put(f'/api/v1/school/teachers/{teacher_ids[0]}', json={**bodies[0], 'eligible_class_sections': [dict(class_id=str(uuid.uuid4()),section_id=None)]})
             assert invalid.status_code == 400
-            schedule = dict(academic_session_id=session_id, weekdays=[0, 1], periods_per_day=2, start_time='09:00', period_duration=40, schedule_mode='DAILY', requirements=[dict(class_id=class_ids[index], section_id=None, teacher_id=teacher_ids[index], subject_id=subject_ids[index], periods_per_week=2) for index in range(2)])
+            for class_id in class_ids:
+                assigned = await client.put(f'/api/v1/school/setup/classes/{class_id}/subjects',json=dict(academic_session_id=session_id,subject_ids=subject_ids))
+                assert assigned.status_code==200,assigned.text
+            schedule = dict(academic_session_id=session_id, weekdays=[0, 1], periods_per_day=2, start_time='09:00', period_duration=40, schedule_mode='DAILY', requirements=[dict(class_id=class_ids[index], section_id=section_ids[index], teacher_id=teacher_ids[index], subject_id=subject_id, periods_per_week=2) for index in range(2) for subject_id in subject_ids])
             generated = await client.post('/api/v1/school/timetable/generate-school', json=schedule)
             assert generated.status_code == 201, generated.text
             async def slots():
                 return (await client.get(f'/api/v1/school/timetable?academic_session_id={session_id}')).json()
             before = await slots()
-            source = next(item for item in before if item['class_id'] == class_ids[0] and item['weekday'] == 0)
-            target = next(item for item in before if item['class_id'] == class_ids[1] and item['weekday'] == 0)
+            source = next(item for item in before if item['class_id'] == class_ids[0] and item['weekday'] == 0 and item['period_number']==2)
+            target = next(item for item in before if item['class_id'] == class_ids[1] and item['weekday'] == 0 and item['period_number']==2)
             assert source['start_minute'] == target['start_minute']
-            coordinate = dict(academic_session_id=session_id, class_id=class_ids[0], section_id=None, weekday=0, period_number=source['period_number'])
+            coordinate = dict(academic_session_id=session_id, class_id=class_ids[0], section_id=section_ids[0], weekday=0, period_number=source['period_number'])
             async def options():
-                return (await client.get('/api/v1/school/timetable/available-teachers', params={key: value for key, value in {**coordinate, 'subject_id': subject_ids[0]}.items() if value is not None})).json()
+                return (await client.get('/api/v1/school/timetable/available-teachers', params={key: value for key, value in {**coordinate, 'subject_id': source['subject_id']}.items() if value is not None})).json()
             table = await options()
             assert table['teachers'][0]['status'] == 'CURRENT'
             assert teacher_ids[1] not in {item['id'] for item in table['teachers']}
-            assert (await client.put('/api/v1/school/timetable/cell', json={**coordinate, 'subject_id': subject_ids[0], 'teacher_id': teacher_ids[1]})).status_code == 400
-            swap = dict(**coordinate, subject_id=subject_ids[0], teacher_id=teacher_ids[1], expected_teacher_id=teacher_ids[0], source_slot_id=source['id'], target_slot_id=target['id'])
+            assert (await client.put('/api/v1/school/timetable/cell', json={**coordinate, 'subject_id': source['subject_id'], 'teacher_id': teacher_ids[1]})).status_code == 400
+            swap = dict(**coordinate, subject_id=source['subject_id'], teacher_id=teacher_ids[1], expected_teacher_id=teacher_ids[0], source_slot_id=source['id'], target_slot_id=target['id'])
             assert (await client.put('/api/v1/school/timetable/cell/swap', json=swap)).status_code == 409
             assert {item['id']: item['teacher_id'] for item in await slots()} == {item['id']: item['teacher_id'] for item in before}
             for index in range(2):
                 bodies[index]['eligible_class_ids'] = class_ids
+                bodies[index]['eligible_class_sections'] = [dict(class_id=class_id,section_id=section_id) for class_id,section_id in zip(class_ids,section_ids)]
                 assert (await client.put(f'/api/v1/school/teachers/{teacher_ids[index]}', json=bodies[index])).status_code == 200
             assert next(item for item in (await options())['teachers'] if item['id'] == teacher_ids[1])['can_swap']
             pair = await asyncio.gather(*[client.put('/api/v1/school/timetable/cell/swap', json=swap) for _ in range(2)])
             assert sorted(response.status_code for response in pair) == [200, 409]
             after = await slots()
-            assert len(after) == 4 and not any(conflicts(a, b) for a, b in combinations(after, 2))
-            assert all(item['teacher_id'] == teacher_ids[1] for item in after if item['class_id'] == class_ids[0])
-            assert all(item['subject_id'] == subject_ids[1] for item in after if item['class_id'] == class_ids[1])
+            assert len(after) == 8 and not any(conflicts(a, b) for a, b in combinations(after, 2))
+            assert all(item['teacher_id'] == teacher_ids[1] for item in after if item['class_id'] == class_ids[0] and item['period_number']==2)
+            assert all(item['teacher_id'] == teacher_ids[0] for item in after if item['class_id'] == class_ids[1] and item['period_number']==2)
+            assert all(item['teacher_id']==teacher_ids[class_ids.index(item['class_id'])] for item in after if item['period_number']==1)
             detail = (await client.get(f'/api/v1/school/teachers/{teacher_ids[0]}')).json()
-            assert len(detail['schedule']) == 2 and all(item['class_name'] == '6' for item in detail['schedule'])
-            assert (await client.put(f'/api/v1/school/teachers/{teacher_ids[0]}', json={**bodies[0], 'eligible_class_ids': [class_ids[0]]})).status_code == 409
+            assert len(detail['schedule']) == 4 and {item['class_name'] for item in detail['schedule']} == {'5','6'}
+            assert (await client.put(f'/api/v1/school/teachers/{teacher_ids[0]}', json={**bodies[0], 'eligible_class_sections': [dict(class_id=class_ids[0],section_id=section_ids[0])]})).status_code == 409
             assert (await client.put('/api/v1/school/timetable/cell/swap', json=swap, headers=foreign)).status_code == 404
             doc_path = f'/api/v1/school/teachers/{teacher_ids[0]}/documents'
             issued = []

@@ -362,3 +362,13 @@ python -m scripts.verify_attendance
 
 
 After updating this build: run `python -m alembic upgrade head` from backend. Existing admission statuses and issued document history migrate automatically. No reseed is required. Set school address/affiliation in Settings before issuing new certificates.
+
+
+Current role/attendance update:
+
+- Run `python -m alembic upgrade head` from `backend` (migration `20270102_0022`).
+- Restart backend and frontend.
+- Recheck teacher teaching sections before assigning newly added sections.
+- Set the school board and affiliation in Settings -> School details.
+- Role and workflow verification: `python -m scripts.verify_basic_rbac`.
+- No reseed is needed.

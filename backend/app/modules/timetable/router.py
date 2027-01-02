@@ -63,7 +63,7 @@ async def generate(payload: TimetableGenerate, db: DbSession, user: SchoolAccess
             raise HTTPException(400, 'Section does not belong to the selected class')
         if item.teacher_id and not await db.scalar(select(teacher_subjects.c.teacher_id).where(teacher_subjects.c.teacher_id == item.teacher_id, teacher_subjects.c.subject_id == item.subject_id)):
             raise HTTPException(400, 'Assign the selected subject to this teacher before generating the timetable')
-        if item.teacher_id and not can_teach_class(await db.get(Teacher, item.teacher_id), item.class_id):
+        if item.teacher_id and not can_teach_class(await db.get(Teacher, item.teacher_id), item.class_id, item.section_id):
             raise HTTPException(400, 'This teacher is not eligible to teach the selected class')
     scopes = {(item.class_id, item.section_id) for item in payload.requirements}
     assigned=set((await db.execute(select(ClassSubject.class_id,ClassSubject.subject_id).where(ClassSubject.school_id==user.school_id,ClassSubject.academic_session_id==payload.academic_session_id))).all())
@@ -91,9 +91,9 @@ async def generate(payload: TimetableGenerate, db: DbSession, user: SchoolAccess
     qualifications = (await db.execute(select(teacher_subjects.c.subject_id, Teacher).join(Teacher, Teacher.id == teacher_subjects.c.teacher_id).where(Teacher.school_id == user.school_id).order_by(Teacher.full_name, Teacher.id))).all()
     teacher_options = {}
     for item in payload.requirements:
-        teacher_options[(item.subject_id, item.class_id)] = [teacher.id for subject_id, teacher in qualifications if subject_id == item.subject_id and can_teach_class(teacher, item.class_id)]
+        teacher_options[(item.subject_id, item.class_id, item.section_id)] = [teacher.id for subject_id, teacher in qualifications if subject_id == item.subject_id and can_teach_class(teacher, item.class_id, item.section_id)]
     for scope,teacher_id in class_teachers.items():
-        available_first_periods=sum(item.periods_per_week for item in payload.requirements if (item.class_id,item.section_id)==scope and (not item.teacher_id or item.teacher_id==teacher_id) and teacher_id in teacher_options[(item.subject_id,item.class_id)])
+        available_first_periods=sum(item.periods_per_week for item in payload.requirements if (item.class_id,item.section_id)==scope and (not item.teacher_id or item.teacher_id==teacher_id) and teacher_id in teacher_options[(item.subject_id,item.class_id,item.section_id)])
         if available_first_periods<len(payload.weekdays):
             raise HTTPException(409,'Increase the class teacher subject load to cover the first period on every school day')
     existing = list((await db.scalars(select(TimetableSlot).where(TimetableSlot.school_id == user.school_id, TimetableSlot.academic_session_id == payload.academic_session_id))).all())
@@ -176,7 +176,7 @@ async def available_teachers(db: DbSession, user: SchoolAccess, academic_session
     for teacher in teachers:
         probes = [dict(class_id=class_id, section_id=section_id, teacher_id=teacher.id, weekday=day, **window) for day in days]
         busy = any(conflicts(probe, {key: getattr(row, key) for key in SLOT_FIELDS}) for probe in probes for row in remaining)
-        qualified = (teacher.id, subject_id) in qualifications and can_teach_class(teacher, class_id)
+        qualified = (teacher.id, subject_id) in qualifications and can_teach_class(teacher, class_id, section_id)
         if not qualified or (period_number==1 and (teacher.assigned_class_id,teacher.assigned_section_id)!=(class_id,section_id)):
             continue
         if qualified:
@@ -229,7 +229,7 @@ async def update_cell(payload: CellUpdate, db: DbSession, user: SchoolAccess):
         qualified = await db.scalar(select(Teacher).join(teacher_subjects, teacher_subjects.c.teacher_id == Teacher.id)
             .join(Subject, Subject.id == teacher_subjects.c.subject_id).where(Teacher.school_id == user.school_id, Subject.school_id == user.school_id,
                 Teacher.id == payload.teacher_id, Subject.id == payload.subject_id))
-        if not qualified or not can_teach_class(qualified, payload.class_id):
+        if not qualified or not can_teach_class(qualified, payload.class_id, payload.section_id):
             raise HTTPException(400, 'Select a teacher assigned to this subject in your school')
         probes = [dict(class_id=payload.class_id, section_id=payload.section_id, teacher_id=payload.teacher_id, subject_id=payload.subject_id, weekday=day, **window) for day in days]
         if any(conflicts(probe, {key: getattr(row, key) for key in SLOT_FIELDS}) for probe in probes for row in remaining):

@@ -126,6 +126,7 @@ def build_academic_plan(year=2026, school_code=DEFAULT_CODE, today=None):
         teacher.employee_code = make_human_id(school.school_code, 'T', year, index)
         teacher.email = teacher.email.rsplit('@', 1)[0] + f'@{EMAIL_DOMAIN}'
         teacher.eligible_class_ids = [str(teacher.assigned_class_id)] if teacher.assigned_class_id else [str(item.id) for item in classes]
+        teacher.eligible_class_sections = [dict(class_id=str(c.id),section_id=str(sec.id)) for c in classes for sec in sections if sec.class_id==c.id and str(c.id) in teacher.eligible_class_ids and (not teacher.assigned_section_id or sec.id==teacher.assigned_section_id)]
         teacher.profile_data = TeacherProfileFields(dob=date(year - 35 - index % 8, index % 12 + 1, index % 27 + 1), gender='FEMALE' if index % 2 else 'MALE',
             joining_date=date(year, 7, 1), designation='Class teacher' if teacher.assigned_class_id else 'Subject specialist', employment_type='FULL_TIME',
             qualifications='B.Ed., M.A.' if index % 2 else 'B.Ed., M.Sc.', specialization=base.subjects[(index - 1) % len(base.subjects)].name,
@@ -165,7 +166,8 @@ def student_records_fixture(plan, today=None):
     subject_links = {(link['teacher_id'], link['subject_id']) for link in plan.subject_links}
     requirements = [dict(class_id=section.class_id, section_id=section.id, subject_id=subject.id, teacher_id=None, periods_per_week=3) for section in plan.sections for subject in plan.subjects]
     payload = TimetableGenerate(academic_session_id=session.id, weekdays=[0, 1, 2, 3, 4], periods_per_day=6, start_time='09:00', period_duration=40, lunch_after_period=3, lunch_duration=30, requirements=requirements)
-    options={(subject.id,school_class.id):[teacher.id for teacher in plan.teachers if (teacher.id,subject.id) in subject_links and (teacher.eligible_class_ids is None or str(school_class.id) in teacher.eligible_class_ids)] for subject in plan.subjects for school_class in plan.classes}
+    from app.modules.users.eligibility import can_teach_class
+    options={(subject.id,school_class.id,section.id):[teacher.id for teacher in plan.teachers if (teacher.id,subject.id) in subject_links and can_teach_class(teacher,school_class.id,section.id)] for subject in plan.subjects for school_class in plan.classes for section in plan.sections if section.class_id==school_class.id}
     class_teachers={(section.class_id,section.id):next(t.id for t in plan.teachers if t.assigned_class_id==section.class_id and t.assigned_section_id==section.id) for section in plan.sections}
     generated = generate_schedule(payload, [], options, class_teachers)
     slots = [TimetableSlot(id=uuid.uuid5(plan.school.id, f'timetable/{session.id}/{slot["class_id"]}/{slot["section_id"]}/{slot["weekday"]}/{slot["period_number"]}'), school_id=plan.school.id, academic_session_id=session.id, **slot) for slot in generated]

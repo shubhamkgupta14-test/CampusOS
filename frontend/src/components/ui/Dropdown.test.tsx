@@ -44,3 +44,14 @@ it('keeps keyboard scrolling inside the options list without scrolling the page'
   fireEvent.keyDown(screen.getByRole('combobox'),{key:'Home'});expect(menu.scrollTop).toBe(0)
  }finally{Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:previous})}
 })
+
+it('searches recipient options by name or identity code',()=>{
+ const changed=vi.fn()
+ render(<Dropdown searchable value="" onChange={changed} aria-label="Recipient"><option value="">Select recipient</option><option value="one">Aarav / RDHS-S-0001</option><option value="two">Ananya / RDHS-S-0002</option></Dropdown>)
+ fireEvent.click(screen.getByRole('combobox',{name:'Recipient'}))
+ fireEvent.change(screen.getByRole('textbox',{name:'Search options'}),{target:{value:'0002'}})
+ expect(screen.queryByRole('option',{name:'Aarav / RDHS-S-0001'})).toBeNull()
+ fireEvent.click(screen.getByRole('option',{name:'Ananya / RDHS-S-0002'}))
+ expect(changed.mock.calls[0][0].target.value).toBe('two')
+ expect(screen.queryByRole('listbox')).toBeNull()
+})

@@ -88,15 +88,16 @@ def test_document_generation_matrix(role):
     from app.core.permissions import can_issue_document
 
     permitted = {
-        "ID_CARD": {"GLOBAL_ADMIN", "OFFICE_CLERK"},
-        "BONAFIDE": {"GLOBAL_ADMIN", "OFFICE_CLERK"},
-        "REPORT_CARD": {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER"},
-        "TC": {"GLOBAL_ADMIN"},
+        "ID_CARD": {"GLOBAL_ADMIN", "OFFICE_CLERK", "ACADEMIC_CONTROLLER"},
+        "BONAFIDE": {"GLOBAL_ADMIN", "OFFICE_CLERK", "ACADEMIC_CONTROLLER"},
+        "REPORT_CARD": {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK", "CLASS_TEACHER"},
+        "TC": {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"},
+        "NO_DUES": {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK", "FEE_COLLECTOR"},
     }
     for kind, roles in permitted.items():
         assert can_issue_document(role, "STUDENT", kind) == (role in roles)
     for kind in ["ID_CARD", "BONAFIDE", "EMPLOYMENT_CERTIFICATE"]:
-        assert can_issue_document(role, "TEACHER", kind) == (role == "GLOBAL_ADMIN")
+        assert can_issue_document(role, "TEACHER", kind) == (role in {"GLOBAL_ADMIN", "ACADEMIC_CONTROLLER", "OFFICE_CLERK"})
 
 
 @pytest.mark.parametrize(

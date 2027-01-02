@@ -204,5 +204,78 @@ async def class_details(item_id: uuid.UUID, db: DbSession, user: SchoolAccess, s
         entry['period'] = ', '.join(dict.fromkeys(entry['period']))
     role = getattr(user, 'role', 'GLOBAL_ADMIN')
     class_subjects=(await db.execute(select(Subject.code,Subject.name).join(ClassSubject,ClassSubject.subject_id==Subject.id).join(AcademicSession,AcademicSession.id==ClassSubject.academic_session_id).where(ClassSubject.school_id==user.school_id,ClassSubject.class_id==item_id,AcademicSession.is_active.is_(True),AcademicSession.end_date>=date.today()).order_by(Subject.code))).all()
-    return dict(subjects=[dict(code=code,name=name) for code,name in class_subjects] if allowed(role,'subjects') else [],students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor,
+    return dict(class_teacher_id=str(teachers[0].id) if teachers else None, subjects=[dict(code=code,name=name) for code,name in class_subjects] if allowed(role,'subjects') else [],students=len(students), class_teacher=', '.join(t.full_name for t in teachers) or None, monitor=monitor,
         teachers=assignments if allowed(role, 'subjects') else [], timetable_assignments=list(teaching.values()) if allowed(role, 'timetable') else [])
+
+
+class QuickClassAssignment(BaseModel):
+    section_id: uuid.UUID | None = None
+    kind: str
+    recipient_id: uuid.UUID | None = None
+
+@router.get('/classes/{item_id}/assignment-options')
+async def class_assignment_options(item_id: uuid.UUID, db: DbSession, user: SchoolAccess, section_id: uuid.UUID | None = None):
+    await tenant_item(db, SchoolClass, item_id, user.school_id)
+    if section_id:
+        section = await tenant_item(db, Section, section_id, user.school_id)
+        if section.class_id != item_id:
+            raise HTTPException(400, 'Invalid section')
+    from app.modules.users.eligibility import can_teach_class
+    teachers = (await db.scalars(select(Teacher).where(Teacher.school_id == user.school_id).order_by(Teacher.full_name))).all()
+    students = (await db.execute(select(StudentEnrollment.id, StudentIdentity.full_name, StudentIdentity.admission_no).join(StudentIdentity, StudentIdentity.id == StudentEnrollment.student_id).join(AcademicSession, AcademicSession.id == StudentEnrollment.academic_session_id).where(StudentEnrollment.school_id == user.school_id, StudentEnrollment.class_id == item_id, StudentEnrollment.section_id == section_id, StudentEnrollment.status == 'ACTIVE', AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today()).order_by(StudentIdentity.full_name))).all()
+    return dict(teachers=[dict(id=str(t.id), name=f'{t.full_name} / {t.employee_code}') for t in teachers if can_teach_class(t, item_id, section_id) and (not t.assigned_class_id or (t.assigned_class_id == item_id and t.assigned_section_id == section_id))], students=[dict(id=str(id), name=f'{name} / {code}') for id, name, code in students])
+
+@router.put('/classes/{item_id}/quick-assignment')
+async def quick_class_assignment(item_id: uuid.UUID, payload: QuickClassAssignment, db: DbSession, user: SchoolAccess):
+    await db.scalar(select(School).where(School.id == user.school_id).with_for_update())
+    await tenant_item(db, SchoolClass, item_id, user.school_id)
+    if payload.section_id:
+        section = await tenant_item(db, Section, payload.section_id, user.school_id)
+        if section.class_id != item_id:
+            raise HTTPException(400, 'Invalid section')
+    session = await db.scalar(select(AcademicSession).where(AcademicSession.school_id == user.school_id, AcademicSession.is_active.is_(True), AcademicSession.end_date >= date.today()))
+    if not session:
+        raise HTTPException(409, 'Activate an academic session first')
+    if payload.kind == 'monitor':
+        monitor = await db.scalar(select(ClassMonitor).where(ClassMonitor.school_id == user.school_id, ClassMonitor.academic_session_id == session.id, ClassMonitor.class_id == item_id, ClassMonitor.section_id == payload.section_id))
+        if payload.recipient_id:
+            enrollment = await tenant_item(db, StudentEnrollment, payload.recipient_id, user.school_id)
+            if enrollment.academic_session_id != session.id or enrollment.class_id != item_id or enrollment.section_id != payload.section_id or enrollment.status != 'ACTIVE':
+                raise HTTPException(400, 'Choose an active student in this class-section')
+            if monitor:
+                monitor.enrollment_id = enrollment.id
+            else:
+                db.add(ClassMonitor(school_id=user.school_id, academic_session_id=session.id, class_id=item_id, section_id=payload.section_id, enrollment_id=enrollment.id))
+        elif monitor:
+            await db.delete(monitor)
+    elif payload.kind == 'teacher':
+        if not payload.section_id:
+            raise HTTPException(400, 'Add a section before assigning its class teacher')
+        from app.modules.users.eligibility import can_teach_class
+        from app.modules.timetable.models import TimetableSlot
+        slots = (await db.scalars(select(TimetableSlot).where(TimetableSlot.school_id == user.school_id, TimetableSlot.academic_session_id == session.id, TimetableSlot.class_id == item_id, TimetableSlot.section_id == payload.section_id, TimetableSlot.period_number == 1))).all()
+        if payload.recipient_id:
+            teacher = await tenant_item(db, Teacher, payload.recipient_id, user.school_id)
+            if not can_teach_class(teacher, item_id, payload.section_id):
+                raise HTTPException(400, 'Teacher is not eligible for this class-section')
+            if teacher.assigned_class_id and (teacher.assigned_class_id != item_id or teacher.assigned_section_id != payload.section_id):
+                raise HTTPException(409, 'Teacher already manages a different class-section')
+            subjects = set((await db.scalars(select(teacher_subjects.c.subject_id).where(teacher_subjects.c.teacher_id == teacher.id))).all())
+            for slot in slots:
+                if slot.subject_id not in subjects:
+                    raise HTTPException(409, 'This teacher cannot teach a first-period subject. Update the timetable first')
+                if await db.scalar(select(TimetableSlot.id).where(TimetableSlot.school_id == user.school_id, TimetableSlot.academic_session_id == session.id, TimetableSlot.teacher_id == teacher.id, TimetableSlot.id != slot.id, TimetableSlot.weekday == slot.weekday, TimetableSlot.start_minute < slot.end_minute, TimetableSlot.end_minute > slot.start_minute).limit(1)):
+                    raise HTTPException(409, 'Teacher has another class during the first period')
+            for slot in slots:
+                slot.teacher_id = teacher.id
+        elif slots:
+            raise HTTPException(409, 'A generated timetable requires a class teacher for the first period')
+        current = (await db.scalars(select(Teacher).where(Teacher.school_id == user.school_id, Teacher.assigned_class_id == item_id, Teacher.assigned_section_id == payload.section_id))).all()
+        for old in current:
+            old.assigned_class_id, old.assigned_section_id = None, None
+        if payload.recipient_id:
+            teacher.assigned_class_id, teacher.assigned_section_id = item_id, payload.section_id
+    else:
+        raise HTTPException(422, 'Choose teacher or monitor')
+    await db.commit()
+    return {'saved': True}

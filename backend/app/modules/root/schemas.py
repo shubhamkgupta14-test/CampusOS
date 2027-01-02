@@ -13,6 +13,7 @@ class SchoolCreate(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     bundle_code: BundleCode
     theme_preset: ThemePreset
+    board_type: str = Field(default="", max_length=80)
     add_on_modules: list[Literal["LIBRARY", "TRANSPORT", "HOSTEL", "CLINIC", "INVENTORY"]] = []
     admin_name: str = Field(min_length=2, max_length=160)
     admin_email: EmailStr

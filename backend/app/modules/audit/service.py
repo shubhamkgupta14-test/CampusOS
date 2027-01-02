@@ -157,6 +157,7 @@ def record_changes(session, context, instances):
         section = session.get(Section, secid) if secid else None
         target = f'Class {school_class.name}/{section.name if section else "-"}' if school_class else 'teachers'
         detail = ', '.join(f'{value} {status.title()}' for status,value in counts.items())
-        session.add(AuditLog(school_id=sid, school_code=code, actor=actor.full_name or actor.email, role=actor.role, module='Attendance', action='UPDATE', changes={'old':session.info.get('audit_attendance_previous',{}).get((sid,cid,secid,day),{}),'new':counts}, summary=f'Marked attendance for {target} on {day} ({detail})'[:500]))
+        session.add(AuditLog(school_id=sid, school_code=code, actor=actor.full_name or actor.email, role=actor.role, module='Attendance', action='UPDATE', changes={'old':session.info.get('audit_attendance_previous',{}).get((sid,cid,secid,day),{}),'new':counts}, summary=(f'Marked attendance for {target} on {day} ({detail})' + (f"; reason: {session.info.get('audit_attendance_reason')}" if session.info.get('audit_attendance_reason') else ''))[:500]))
 
     session.info.pop('audit_attendance_previous', None)
+    session.info.pop('audit_attendance_reason', None)

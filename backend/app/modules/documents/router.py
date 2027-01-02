@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from app.core.deps import DbSession, SchoolAccess
-from app.core.permissions import can_issue_document
+from app.core.permissions import can_issue_document, can_read_document
 from app.modules.root.models import School, SchoolModule, SchoolStatus
 from app.modules.admissions.models import Student
 from app.modules.enrollments.models import StudentEnrollment
@@ -86,7 +86,7 @@ async def list_documents(student_id: uuid.UUID, db: DbSession, user: SchoolAcces
             assessment_name=row.snapshot_data.get("assessment_name"),
         )
         for row in rows
-        if row.certificate_type != "FEE_RECEIPT" or user.role in {"GLOBAL_ADMIN","VIEWER","FEE_COLLECTOR"}
+        if can_read_document(user.role, row.certificate_type)
     ]
 
 
@@ -105,8 +105,10 @@ async def get_document(
     )
     if not row:
         raise HTTPException(404, "Student document not found")
-    if row.certificate_type=="FEE_RECEIPT" and user.role not in {"GLOBAL_ADMIN","VIEWER","FEE_COLLECTOR"}:
+    if not can_read_document(user.role, row.certificate_type):
         raise HTTPException(403,"Fee receipt access is not permitted for this role")
+    if not can_read_document(user.role, row.certificate_type):
+        raise HTTPException(403, "Document access is not permitted for this role")
     return document_read(row)
 
 
